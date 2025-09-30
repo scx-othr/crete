@@ -1,0 +1,53 @@
+import crete.core from "crete.crete";
+
+package crete {
+    package core {
+        @abstract concept Typed {
+            flag mandatory;
+            flag many;
+        }
+
+        @namespace concept Package {
+            @many child subPackages ofType package;
+            @many child concepts ofType concept;
+        }
+
+        @namespace concept Concept {
+            flag meta;
+            flag abstract;
+            flag namespace;
+            @many child flags ofType Flag;
+            @many child attributes ofType Attribute;
+            @many child references ofType Reference;
+            @many child children ofType Child;
+        }
+
+        @named concept Flag;
+
+        @named concept Reference {
+            reference ofType ofType Concept;
+        }
+
+        @named concept Attribute {
+            flag id;
+            attribute ofType ofType DataType;
+        }
+
+        @named concept Child {
+            reference ofType ofType Concept;
+        }
+
+        @named concept Enum {
+            @many containment literals ofType Literal;
+        }
+
+        @named concept Literal;
+
+        enum DataType {
+            literal String;
+            literal Integer;
+            literal Boolean;
+            literal Float;
+        }
+    }
+}
