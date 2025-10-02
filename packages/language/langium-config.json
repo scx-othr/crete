@@ -1,0 +1,16 @@
+{
+    "projectName": "Crete",
+    "languages": [
+        {
+            "id": "crete",
+            "grammar": "src/crete.langium",
+            "fileExtensions": [
+                "crete"
+            ],
+            "textMate": {
+                "out": "syntaxes/crete.tmLanguage.json"
+            }
+        }
+    ],
+    "out": "src/generated"
+}
