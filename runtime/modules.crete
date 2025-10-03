@@ -1,13 +1,14 @@
 import crete.core.* from "crete.crete";
 
 package modules {
-    concept Module {
+    concept module {
         flag public;
         attribute description @ofType String;
         attribute required @ofType Boolean;
         @many attribute ints @ofType Integer;
         @many attribute floats @ofType Float;
-        reference dependsOn @ofType Module;
-        @many child children @ofType Module;
+        @many clause dependsOn @ofType Module;
+        @many reference dependsOnRef @ofType Module;
+        @many child @ofType Module;
     }
 }

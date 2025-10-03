@@ -5,30 +5,27 @@ entry Unit:
     (artifacts+=Artifact)*;
 
 Import:
-    'import' importedNamespace=QName 'from' unitPath=STRING ';';
+    'import' artifacts+=[Artifact:QName] 'from' file=STRING ';';
 
 Artifact:
-    (flags+=Flag)* concept=QName (name=ID)? (references+=Reference)* ('{'
-        (values+=Value | contents+=Artifact)*
-    '}' | ';');
+    (flags+=Flag)* concept=[Artifact:QName] (name=ID | '_')? (clauses+=Clause)* (('{'
+        (attributes+=Attribute | references+=Reference | children+=Artifact)*
+    '}') | ';');
 
 Flag:
-    '@' flagId=ID;
+    '@' flag=[Artifact:QName];
+
+Clause:
+    '@' predicate=[Artifact:QName] targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
+
+Attribute:
+    attribute=[Artifact:QName] ("=") values+=STRING|NUMBER|BOOL (',' values+=STRING|NUMBER|BOOL)* ';';
 
 Reference:
-    '@' referenceId=ID targetName=QName;
-
-Value:
-    attribute=ID ":" (values=Values | literal=Literal) ';';
-
-Values:
-    '[' ( literals+=Literal (',' literals+=Literal)* )? ']';
-
-Literal:
-    value=STRING|NUMBER|BOOL;
+    reference=[Artifact:QName] ("=") targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
 
 QName returns string:
-    ID ('.' (ID | '*'))*;
+    ID ('.' ID)* ('.' '*')?;
 
 terminal BOOL returns boolean: "true"|"false";
 terminal NUMBER returns number: /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/;

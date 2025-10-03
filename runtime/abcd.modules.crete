@@ -1,13 +1,14 @@
-import modules.* from "modules.crete";
+import modules.module from "./modules.crete";
 
 module A {
     module B;
     @public module C @dependsOn B {
-        description: "an \"important\" 'module'";
-        required: true;
-        ints: [100, -2, +33, 4, 05];
-        floats: [7.7, -3.14, .3, +23, 5e27, -3E-12, 2.7e23, .9E-9];
+        description = "an \"important\" 'module'";
+        required = true;
+        ints = 100, -2, +33, 4, 05;
+        floats = 7.7, -3.14, .3, +23, 5e27, -3E-12, 2.7e23, .9E-9;
         module D;
-        module E @dependsOn B;
+        module E @dependsOn A, B, C;
+        dependsOnRef = B;
     }
 }

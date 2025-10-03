@@ -2,46 +2,53 @@ import crete.core.* from "crete.crete";
 
 package crete {
     package core {
-        @abstract concept Typed {
+        @abstract concept typed {
             flag mandatory;
             flag many;
         }
 
-        @namespace concept Package {
+        @namespace concept package {
             @many child subPackages @ofType package;
             @many child concepts @ofType concept;
         }
 
-        @namespace concept Concept {
+        @namespace concept concept {
             flag named;
+            flag anonymous;
             flag abstract;
             flag namespace;
-            @many child flags @ofType Flag;
-            @many child attributes @ofType Attribute;
-            @many child references @ofType Reference;
-            @many child children @ofType Child;
+            clause extends @ofType concept;
+            @many child @ofType flag;
+            @many child @ofType clause;
+            @many child @ofType attribute;
+            @many child @ofType reference;
+            @many child @ofType concept;
         }
 
-        @named concept Flag;
+        @named concept flag;
 
-        @named concept Reference {
-            reference ofType @ofType Concept;
+        @named concept clause @extends typed {
+            reference ofType @ofType concept;
         }
 
-        @named concept Attribute {
+        @named concept reference @extends typed {
+            reference ofType @ofType concept;
+        }
+
+        @named concept attribute @extends typed {
             flag id;
             attribute ofType @ofType DataType;
         }
 
-        @named concept Child {
-            reference ofType @ofType Concept;
+        @anonymous concept child {
+            reference ofType @ofType concept;
         }
 
-        @named concept Enum {
-            @many containment literals @ofType Literal;
+        @named concept enum {
+            @many containment literals @ofType literal;
         }
 
-        @named concept Literal;
+        @named concept literal;
 
         enum DataType {
             literal String;
