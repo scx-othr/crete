@@ -1,6 +1,7 @@
 import { type Module, inject } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/module.js';
+import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
 //import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 
 /**
@@ -24,6 +25,10 @@ export type CreteServices = LangiumServices & CreteAddedServices
  * selected services, while the custom services must be fully specified.
  */
 export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAddedServices> = {
+    references: {
+        ScopeComputation: (services) => new CreteScopeComputation(services),
+        ScopeProvider: (services) => new CreteScopeProvider(services)
+    },
     validation: {
     //    CreteValidator: () => new CreteValidator()
     }

@@ -5,10 +5,10 @@ entry Unit:
     (artifacts+=Artifact)*;
 
 Import:
-    'import' artifacts+=[Artifact:QName] 'from' file=STRING ';';
+    'import' artifact=[Artifact:QName] 'from' file=STRING ';';
 
 Artifact:
-    (flags+=Flag)* concept=[Artifact:QName] (name=ID | '_')? (clauses+=Clause)* (('{'
+    (flags+=Flag)* concept=[Artifact:QName] (name=ID)? (clauses+=Clause)* (('{'
         (attributes+=Attribute | references+=Reference | children+=Artifact)*
     '}') | ';');
 
@@ -16,13 +16,13 @@ Flag:
     '@' flag=[Artifact:QName];
 
 Clause:
-    '@' predicate=[Artifact:QName] targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
+    '@' clause=[Artifact:QName] targets+=[Artifact:QName] (',' targets+=[Artifact:QName])*;
 
 Attribute:
-    attribute=[Artifact:QName] ("=") values+=STRING|NUMBER|BOOL (',' values+=STRING|NUMBER|BOOL)* ';';
+    attribute=[Artifact:QName] '=' values+=(STRING|NUMBER|BOOL) (',' values+=(STRING|NUMBER|BOOL))* ';';
 
 Reference:
-    reference=[Artifact:QName] ("=") targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
+    reference=[Artifact:QName] '=' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
 
 QName returns string:
     ID ('.' ID)* ('.' '*')?;

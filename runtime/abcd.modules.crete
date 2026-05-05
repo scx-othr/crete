@@ -3,7 +3,7 @@ import modules.module from "./modules.crete";
 module A {
     module B;
     @public module C @dependsOn B {
-        description = "an \"important\" 'module'";
+        description = .9e-3;
         required = true;
         ints = 100, -2, +33, 4, 05;
         floats = 7.7, -3.14, .3, +23, 5e27, -3E-12, 2.7e23, .9E-9;

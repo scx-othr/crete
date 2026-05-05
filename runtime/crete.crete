@@ -1,4 +1,4 @@
-import crete.core.* from "crete.crete";
+import crete.core.package from "crete.crete";
 
 package crete {
     package core {
@@ -28,24 +28,24 @@ package crete {
         @named concept flag;
 
         @named concept clause @extends typed {
-            reference ofType @ofType concept;
+            clause ofType @ofType concept;
         }
 
         @named concept reference @extends typed {
-            reference ofType @ofType concept;
+            clause ofType @ofType concept;
         }
 
         @named concept attribute @extends typed {
             flag id;
-            attribute ofType @ofType DataType;
+            clause ofType @ofType DataType;
         }
 
-        @anonymous concept child {
-            reference ofType @ofType concept;
+        @anonymous concept child @extends typed {
+            clause ofType @ofType concept;
         }
 
         @named concept enum {
-            @many containment literals @ofType literal;
+            @many child literals @ofType literal;
         }
 
         @named concept literal;

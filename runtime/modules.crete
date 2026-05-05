@@ -1,4 +1,14 @@
-import crete.core.* from "crete.crete";
+import crete.core.package from "crete.crete";
+import crete.core.concept from "crete.crete";
+import crete.core.flag from "crete.crete";
+import crete.core.clause from "crete.crete";
+import crete.core.reference from "crete.crete";
+import crete.core.child from "crete.crete";
+import crete.core.attribute from "crete.crete";
+import crete.core.DataType.String from "crete.crete";
+import crete.core.DataType.Boolean from "crete.crete";
+import crete.core.DataType.Integer from "crete.crete";
+import crete.core.DataType.Float from "crete.crete";
 
 package modules {
     concept module {
@@ -7,8 +17,8 @@ package modules {
         attribute required @ofType Boolean;
         @many attribute ints @ofType Integer;
         @many attribute floats @ofType Float;
-        @many clause dependsOn @ofType Module;
-        @many reference dependsOnRef @ofType Module;
-        @many child @ofType Module;
+        @many clause dependsOn @ofType module;
+        @many reference dependsOnRef @ofType module;
+        @many child children @ofType module;
     }
 }
