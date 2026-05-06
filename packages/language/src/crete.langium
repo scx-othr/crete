@@ -5,7 +5,7 @@ entry Unit:
     (artifacts+=Artifact)*;
 
 Import:
-    'import' artifact=[Artifact:QName] 'from' file=STRING ';';
+    'import' artifact=[Artifact:QName] wildcard?=('.*')? 'from' file=STRING ';';
 
 Artifact:
     (flags+=Flag)* concept=[Artifact:QName] (name=ID)? (clauses+=Clause)* (('{'
@@ -25,7 +25,7 @@ Reference:
     reference=[Artifact:QName] '=' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
 
 QName returns string:
-    ID ('.' ID)* ('.' '*')?;
+    ID ('.' ID)*;
 
 terminal BOOL returns boolean: "true"|"false";
 terminal NUMBER returns number: /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/;

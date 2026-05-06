@@ -85,10 +85,27 @@ export class CreteScopeProvider extends DefaultScopeProvider {
             } else if (parentType === 'Unit') {
                 const unit = current.$container as Unit;
                 for (const imp of unit.imports) {
-                    astNodeDescriptions.push(this.descriptions.createDescription(imp, simpleName(imp.artifact.$refText)));
+                    const a = imp.artifact.ref;
+                    if (a) {
+                        this.addQualifiedScope(a, "", astNodeDescriptions);
+                        if (imp.wildcard) {
+                            for (const c of a.children) {
+                                this.addQualifiedScope(c, "", astNodeDescriptions);
+                            }
+                        }
+                    }
                 }
             }
         }        
+    }
+
+    private addQualifiedScope(root: Artifact, prefix: string, astNodeDescriptions: AstNodeDescription[]) {
+        if (root.name) {
+            astNodeDescriptions.push(this.descriptions.createDescription(root, prefix + root.name));
+            for (const child of root.children) {
+                this.addQualifiedScope(child, prefix + root.name + ".", astNodeDescriptions);
+            }
+        }
     }
 
     private getChildrenInScope(context: ReferenceInfo, childMetaType: string): Scope {
@@ -104,14 +121,7 @@ export class CreteScopeProvider extends DefaultScopeProvider {
     }   
 }
 
-function simpleName(fqn: string): string {
-    const i = fqn.lastIndexOf(".");
-    if (i > -1) 
-        return fqn.substring(i+1);
-    else return fqn;
-}
-
-function getAllConceptChildren(concept: Artifact): Artifact[] {
+export function getAllConceptChildren(concept: Artifact): Artifact[] {
     const result: Artifact[] = [];
     if (concept.children) {
         for (const c of concept.children) {
@@ -131,4 +141,3 @@ function getAllConceptChildren(concept: Artifact): Artifact[] {
     }
     return result;
 }
-

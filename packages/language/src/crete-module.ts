@@ -2,15 +2,16 @@ import { type Module, inject } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/module.js';
 import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
-//import { CreteValidator, registerValidationChecks } from './crete-validator.js';
+import { CreteSemanticTokenProvider } from './crete-tokens.js';
+import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
  */
 export type CreteAddedServices = {
-    /*validation: {
+    validation: {
         CreteValidator: CreteValidator
-    }*/
+    }
 }
 
 /**
@@ -29,8 +30,11 @@ export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAd
         ScopeComputation: (services) => new CreteScopeComputation(services),
         ScopeProvider: (services) => new CreteScopeProvider(services)
     },
+    lsp: {
+        SemanticTokenProvider: (services) => new CreteSemanticTokenProvider(services)
+    },
     validation: {
-    //    CreteValidator: () => new CreteValidator()
+        CreteValidator: () => new CreteValidator()
     }
 };
 
@@ -63,7 +67,7 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
         CreteModule
     );
     shared.ServiceRegistry.register(Crete);
-    //registerValidationChecks(Crete);
+    registerValidationChecks(Crete);
     if (!context.connection) {
         // We don't run inside a language server
         // Therefore, initialize the configuration provider instantly

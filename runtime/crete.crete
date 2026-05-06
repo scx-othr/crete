@@ -1,31 +1,31 @@
-import crete.core.package from "crete.crete";
+import crete.core.* from "crete.crete";
 
 package crete {
     package core {
-        @abstract concept typed {
-            flag mandatory;
-            flag many;
-        }
-
-        @namespace concept package {
+        concept package {
             @many child subPackages @ofType package;
             @many child concepts @ofType concept;
+            @many child primitives @ofType primitive;
         }
 
-        @namespace concept concept {
+        concept concept {
             flag named;
-            flag anonymous;
+            flag unnamed;
             flag abstract;
-            flag namespace;
             clause extends @ofType concept;
             @many child @ofType flag;
             @many child @ofType clause;
             @many child @ofType attribute;
             @many child @ofType reference;
-            @many child @ofType concept;
+            @many child @ofType child;
         }
 
         @named concept flag;
+
+        @abstract concept typed {
+            flag mandatory;
+            flag many;
+        }
 
         @named concept clause @extends typed {
             clause ofType @ofType concept;
@@ -37,24 +37,17 @@ package crete {
 
         @named concept attribute @extends typed {
             flag id;
-            clause ofType @ofType DataType;
+            clause ofType @ofType primitive;
         }
 
-        @anonymous concept child @extends typed {
+        @unnamed concept child @extends typed {
             clause ofType @ofType concept;
         }
 
-        @named concept enum {
-            @many child literals @ofType literal;
-        }
+        @named concept primitive;
 
-        @named concept literal;
-
-        enum DataType {
-            literal String;
-            literal Integer;
-            literal Boolean;
-            literal Float;
-        }
+        primitive string;
+        primitive number;
+        primitive boolean;
     }
 }
