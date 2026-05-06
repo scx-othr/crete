@@ -1,14 +1,16 @@
 import crete.core.* from "crete.crete";
-import crete.core.primitive.* from "crete.crete";
 
 package modules {
-    concept module {
+    concept module @extends importantModule {
         flag public;
         @mandatory attribute description @ofType string;
         attribute required @ofType boolean;
         @many attribute numbers @ofType number;
         @many clause dependsOn @ofType module;
         @many reference dependsOnRef @ofType module;
-        @many child children @ofType module;
+        @many child @ofType module;
+        @many child @ofType other;
     }
+    concept importantModule;
+    concept other;
 }

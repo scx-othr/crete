@@ -123,6 +123,18 @@ export class CreteScopeProvider extends DefaultScopeProvider {
 
 export function getAllConceptChildren(concept: Artifact): Artifact[] {
     const result: Artifact[] = [];
+    collectAllConceptChildren(concept, result, []);
+    return result;
+}
+
+export function isCompatibleConcept(expectedConcept: Artifact, actualArtifact: Artifact): boolean {
+    const superConcepts: Artifact[] = [];
+    collectSuperConcepts(actualArtifact.concept.ref as Artifact, superConcepts);
+    return superConcepts.includes(expectedConcept);
+}
+
+function collectAllConceptChildren(concept: Artifact, result: Artifact[], visitedConcepts: Artifact[]): void {
+    visitedConcepts.push(concept);
     if (concept.children) {
         for (const c of concept.children) {
             result.push(c);
@@ -132,12 +144,23 @@ export function getAllConceptChildren(concept: Artifact): Artifact[] {
     if (extendsClause) {
         const superConcepts = extendsClause.targets.map(t => t.ref);
         for (const superConcept of superConcepts) {
-            if (superConcept) {
-                for (const superConceptChild of getAllConceptChildren(superConcept)) {
-                    result.push(superConceptChild);
-                }
+            if (superConcept && !visitedConcepts.includes(superConcept)) {
+                collectAllConceptChildren(superConcept, result, visitedConcepts)
             }
         }
     }
-    return result;
 }
+
+function collectSuperConcepts(concept: Artifact, result: Artifact[]): void {
+    result.push(concept);
+    const extendsClause = concept.clauses?.find(c => c.clause.ref?.name === 'extends')
+    if (extendsClause) {
+        const superConcepts = extendsClause.targets.map(t => t.ref);
+        for (const superConcept of superConcepts) {
+            if (superConcept && !result.includes(superConcept)) {
+                collectSuperConcepts(superConcept, result)
+            }
+        }
+    }
+}
+

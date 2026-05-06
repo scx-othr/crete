@@ -3,21 +3,18 @@ import crete.core.* from "crete.crete";
 package crete {
     package core {
         concept package {
-            @many child subPackages @ofType package;
-            @many child concepts @ofType concept;
-            @many child primitives @ofType primitive;
+            @many child @ofType package;
+            @many child @ofType concept;
+            @many child @ofType primitive;
         }
 
         concept concept {
             flag named;
             flag unnamed;
             flag abstract;
-            clause extends @ofType concept;
+            @acyclic clause extends @ofType concept;
             @many child @ofType flag;
-            @many child @ofType clause;
-            @many child @ofType attribute;
-            @many child @ofType reference;
-            @many child @ofType child;
+            @many child @ofType typed;
         }
 
         @named concept flag;
@@ -27,22 +24,19 @@ package crete {
             flag many;
         }
 
-        @named concept clause @extends typed {
-            clause ofType @ofType concept;
-        }
+        @abstract concept conceptTyped @extends typed {
+            flag acyclic;
+            @mandatory clause ofType @ofType concept;
 
-        @named concept reference @extends typed {
-            clause ofType @ofType concept;
         }
 
         @named concept attribute @extends typed {
-            flag id;
-            clause ofType @ofType primitive;
+            @mandatory clause ofType @ofType primitive;
         }
 
-        @unnamed concept child @extends typed {
-            clause ofType @ofType concept;
-        }
+        @named concept clause @extends conceptTyped;
+        @named concept reference @extends conceptTyped;
+        @unnamed concept child @extends conceptTyped;
 
         @named concept primitive;
 
