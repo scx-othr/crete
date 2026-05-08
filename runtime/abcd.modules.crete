@@ -1,9 +1,15 @@
 import modules.* from "modules.crete";
 import crete.core from "crete.crete";
 
-module A {
-    other x;
-    module B;
+module A { 
+    description = "as";
+    dependsOnRef = B;
+    other o {
+        module x;
+    }
+    module B {
+      description = "as";
+    }
     importantModule D;
     @public module C @dependsOn B {
         description = ".9e-3";

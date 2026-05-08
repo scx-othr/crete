@@ -1,16 +1,20 @@
 import crete.core.* from "crete.crete";
+import subcrete.xoncept from "subcrete.crete";
 
 package modules {
-    concept module @extends importantModule {
+    xoncept module {
+        comment = "a module";
         flag public;
-        @mandatory attribute description @ofType string;
+        attribute description @ofType string;
         attribute required @ofType boolean;
         @many attribute numbers @ofType number;
         @many clause dependsOn @ofType module;
         @many reference dependsOnRef @ofType module;
+        child @ofType other;
         @many child @ofType module;
-        @many child @ofType other;
     }
-    concept importantModule;
-    concept other;
+    concept importantModule @extends module;
+    concept other {
+        @mandatory child @ofType module;
+    }
 }

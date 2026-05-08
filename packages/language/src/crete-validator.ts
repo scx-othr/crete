@@ -1,14 +1,15 @@
 import type { ValidationAcceptor, ValidationChecks } from 'langium';
-import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause } from './generated/ast.js';
+import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isArtifact, Unit } from './generated/ast.js';
 import type { CreteServices } from './crete-module.js';
-import { getAllConceptChildren, isCompatibleConcept } from './crete-scoping.js';
+import { getAllConceptChildren, getAllConceptFlags, getSuperConcepts, isCompatibleConcept } from './crete-scoping.js';
 
 export function registerValidationChecks(services: CreteServices) {
     const registry = services.validation.ValidationRegistry;
     const validator = services.validation.CreteValidator;
     const checks: ValidationChecks<CreteAstType> = {
         Import: [ validator.wildcardImportHasChildren ],
-        Artifact: [ validator.nonAbstractConcept, validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
+        Artifact: [ validator.nonAbstractConcept, validator.finalConcept,
+            validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference],
         Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause ],
         Attribute: [ validator.allowedAttributeType, validator.manyAttribute ],
@@ -31,6 +32,14 @@ export class CreteValidator {
         }
     }
 
+    finalConcept(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        if (concept && getSuperConcepts(concept).some(c => c.name === "concept") &&
+                artifact.clauses.some(c => c.targets && c.clause.ref?.name === "extends" && c.targets[0].ref?.flags.some(f => f.flag.ref?.name === "final"))) {
+            accept('error', "Final concept " + artifact?.name + " cannot be extended.", { node: artifact });
+        }
+    }
+
     allowedChildType(artifact: Artifact, accept: ValidationAcceptor): void {
         const parentConcept = artifact.concept.ref;
         if (parentConcept) {
@@ -48,35 +57,135 @@ export class CreteValidator {
     }
 
     named(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept && !artifact.name && getAllConceptFlags(concept).some(f => f.flag.ref?.name === "named")) {
+            accept('error', "Instance of named concept " + concept.name + " must have a name.", { node: artifact });            
+        }
     }
 
     unnamed(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept && artifact.name && getAllConceptFlags(concept).some(f => f.flag.ref?.name === "unnamed")) {
+            accept('error', "Instance " + artifact.name + " of unnamed concept " + concept.name + " must not have a name.", { node: artifact, property: "name" });            
+        }
     }
 
     uniqueNameInScope(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept && artifact.name && getAllConceptFlags(concept).some(f => f.flag.ref?.name === "named")) {
+            const childrenOfParent = isArtifact(artifact.$container) ? (artifact.$container as Artifact).children : (artifact.$container as Unit).artifacts;
+            for (const c of childrenOfParent) {
+                if (c !== artifact && c.name === artifact.name) {
+                    accept('error', "Duplicate name " + artifact.name + " in parent scope", { node: artifact, property: "name" });            
+                }
+            }
+        }
     }
     
     manyChild(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        const usedSingleChildConcepts: Artifact[] = [];
+        if (concept) {
+            const singleChildConcepts = getSuperConcepts(concept)
+                .flatMap(sc => sc.children)
+                .filter(c => c.flags && c.clauses && c.concept.ref?.name === "child" && !c.flags.some(f => f.flag.$refText === "many"))
+                .map(c => c.clauses.find(x => x.clause.$refText === "ofType")?.targets[0].ref);
+            for (const child of artifact.children) {
+                const childConcept = child.concept.ref;
+                if (childConcept) {
+                    for (const superChildConcept of getSuperConcepts(childConcept)) {
+                        if (superChildConcept && !singleChildConcepts.includes(superChildConcept)) {
+                            continue;
+                        }
+                        if (usedSingleChildConcepts.includes(superChildConcept)) {
+                            accept('error', "Multiple children of type " + childConcept.name + " for non-many child " + superChildConcept.name + ".", { node: child });            
+                        } else {
+                            usedSingleChildConcepts.push(superChildConcept);
+                        }
+                    }                    
+                }
+            }
+        }
     }
 
     mandatoryChild(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept) {
+            let mandatoryChildConcepts = getSuperConcepts(concept)
+                .flatMap(sc => sc.children)
+                .filter(c => c.flags && c.clauses && c.concept.ref?.name === "child" && c.flags.some(f => f.flag.$refText === "mandatory"))
+                .map(c => c.clauses.find(x => x.clause.$refText === "ofType")?.targets[0].ref);
+            for (const child of artifact.children) {
+                const childConcept = child.concept.ref;
+                if (childConcept) {
+                    for (const superChildConcept of getSuperConcepts(childConcept)) {
+                        mandatoryChildConcepts = mandatoryChildConcepts.filter(mcc => mcc !== superChildConcept);                                           
+                    }                    
+                }
+            }
+            for (const mcc of mandatoryChildConcepts) {
+                if (mcc) {
+                    accept('error', "No children of mandatory child type " + mcc.name + ".", { node: artifact });            
+                }
+            }
+        }
     }
 
     mandatoryClause(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept) {
+            let mandatoryClauseConcepts = getSuperConcepts(concept)
+                .flatMap(sc => sc.children)
+                .filter(c => c.flags && c.concept.ref?.name === "clause" && c.flags.some(f => f.flag.$refText === "mandatory"));
+            for (const clause of artifact.clauses) {
+                if (clause.clause.ref && mandatoryClauseConcepts.includes(clause.clause.ref) && clause.targets && clause.targets.length > 0) {
+                    mandatoryClauseConcepts = mandatoryClauseConcepts.filter(mcc => mcc !== clause.clause.ref);                                    
+                }                               
+            }
+            for (const mcc of mandatoryClauseConcepts) {
+                if (mcc) {
+                    accept('error', "No clauses of mandatory clause type " + mcc.name + ".", { node: artifact });            
+                }
+            }
+        }
     }
 
     mandatoryAttribute(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept) {
+            let mandatoryAttributeConcepts = getSuperConcepts(concept)
+                .flatMap(sc => sc.children)
+                .filter(c => c.flags && c.concept.ref?.name === "attribute" && c.flags.some(f => f.flag.$refText === "mandatory"));
+            for (const attribute of artifact.attributes) {
+                if (attribute.attribute.ref && mandatoryAttributeConcepts.includes(attribute.attribute.ref) && attribute.values && attribute.values.length > 0) {
+                    mandatoryAttributeConcepts = mandatoryAttributeConcepts.filter(mcc => mcc !== attribute.attribute.ref);                                    
+                }                               
+            }
+            for (const mcc of mandatoryAttributeConcepts) {
+                if (mcc) {
+                    accept('error', "No values for mandatory attribute type " + mcc.name + ".", { node: artifact });            
+                }
+            }
+        }
     }
 
     mandatoryReference(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        const concept = artifact.concept.ref;
+        if (concept) {
+            let mandatoryReferenceConcepts = getSuperConcepts(concept)
+                .flatMap(sc => sc.children)
+                .filter(c => c.flags && c.concept.ref?.name === "reference" && c.flags.some(f => f.flag.$refText === "mandatory"));
+            for (const reference of artifact.references) {
+                if (reference.reference.ref && mandatoryReferenceConcepts.includes(reference.reference.ref) && reference.targets && reference.targets.length > 0) {
+                    mandatoryReferenceConcepts = mandatoryReferenceConcepts.filter(mcc => mcc !== reference.reference.ref);                                    
+                }                               
+            }
+            for (const mrc of mandatoryReferenceConcepts) {
+                if (mrc) {
+                    accept('error', "No targets of mandatory reference type " + mrc.name + ".", { node: artifact });            
+                }
+            }
+        }
     }
 
     allowedClauseType(clause: Clause, accept: ValidationAcceptor): void {
@@ -87,7 +196,7 @@ export class CreteValidator {
                 let index = 0;
                 for (const target of clause.targets) {
                     if (target.ref && !isCompatibleConcept(expectedType, target.ref)) {
-                        accept('error', "incompatible type for value " + target.$refText + " of clause " + clauseArtifact.name + ": expected " + expectedType?.name + " but got " + target.ref.concept.$refText + ".", { node: clause, property: 'targets', index: index });
+                        accept('error', "Incompatible type for value " + target.$refText + " of clause " + clauseArtifact.name + ": expected " + expectedType?.name + " but got " + target.ref.concept.$refText + ".", { node: clause, property: 'targets', index: index });
                     }
                     index++;
                 }
@@ -107,7 +216,10 @@ export class CreteValidator {
     }
 
     manyClause(clause: Clause, accept: ValidationAcceptor): void {
-        // TODO
+        const clauseConcept = clause.clause.ref;
+        if (clauseConcept && !clauseConcept.flags.some(f => f.flag.ref?.name === "many") && clause.targets && clause.targets.length > 1) {
+            accept('error', "Multiple targets for non-many clause " + clauseConcept.name + ".", { node: clause });            
+        }
     }
 
     allowedAttributeType(attribute: Attribute, accept: ValidationAcceptor): void {
@@ -118,7 +230,7 @@ export class CreteValidator {
             for (const value of attribute.values) {
                 const type = typeof value;
                 if (type != expectedType) {
-                    accept('error', "incompatible type for value " + value + " of attribute " + attributeArtifact.name + ": expected " + expectedType + " but got " + type + ".", { node: attribute, property: 'values', index: index });
+                    accept('error', "Incompatible type for value " + value + " of attribute " + attributeArtifact.name + ": expected " + expectedType + " but got " + type + ".", { node: attribute, property: 'values', index: index });
                 }
                 index++;
             }
@@ -126,7 +238,10 @@ export class CreteValidator {
     }
 
     manyAttribute(attribute: Attribute, accept: ValidationAcceptor): void {
-        // TODO
+        const attributeConcept = attribute.attribute.ref;
+        if (attributeConcept && !attributeConcept.flags.some(f => f.flag.ref?.name === "many") && attribute.values && attribute.values.length > 1) {
+            accept('error', "Multiple values for non-many attribute " + attributeConcept.name + ".", { node: attribute });            
+        }
     }
 
     acyclicReference(reference: Reference, accept: ValidationAcceptor): void {
@@ -148,7 +263,7 @@ export class CreteValidator {
                 let index = 0;
                 for (const target of reference.targets) {
                     if (target.ref && !isCompatibleConcept(expectedType, target.ref)) {
-                        accept('error', "incompatible type for value " + target.$refText + " of reference " + referenceArtifact.name + ": expected " + expectedType?.name + " but got " + target.ref.concept.$refText + ".", { node: reference, property: 'targets', index: index });
+                        accept('error', "Incompatible type for value " + target.$refText + " of reference " + referenceArtifact.name + ": expected " + expectedType?.name + " but got " + target.ref.concept.$refText + ".", { node: reference, property: 'targets', index: index });
                     }
                     index++;
                 }
@@ -157,7 +272,10 @@ export class CreteValidator {
     }
     
     manyReference(reference: Reference, accept: ValidationAcceptor): void {
-        // TODO
+        const referenceConcept = reference.reference.ref;
+        if (referenceConcept && !referenceConcept.flags.some(f => f.flag.ref?.name === "many") && reference.targets && reference.targets.length > 1) {
+            accept('error', "Multiple targets for non-many reference " + referenceConcept.name + ".", { node: reference });            
+        }
     } 
 }
 

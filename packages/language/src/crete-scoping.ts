@@ -1,5 +1,5 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeComputation, DefaultScopeProvider, EMPTY_SCOPE, LangiumDocument, ReferenceInfo, Scope } from "langium";
-import { Artifact, CreteAstType, Unit } from "./generated/ast.js";
+import { Artifact, CreteAstType, Flag, Unit } from "./generated/ast.js";
 import { dirname, join } from "path";
 
 export class CreteScopeComputation extends DefaultScopeComputation {
@@ -127,10 +127,22 @@ export function getAllConceptChildren(concept: Artifact): Artifact[] {
     return result;
 }
 
+export function getAllConceptFlags(concept: Artifact): Flag[] {
+    const result: Flag[] = [];
+    collectAllConceptFlags(concept, result, []);
+    return result;
+}
+
 export function isCompatibleConcept(expectedConcept: Artifact, actualArtifact: Artifact): boolean {
     const superConcepts: Artifact[] = [];
     collectSuperConcepts(actualArtifact.concept.ref as Artifact, superConcepts);
     return superConcepts.includes(expectedConcept);
+}
+
+export function getSuperConcepts(concept: Artifact): Artifact[] {
+    const superConcepts: Artifact[] = [];
+    collectSuperConcepts(concept, superConcepts);
+    return superConcepts;
 }
 
 function collectAllConceptChildren(concept: Artifact, result: Artifact[], visitedConcepts: Artifact[]): void {
@@ -146,6 +158,24 @@ function collectAllConceptChildren(concept: Artifact, result: Artifact[], visite
         for (const superConcept of superConcepts) {
             if (superConcept && !visitedConcepts.includes(superConcept)) {
                 collectAllConceptChildren(superConcept, result, visitedConcepts)
+            }
+        }
+    }
+}
+
+function collectAllConceptFlags(concept: Artifact, result: Flag[], visitedConcepts: Artifact[]): void {
+    visitedConcepts.push(concept);
+    if (concept.flags) {
+        for (const f of concept.flags) {
+            result.push(f);
+        }
+    }
+    const extendsClause = concept.clauses?.find(c => c.clause.ref?.name === 'extends')
+    if (extendsClause) {
+        const superConcepts = extendsClause.targets.map(t => t.ref);
+        for (const superConcept of superConcepts) {
+            if (superConcept && !visitedConcepts.includes(superConcept)) {
+                collectAllConceptFlags(superConcept, result, visitedConcepts)
             }
         }
     }

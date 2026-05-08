@@ -12,12 +12,13 @@ package crete {
             flag named;
             flag unnamed;
             flag abstract;
+            flag final;
             @acyclic clause extends @ofType concept;
             @many child @ofType flag;
             @many child @ofType typed;
         }
 
-        @named concept flag;
+        @final @named concept flag;
 
         @abstract concept typed {
             flag mandatory;
@@ -27,16 +28,15 @@ package crete {
         @abstract concept conceptTyped @extends typed {
             flag acyclic;
             @mandatory clause ofType @ofType concept;
-
         }
 
-        @named concept attribute @extends typed {
+        @final @named concept attribute @extends typed {
             @mandatory clause ofType @ofType primitive;
         }
 
-        @named concept clause @extends conceptTyped;
-        @named concept reference @extends conceptTyped;
-        @unnamed concept child @extends conceptTyped;
+        @final @named concept clause @extends conceptTyped;
+        @final @named concept reference @extends conceptTyped;
+        @final @unnamed concept child @extends conceptTyped;
 
         @named concept primitive;
 

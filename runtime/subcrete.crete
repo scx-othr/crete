@@ -1,0 +1,7 @@
+import crete.core from "crete.crete";
+
+core.package subcrete {
+    core.concept xoncept @extends core.concept {
+        @mandatory core.attribute comment @ofType core.string;
+    }
+}
