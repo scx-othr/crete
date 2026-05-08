@@ -9,16 +9,18 @@ package crete {
         }
 
         concept concept {
-            flag named;
             flag unnamed;
+            flag named @excludes unnamed;
             flag abstract;
-            flag final;
+            flag final @excludes abstract;
             @acyclic clause extends @ofType concept;
             @many child @ofType flag;
             @many child @ofType typed;
         }
 
-        @final @named concept flag;
+        @final @named concept flag {
+            clause excludes @ofType flag;
+        }
 
         @abstract concept typed {
             flag mandatory;

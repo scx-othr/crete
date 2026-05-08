@@ -5,6 +5,7 @@ package modules {
     xoncept module {
         comment = "a module";
         flag public;
+        flag private @excludes public;
         attribute description @ofType string;
         attribute required @ofType boolean;
         @many attribute numbers @ofType number;

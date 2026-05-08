@@ -10,7 +10,8 @@ export function registerValidationChecks(services: CreteServices) {
         Import: [ validator.wildcardImportHasChildren ],
         Artifact: [ validator.nonAbstractConcept, validator.finalConcept,
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
-            validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference],
+            validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
+            validator.excludedFlag ],
         Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause ],
         Attribute: [ validator.allowedAttributeType, validator.manyAttribute ],
         Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference ]
@@ -186,6 +187,20 @@ export class CreteValidator {
                 }
             }
         }
+    }
+
+    excludedFlag(artifact: Artifact, accept: ValidationAcceptor): void {
+        for (const flag1 of artifact.flags) {
+            const excludes = flag1.flag.ref?.clauses.find(c => c.clause.ref?.name === "excludes");
+            if (excludes) {
+                const excludedFlagArtifacts = excludes.targets.map(t => t.ref);
+                for (const flag2 of artifact.flags) {
+                    if (excludedFlagArtifacts.includes(flag2.flag.ref)) {
+                        accept('error', "Mutually exclusive flags " + flag1.flag.ref?.name + " and " + flag2.flag.ref?.name + ".", { node: flag1 }); 
+                    }
+                }
+            }
+        }        
     }
 
     allowedClauseType(clause: Clause, accept: ValidationAcceptor): void {
