@@ -1,9 +1,11 @@
 import crete.core.* from "crete.crete";
-import subcrete.xoncept from "subcrete.crete";
 
 package modules {
-    xoncept module {
-        comment = "a module";
+    concept module {
+        constraint test {
+            errorMessage = "asdf";
+            body=<<return 1+1;>>;
+        }
         flag public;
         flag private @excludes public;
         attribute description @ofType string;

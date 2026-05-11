@@ -111,8 +111,8 @@ export class CreteScopeProvider extends DefaultScopeProvider {
     private getChildrenInScope(context: ReferenceInfo, childMetaType: string): Scope {
         const astNodeDescriptions: AstNodeDescription[] = [];
         const parentArtifact = context.container.$container as Artifact;
-        const parentConcept = parentArtifact.concept.ref as Artifact; // TODO parent concept is sometimes Import here???
-        for (const child of getAllConceptChildren(parentConcept).filter(c => c.concept.ref && c.concept.ref.name === childMetaType)) {
+        const parentConcept = parentArtifact.concept.ref as Artifact;
+        for (const child of getAllConceptChildren(parentConcept).filter(c => c.concept.$refText === childMetaType)) {
             if (child.name) {
                 astNodeDescriptions.push(this.descriptions.createDescription(child, child.name));
             }
@@ -152,7 +152,7 @@ function collectAllConceptChildren(concept: Artifact, result: Artifact[], visite
             result.push(c);
         }
     }
-    const extendsClause = concept.clauses?.find(c => c.clause.ref?.name === 'extends')
+    const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
     if (extendsClause) {
         const superConcepts = extendsClause.targets.map(t => t.ref);
         for (const superConcept of superConcepts) {
@@ -170,7 +170,7 @@ function collectAllConceptFlags(concept: Artifact, result: Flag[], visitedConcep
             result.push(f);
         }
     }
-    const extendsClause = concept.clauses?.find(c => c.clause.ref?.name === 'extends')
+    const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
     if (extendsClause) {
         const superConcepts = extendsClause.targets.map(t => t.ref);
         for (const superConcept of superConcepts) {
@@ -183,7 +183,7 @@ function collectAllConceptFlags(concept: Artifact, result: Flag[], visitedConcep
 
 function collectSuperConcepts(concept: Artifact, result: Artifact[]): void {
     result.push(concept);
-    const extendsClause = concept.clauses?.find(c => c.clause.ref?.name === 'extends')
+    const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
     if (extendsClause) {
         const superConcepts = extendsClause.targets.map(t => t.ref);
         for (const superConcept of superConcepts) {

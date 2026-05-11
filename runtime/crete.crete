@@ -2,48 +2,79 @@ import crete.core.* from "crete.crete";
 
 package crete {
     package core {
-        concept package {
+        @root concept package {
             @many child @ofType package;
-            @many child @ofType concept;
-            @many child @ofType primitive;
+            @many child @ofType type;
         }
 
-        concept concept {
+        @abstract concept type;
+
+        @named concept primitive @extends type;
+        primitive string;
+        primitive number;
+        primitive boolean;
+        primitive script;
+
+        concept concept @extends type {
+            flag root;
             flag unnamed;
             flag named @excludes unnamed;
             flag abstract;
             flag final @excludes abstract;
             @acyclic clause extends @ofType concept;
             @many child @ofType flag;
-            @many child @ofType typed;
+            @many child @ofType property;
+            @many child @ofType operation;
+            @many child @ofType constraint;
         }
 
         @final @named concept flag {
             clause excludes @ofType flag;
         }
 
-        @abstract concept typed {
+        @abstract concept numerable {
             flag mandatory;
             flag many;
         }
 
-        @abstract concept conceptTyped @extends typed {
+        @abstract concept property @extends numerable;
+
+        @final @named concept attribute @extends property {
+            @mandatory clause ofType @ofType primitive;
+        }
+
+        @abstract @named concept crossReference @extends property {
             flag acyclic;
             @mandatory clause ofType @ofType concept;
         }
 
-        @final @named concept attribute @extends typed {
-            @mandatory clause ofType @ofType primitive;
+        @final @named concept clause @extends crossReference;
+
+        @final @named concept reference @extends crossReference;
+
+        @final @named concept opposite @extends property {
+            @mandatory clause ofType @ofType concept;
+            @mandatory clause inverts @ofType crossReference;
         }
 
-        @final @named concept clause @extends conceptTyped;
-        @final @named concept reference @extends conceptTyped;
-        @final @unnamed concept child @extends conceptTyped;
+        @final @unnamed concept child @extends property {
+            @mandatory clause ofType @ofType concept;
+        }
 
-        @named concept primitive;
+        @final @named concept operation @extends numerable {
+            @mandatory clause ofType @ofType type;
+            @many child @ofType parameter;
+            attribute specification @ofType string;
+            attribute body @ofType script;
+        }
 
-        primitive string;
-        primitive number;
-        primitive boolean;
+        @final @named concept parameter @extends numerable {
+            @mandatory clause ofType @ofType type;
+        }
+
+        @final @named concept constraint {
+            attribute errorMessage @ofType string;
+            attribute body @ofType script;
+        }
     }
 }

@@ -244,7 +244,7 @@ export class CreteValidator {
             let index = 0;
             for (const value of attribute.values) {
                 const type = typeof value;
-                if (type != expectedType) {
+                if (type != expectedType && !(expectedType === "script" && typeof value === "string" && value.startsWith("<<") && value.endsWith(">>"))) {
                     accept('error', "Incompatible type for value " + value + " of attribute " + attributeArtifact.name + ": expected " + expectedType + " but got " + type + ".", { node: attribute, property: 'values', index: index });
                 }
                 index++;
