@@ -11,7 +11,8 @@ export function registerValidationChecks(services: CreteServices) {
         Artifact: [ validator.nonAbstractConcept, validator.finalConcept,
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
-            validator.excludedFlag ],
+            validator.excludedFlag,
+            validator.customConstraints ],
         Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause ],
         Attribute: [ validator.allowedAttributeType, validator.manyAttribute ],
         Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference ]
@@ -203,6 +204,27 @@ export class CreteValidator {
         }        
     }
 
+    customConstraints(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        if (concept && concept.children) {
+            for (const child of concept?.children) {
+                if (child.concept.$refText === "constraint") {
+                    const body = child.attributes.find(a => a.attribute.$refText === "body")?.values[0];
+                    const errorMessage = child.attributes.find(a => a.attribute.$refText === "errorMessage")?.values[0];
+                    const weak = child.flags.some(f => f.flag.$refText === "weak");
+                    if (errorMessage && body && (body as string).trim().startsWith("<<") && (body as string).trim().endsWith(">>")) {
+                        const script = (body as string).trim().substring(2, (body as string).length - 2).trim();
+                        const self = artifactProxy(artifact);
+                        const result = evaluate(script, {"self": self});
+                        if (!result) {
+                            accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact }); 
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     allowedClauseType(clause: Clause, accept: ValidationAcceptor): void {
         const clauseArtifact = clause.clause.ref;
         if (clauseArtifact) {
@@ -291,7 +313,7 @@ export class CreteValidator {
         if (referenceConcept && !referenceConcept.flags.some(f => f.flag.ref?.name === "many") && reference.targets && reference.targets.length > 1) {
             accept('error', "Multiple targets for non-many reference " + referenceConcept.name + ".", { node: reference });            
         }
-    } 
+    }
 }
 
 function findReachableClauses(clause: Clause, clauseConcept: Artifact, result: Clause[]): void {
@@ -322,4 +344,63 @@ function findReachableReferences(reference: Reference, referenceConcept: Artifac
             }
         }
     }
+}
+
+function evaluate(
+    script: string,
+    context: Record<string, unknown>
+): unknown {
+    const names = Object.keys(context);
+    const values = Object.values(context);
+    const fn = new Function(
+        ...names,
+        `return (${script});`
+    );
+    return fn(...values);
+}
+
+function artifactProxy(artifact: Artifact | undefined) {
+    if (artifact === undefined) return undefined;
+    return new Proxy(artifact, {
+        get(_, prop) {
+            if (prop === "name") {
+                return artifact.name;
+            }
+
+            if (prop === "children") {
+                return artifact.children.map(c => artifactProxy(c));
+            }
+
+            if (prop === "parent") {
+                return isArtifact(artifact.$container) ? artifactProxy(artifact.$container) : undefined;
+            }
+
+            const flagDefined = getAllConceptChildren(artifact.concept.ref!).some(c => c.concept.$refText === "flag" && c.name === prop);
+            if (flagDefined) {
+                return artifact.flags.some(f => f.flag.$refText === prop);
+            }
+
+            const clause = artifact.clauses.find(c => c.clause.$refText === prop);
+            if (clause) {
+                const many = clause.clause.ref?.flags.some(f => f.flag.$refText === "many");
+                return many ? clause.targets.map(t => artifactProxy(t.ref)).filter(t => t !== undefined) : artifactProxy(clause.targets[0].ref);
+            }
+
+            const attribute = artifact.attributes.find(a => a.attribute.$refText === prop);
+            if (attribute) {
+                const many = attribute.attribute.ref?.flags.some(f => f.flag.$refText === "many");
+                return many ? attribute.values : attribute.values[0];
+            }
+
+            const reference = artifact.references.find(r => r.reference.$refText === prop);
+            if (reference) {
+                const many = reference.reference.ref?.flags.some(f => f.flag.$refText === "many");
+                return many ? reference.targets.map(t => artifactProxy(t.ref)).filter(t => t !== undefined) : artifactProxy(reference.targets[0].ref);
+            }
+
+            // TODO opposites
+
+            return undefined;
+        }
+    });
 }

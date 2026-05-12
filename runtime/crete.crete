@@ -74,6 +74,7 @@ package crete {
         }
 
         @final @named concept constraint {
+            flag weak;
             attribute errorMessage @ofType string;
             @mandatory attribute body @ofType script;
         }

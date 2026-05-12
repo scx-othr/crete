@@ -2,13 +2,9 @@ import crete.core.* from "crete.crete";
 
 package modules {
     concept module {
-        constraint test {
-            errorMessage = "asdf";
-            body=<<
-                const x = 1; 
-                const y = 2;
-                return x < y;
-            >>;
+        @weak constraint test {
+            errorMessage = "Module names should be uppercase.";
+            body=<< self.name[0] === self.name[0].toUpperCase() >>;
         }
         flag public;
         flag private @excludes public;
