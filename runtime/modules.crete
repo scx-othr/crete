@@ -4,7 +4,11 @@ package modules {
     concept module {
         constraint test {
             errorMessage = "asdf";
-            body=<<return 1+1;>>;
+            body=<<
+                const x = 1; 
+                const y = 2;
+                return x < y;
+            >>;
         }
         flag public;
         flag private @excludes public;

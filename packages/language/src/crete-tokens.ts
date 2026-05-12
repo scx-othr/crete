@@ -28,7 +28,7 @@ export class CreteSemanticTokenProvider extends AbstractSemanticTokenProvider {
                     acceptor({ node, property: 'values', type: SemanticTokenTypes.keyword });
                 } else if (typeof value === "number") {
                     acceptor({ node, property: 'values', type: SemanticTokenTypes.number });
-                } else {
+                } else if (!value.trim().startsWith("<<") && !value.trim().endsWith(">>")) {
                     acceptor({ node, property: 'values', type: SemanticTokenTypes.string });
                 }
             }

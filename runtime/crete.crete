@@ -32,12 +32,13 @@ package crete {
             clause excludes @ofType flag;
         }
 
-        @abstract concept numerable {
+        @abstract concept cardinalityBased {
             flag mandatory;
             flag many;
+            flag unique;
         }
 
-        @abstract concept property @extends numerable;
+        @abstract concept property @extends cardinalityBased;
 
         @final @named concept attribute @extends property {
             @mandatory clause ofType @ofType primitive;
@@ -61,20 +62,20 @@ package crete {
             @mandatory clause ofType @ofType concept;
         }
 
-        @final @named concept operation @extends numerable {
+        @final @named concept operation @extends cardinalityBased {
             @mandatory clause ofType @ofType type;
             @many child @ofType parameter;
             attribute specification @ofType string;
             attribute body @ofType script;
         }
 
-        @final @named concept parameter @extends numerable {
+        @final @named concept parameter @extends cardinalityBased {
             @mandatory clause ofType @ofType type;
         }
 
         @final @named concept constraint {
             attribute errorMessage @ofType string;
-            attribute body @ofType script;
+            @mandatory attribute body @ofType script;
         }
     }
 }
