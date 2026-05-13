@@ -31,7 +31,7 @@ terminal BOOL returns boolean: "true"|"false";
 terminal NUMBER returns number: /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/;
 terminal ID: /[_a-zA-Z][\w_]*/;
 terminal STRING: /"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/;
-terminal SCRIPT: /<<[\s\S]*?>>/;
+terminal SCRIPT: /{{[\s\S]*?}}/;
 
 hidden terminal WS: /\s+/;
 hidden terminal ML_COMMENT: /\/\*[\s\S]*?\*\//;

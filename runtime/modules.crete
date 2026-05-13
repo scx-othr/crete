@@ -4,7 +4,7 @@ package modules {
     concept module {
         @weak constraint test {
             errorMessage = "Module names should be uppercase.";
-            body=<< self.name[0] === self.name[0].toUpperCase() >>;
+            body = {{ self.name[0] === self.name[0].toUpperCase() }};
         }
         flag public;
         flag private @excludes public;

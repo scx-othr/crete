@@ -32,44 +32,42 @@ package crete {
             clause excludes @ofType flag;
         }
 
-        @abstract concept cardinalityBased {
+        @abstract concept cardinality {
             flag mandatory;
             flag many;
             flag unique;
         }
 
-        @abstract concept property @extends cardinalityBased;
+        @abstract concept property @extends cardinality;
 
         @final @named concept attribute @extends property {
             @mandatory clause ofType @ofType primitive;
         }
 
-        @abstract @named concept crossReference @extends property {
+        @final @named concept clause @extends property {
             flag acyclic;
             @mandatory clause ofType @ofType concept;
+            clause oppositeOf @ofType clause;
         }
 
-        @final @named concept clause @extends crossReference;
-
-        @final @named concept reference @extends crossReference;
-
-        @final @named concept opposite @extends property {
+        @final @named concept reference @extends property {
+            flag acyclic;
             @mandatory clause ofType @ofType concept;
-            @mandatory clause inverts @ofType crossReference;
+            clause oppositeOf @ofType reference;
         }
 
         @final @unnamed concept child @extends property {
             @mandatory clause ofType @ofType concept;
         }
 
-        @final @named concept operation @extends cardinalityBased {
+        @final @named concept operation @extends cardinality {
             @mandatory clause ofType @ofType type;
             @many child @ofType parameter;
             attribute specification @ofType string;
             attribute body @ofType script;
         }
 
-        @final @named concept parameter @extends cardinalityBased {
+        @final @named concept parameter @extends cardinality {
             @mandatory clause ofType @ofType type;
         }
 

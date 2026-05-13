@@ -8,14 +8,15 @@ export function registerValidationChecks(services: CreteServices) {
     const validator = services.validation.CreteValidator;
     const checks: ValidationChecks<CreteAstType> = {
         Import: [ validator.wildcardImportHasChildren ],
-        Artifact: [ validator.nonAbstractConcept, validator.finalConcept,
+        Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.rootConcept, validator.excludedFlag, 
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
-            validator.excludedFlag,
+            validator.uniqueClauseTargets, validator.uniqueAttributeValues, validator.uniqueReferenceTargets,
+            validator.reflexiveClauseTargets, validator.reflexiveReferenceTargets, validator.oppositeClauseTargets, validator.oppositeReferenceTargets,
             validator.customConstraints ],
-        Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause ],
+        Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause, validator.reflexiveClauseSameType, validator.oppositeClauseDefined ],
         Attribute: [ validator.allowedAttributeType, validator.manyAttribute ],
-        Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference ]
+        Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined ]
     };
     registry.register(checks, validator);
 }
@@ -40,6 +41,24 @@ export class CreteValidator {
                 artifact.clauses.some(c => c.targets && c.clause.ref?.name === "extends" && c.targets[0].ref?.flags.some(f => f.flag.ref?.name === "final"))) {
             accept('error', "Final concept " + artifact?.name + " cannot be extended.", { node: artifact });
         }
+    }
+
+    rootConcept(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    excludedFlag(artifact: Artifact, accept: ValidationAcceptor): void {
+        for (const flag1 of artifact.flags) {
+            const excludes = flag1.flag.ref?.clauses.find(c => c.clause.ref?.name === "excludes");
+            if (excludes) {
+                const excludedFlagArtifacts = excludes.targets.map(t => t.ref);
+                for (const flag2 of artifact.flags) {
+                    if (excludedFlagArtifacts.includes(flag2.flag.ref)) {
+                        accept('error', "Mutually exclusive flags " + flag1.flag.ref?.name + " and " + flag2.flag.ref?.name + ".", { node: flag1 }); 
+                    }
+                }
+            }
+        }        
     }
 
     allowedChildType(artifact: Artifact, accept: ValidationAcceptor): void {
@@ -190,18 +209,32 @@ export class CreteValidator {
         }
     }
 
-    excludedFlag(artifact: Artifact, accept: ValidationAcceptor): void {
-        for (const flag1 of artifact.flags) {
-            const excludes = flag1.flag.ref?.clauses.find(c => c.clause.ref?.name === "excludes");
-            if (excludes) {
-                const excludedFlagArtifacts = excludes.targets.map(t => t.ref);
-                for (const flag2 of artifact.flags) {
-                    if (excludedFlagArtifacts.includes(flag2.flag.ref)) {
-                        accept('error', "Mutually exclusive flags " + flag1.flag.ref?.name + " and " + flag2.flag.ref?.name + ".", { node: flag1 }); 
-                    }
-                }
-            }
-        }        
+    uniqueClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    uniqueAttributeValues(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    uniqueReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    reflexiveClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    reflexiveReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    oppositeClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    oppositeReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
+        // TODO
     }
 
     customConstraints(artifact: Artifact, accept: ValidationAcceptor): void {
@@ -212,10 +245,10 @@ export class CreteValidator {
                     const body = child.attributes.find(a => a.attribute.$refText === "body")?.values[0];
                     const errorMessage = child.attributes.find(a => a.attribute.$refText === "errorMessage")?.values[0];
                     const weak = child.flags.some(f => f.flag.$refText === "weak");
-                    if (errorMessage && body && (body as string).trim().startsWith("<<") && (body as string).trim().endsWith(">>")) {
+                    if (errorMessage && body && (body as string).trim().startsWith("{{") && (body as string).trim().endsWith("}}")) {
                         const script = (body as string).trim().substring(2, (body as string).length - 2).trim();
                         const self = artifactProxy(artifact);
-                        const result = evaluate(script, {"self": self});
+                        const result = evaluateJs(script, {"self": self});
                         if (!result) {
                             accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact }); 
                         }
@@ -259,6 +292,14 @@ export class CreteValidator {
         }
     }
 
+    reflexiveClauseSameType(clause: Clause, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    oppositeClauseDefined(clause: Clause, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
     allowedAttributeType(attribute: Attribute, accept: ValidationAcceptor): void {
         const attributeArtifact = attribute.attribute.ref;
         if (attributeArtifact) {
@@ -266,7 +307,7 @@ export class CreteValidator {
             let index = 0;
             for (const value of attribute.values) {
                 const type = typeof value;
-                if (type != expectedType && !(expectedType === "script" && typeof value === "string" && value.startsWith("<<") && value.endsWith(">>"))) {
+                if (type != expectedType && !(expectedType === "script" && typeof value === "string" && value.startsWith("{{") && value.endsWith("}}"))) {
                     accept('error', "Incompatible type for value " + value + " of attribute " + attributeArtifact.name + ": expected " + expectedType + " but got " + type + ".", { node: attribute, property: 'values', index: index });
                 }
                 index++;
@@ -314,6 +355,14 @@ export class CreteValidator {
             accept('error', "Multiple targets for non-many reference " + referenceConcept.name + ".", { node: reference });            
         }
     }
+
+    reflexiveReferenceSameType(reference: Reference, accept: ValidationAcceptor): void {
+        // TODO
+    }
+
+    oppositeReferenceDefined(reference: Reference, accept: ValidationAcceptor): void {
+        // TODO
+    }
 }
 
 function findReachableClauses(clause: Clause, clauseConcept: Artifact, result: Clause[]): void {
@@ -346,7 +395,7 @@ function findReachableReferences(reference: Reference, referenceConcept: Artifac
     }
 }
 
-function evaluate(
+function evaluateJs(
     script: string,
     context: Record<string, unknown>
 ): unknown {
@@ -354,7 +403,7 @@ function evaluate(
     const values = Object.values(context);
     const fn = new Function(
         ...names,
-        `return (${script});`
+        script.includes("return") ? script : `return (${script});`
     );
     return fn(...values);
 }
@@ -366,18 +415,25 @@ function artifactProxy(artifact: Artifact | undefined) {
             if (prop === "name") {
                 return artifact.name;
             }
-
+            if (prop === "concept") {
+                return artifactProxy(artifact.concept.ref);
+            }
             if (prop === "children") {
                 return artifact.children.map(c => artifactProxy(c));
             }
-
             if (prop === "parent") {
                 return isArtifact(artifact.$container) ? artifactProxy(artifact.$container) : undefined;
             }
+            if (prop === "root") {
+                let current = artifact;
+                while (isArtifact(artifact.$container)) {
+                    current = artifact.$container;
+                }
+                return current;
+            }
 
-            const flagDefined = getAllConceptChildren(artifact.concept.ref!).some(c => c.concept.$refText === "flag" && c.name === prop);
-            if (flagDefined) {
-                return artifact.flags.some(f => f.flag.$refText === prop);
+            if (artifact.flags.some(f => f.flag.$refText === prop)) {
+                return true;
             }
 
             const clause = artifact.clauses.find(c => c.clause.$refText === prop);
@@ -397,8 +453,6 @@ function artifactProxy(artifact: Artifact | undefined) {
                 const many = reference.reference.ref?.flags.some(f => f.flag.$refText === "many");
                 return many ? reference.targets.map(t => artifactProxy(t.ref)).filter(t => t !== undefined) : artifactProxy(reference.targets[0].ref);
             }
-
-            // TODO opposites
 
             return undefined;
         }
