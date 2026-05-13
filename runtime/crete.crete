@@ -1,6 +1,4 @@
-import crete.core.* from "crete.crete";
-
-package crete {
+core.package crete {
     package core {
         @final @root concept package {
             @many child @ofType package;
@@ -21,7 +19,7 @@ package crete {
             flag named @excludes unnamed;
             flag abstract @excludes final;
             flag final @excludes abstract;
-            @acyclic clause extends @ofType concept;
+            @many @acyclic clause extends @ofType concept;
             @many child @ofType flag;
             @many child @ofType property;
             @many child @ofType operation;
@@ -29,8 +27,8 @@ package crete {
         }
 
         @final @named concept flag {
-            clause requires @ofType flag;
-            @reflexive clause excludes @ofType flag;
+            @many clause requires @ofType flag;
+            @many @reflexive clause excludes @ofType flag;
         }
 
         @abstract concept cardinality {
@@ -74,7 +72,7 @@ package crete {
             @mandatory clause ofType @ofType type;
         }
 
-        @final @named concept constraint {
+        @final concept constraint {
             flag weak;
             attribute errorMessage @ofType string;
             @mandatory attribute body @ofType script;

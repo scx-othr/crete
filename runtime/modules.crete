@@ -20,6 +20,6 @@ package modules {
     concept importantModule @extends module;
     concept other {
         @mandatory child @ofType module;
-        reference moduleRef @ofType module @oppositeOf module.otherRef;
+        @many reference moduleRef @ofType module @oppositeOf module.otherRef;
     }
 }

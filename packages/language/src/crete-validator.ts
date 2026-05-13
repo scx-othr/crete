@@ -289,9 +289,9 @@ export class CreteValidator {
 
     customConstraints(artifact: Artifact, accept: ValidationAcceptor): void {
         const concept = artifact.concept.ref;
-        if (concept && concept.children) {
-            for (const child of concept?.children) {
-                if (child.concept.$refText === "constraint") {
+        if (concept) {
+            for (const child of getAllConceptChildren(concept)) {
+                if (child.concept.ref?.name === "constraint") {
                     const body = child.attributes.find(a => a.attribute.$refText === "body")?.values[0];
                     const errorMessage = child.attributes.find(a => a.attribute.$refText === "errorMessage")?.values[0];
                     const weak = child.flags.some(f => f.flag.$refText === "weak");
@@ -300,7 +300,7 @@ export class CreteValidator {
                         const self = artifactProxy(artifact);
                         const result = evaluateJs(script, {"self": self});
                         if (!result) {
-                            accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact }); 
+                            accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact, property: 'name' }); 
                         }
                     }
                 }

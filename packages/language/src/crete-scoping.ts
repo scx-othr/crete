@@ -104,7 +104,8 @@ export class CreteScopeProvider extends DefaultScopeProvider {
         const astNodeDescriptions: AstNodeDescription[] = [];
         const parentArtifact = context.container.$container as Artifact;
         const parentConcept = parentArtifact.concept.ref as Artifact;
-        for (const child of getAllConceptChildren(parentConcept).filter(c => c.concept.$refText === childMetaType)) {
+        for (const child of getAllConceptChildren(parentConcept).filter(c => (c.concept.$refText === childMetaType || 
+                    c.concept.$refText === "core." + childMetaType || c.concept.$refText === "crete.core." + childMetaType))) {
             if (child.name) {
                 astNodeDescriptions.push(this.descriptions.createDescription(child, child.name));
             }
@@ -138,10 +139,11 @@ export function getSuperConcepts(concept: Artifact): Artifact[] {
 }
 
 function collectAllConceptChildren(concept: Artifact, result: Artifact[], visitedConcepts: Artifact[]): void {
+    if (!concept) return;
     visitedConcepts.push(concept);
     if (concept.children) {
         for (const c of concept.children) {
-            result.push(c);
+            if (c) result.push(c);
         }
     }
     const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
@@ -156,10 +158,11 @@ function collectAllConceptChildren(concept: Artifact, result: Artifact[], visite
 }
 
 function collectAllConceptFlags(concept: Artifact, result: Flag[], visitedConcepts: Artifact[]): void {
+    if (!concept) return;
     visitedConcepts.push(concept);
     if (concept.flags) {
         for (const f of concept.flags) {
-            result.push(f);
+            if (f) result.push(f);
         }
     }
     const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
@@ -174,6 +177,7 @@ function collectAllConceptFlags(concept: Artifact, result: Flag[], visitedConcep
 }
 
 function collectSuperConcepts(concept: Artifact, result: Artifact[]): void {
+    if (!concept) return;
     result.push(concept);
     const extendsClause = concept.clauses?.find(c => c.clause.$refText === 'extends')
     if (extendsClause) {

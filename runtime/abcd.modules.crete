@@ -6,6 +6,7 @@ import crete.core from "crete.crete";
     otherRef = o;
     other o {
         module x;
+        moduleRef = A, C;
     }
     @private module B @dependencies C, C.E {
       description = "as";

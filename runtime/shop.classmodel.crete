@@ -1,0 +1,113 @@
+import crete.classmodel.* from "classmodel.crete";
+import crete.classmodel.types.* from "classmodel.types.crete";
+
+@public package example {   
+    @public package shop {
+        @public interface CustomerRepository {
+            @public @abstract operation findCustomer @ofType Customer;
+        }
+
+        @public interface ArticleRepository {
+            @public @abstract operation findArticle @ofType Article;
+        }
+
+        @public enum OrderStatus {
+            literal PENDING;
+            literal SHIPPING;
+            literal COMPLETED;
+        }
+
+        @public class Shop @implements CustomerRepository, ArticleRepository {
+            @public operation registerCustomer @ofType Boolean {
+                parameter customer @ofType Customer;
+                spec = "If a customer with the same email already exists, do not add and return false.
+                    Otherwise add the customer and return true.";
+            }
+            @public operation findCustomer @ofType Customer {
+                parameter email @ofType String;
+                spec = "Return the customer matching the provided email address.";
+            }
+            @public operation findArticle @ofType Article {
+                parameter ean @ofType String;
+                spec = "Return the article matching the provided ean.";
+            }
+        }
+
+        @public class Customer  {
+            @public property name @ofType String;
+            @public property email @ofType String;
+
+            @public constructor {
+                parameter name @ofType String;
+                parameter email @ofType String;
+                spec = "Create a new Customer with given name and email.
+                    If the provided email address is not valid, raise an exception.";
+            }
+            @public operation placeOrder @ofType Boolean {
+                parameter order @ofType Order;
+                spec = "For every item of the order, check if enough items are in stock.
+                    If so, add to orders and update the items in stock by subtracting the chosen quantity.
+                    Return whether order was added.";
+            }
+        }
+
+        @public class Article {
+            @public property ean @ofType String;
+            @public property name @ofType String;
+            @public property currentPrice @ofType Decimal;
+            @public property itemsInStock @ofType Integer;
+            @public constructor {
+                parameter ean @ofType String;
+                parameter name @ofType String;
+                parameter price @ofType Decimal;
+                spec = "Create a new article from the provided EAN, name, and price.
+                    The provided ean must be a fully qualified EAN code according to the official definition.";
+            }
+        }
+
+        @public class Order {
+            @public property orderID @ofType String;
+            @public property status @ofType OrderStatus;
+            @public constructor {
+                spec = "Create a new order and generate a random UUID for its ID.";
+            }
+            @public operation addItem @ofType Boolean {
+                parameter item @ofType OrderItem;
+                spec = "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
+                    Otherwise, add the order item to the current order.";
+            }
+            @public operation totalPrice @ofType Decimal {
+                spec = "Return the sum of the products of prices and quantity of all referenced order items.";
+            }
+        }
+
+        @public class OrderItem {
+            @public property quantity @ofType Integer;
+        }
+ 
+        assoc hasCustomers {
+            @public end shop @ofType Shop { multiplicity { lower=1; upper=1; } }
+            @public @shared end customers @ofType Customer { multiplicity { lower=0; upper=-1; } }
+        }
+
+        assoc hasOrders {
+            @public end customer @ofType Customer { multiplicity { lower=1; upper=1; } }
+            @public @composite end orders @ofType Order { multiplicity { lower=0; upper=-1; } }
+        }
+
+        assoc hasItems {
+            @public end order @ofType Order { multiplicity { lower=1; upper=1; } }
+            @public end items @ofType OrderItem { multiplicity { lower=0; upper=-1; } }
+        }
+
+        assoc refersToArticle {
+            @public end items @ofType OrderItem { multiplicity { lower=0; upper=-1; } }
+            @public end article @ofType Article { multiplicity { lower=0; upper=1; } }
+        }
+
+        assoc offersArticles {
+            @public end shop @ofType Shop { multiplicity { lower=1; upper=1; } }
+            @public end articles @ofType Article { multiplicity { lower=0; upper=-1; } }
+        }
+    }
+}
