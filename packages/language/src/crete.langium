@@ -8,21 +8,26 @@ Import:
     'import' artifact=[Artifact:QName] wildcard?=('.*')? 'from' file=STRING ';';
 
 Artifact:
-    (flags+=Flag)* concept=[Artifact:QName] (name=ID)? (clauses+=Clause)* (('{'
-        (attributes+=Attribute | references+=Reference | children+=Artifact)*
-    '}') | ';');
+    (flags+=Flag)* concept=[Artifact:QName] (name=ID)?
+    ('('
+        ((attributes+=Attribute | references+=Reference | children+=Artifact) (',' (attributes+=Attribute | references+=Reference | children+=Artifact))*)?
+    ')')?
+    (clauses+=Clause)* 
+    ('{'
+        ((attributes+=Attribute | references+=Reference | children+=Artifact) ';'?)*
+    '}')?;
 
 Flag:
     '@' flag=[Artifact:QName];
 
 Clause:
-    '@' clause=[Artifact:QName] targets+=[Artifact:QName] (',' targets+=[Artifact:QName])*;
+    '@' clause=[Artifact:QName] (targets+=[Artifact:QName] | ('[' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ']'));
 
 Attribute:
-    attribute=[Artifact:QName] '=' values+=(STRING|NUMBER|BOOL|SCRIPT) (',' values+=(STRING|NUMBER|BOOL|SCRIPT))* ';';
+    attribute=[Artifact:QName] '=' (values+=(STRING|NUMBER|BOOL|SCRIPT) | ('[' values+=(STRING|NUMBER|BOOL|SCRIPT) (',' values+=(STRING|NUMBER|BOOL|SCRIPT))* ']'));
 
 Reference:
-    reference=[Artifact:QName] '=' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ';';
+    reference=[Artifact:QName] '=' (targets+=[Artifact:QName] | ('[' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ']'));
 
 QName returns string:
     ID ('.' ID)*;

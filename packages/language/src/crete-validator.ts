@@ -22,6 +22,11 @@ export function registerValidationChecks(services: CreteServices) {
     registry.register(checks, validator);
 }
 
+// TODO parentheses are only allowed if there is at least one parenthesized child
+// TODO curly braces are only allowed if there is at least one non-parenthesized child
+// TODO parenthesized children must be used only within parentheses
+// TODO non-parenthesized children must be only used within curly braces
+
 export class CreteValidator {
     wildcardImportHasChildren(imp: Import, accept: ValidationAcceptor): void {
         if (imp.wildcard && imp.artifact.ref && imp.artifact.ref.children.length == 0) {
@@ -526,7 +531,7 @@ function evaluateJs(
     const values = Object.values(context);
     const fn = new Function(
         ...names,
-        script.includes("return") ? script : `return (${script});`
+        (script.includes(";") || script.includes("return")) ? script : `return (${script});`
     );
     return fn(...values);
 }

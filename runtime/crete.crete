@@ -37,7 +37,9 @@ core.package crete {
             flag unique @requires many;
         }
 
-        @abstract concept property @extends cardinality;
+        @abstract concept property @extends cardinality {
+            flag parenthesized;
+        }
 
         @final concept attribute @extends property {
             @mandatory clause ofType @ofType primitive;
@@ -63,7 +65,7 @@ core.package crete {
 
         @final @named concept operation @extends cardinality {
             @mandatory clause ofType @ofType type;
-            @many child @ofType parameter;
+            @many @parenthesized child @ofType parameter;
             attribute specification @ofType string;
             attribute body @ofType script;
         }

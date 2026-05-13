@@ -17,19 +17,18 @@ import crete.classmodel.types.* from "classmodel.types.crete";
             literal COMPLETED;
         }
 
-        @public class Shop @implements CustomerRepository, ArticleRepository {
-            @public operation registerCustomer @ofType Boolean {
-                parameter customer @ofType Customer;
+        @public class Shop @implements [CustomerRepository, ArticleRepository] {
+            @public operation registerCustomer(@in parameter customer @ofType Customer) @ofType Boolean {                
                 spec = "If a customer with the same email already exists, do not add and return false.
                     Otherwise add the customer and return true.";
             }
-            @public operation findCustomer @ofType Customer {
-                parameter email @ofType String;
+            @public operation findCustomer(parameter email @ofType String) @ofType Customer {
                 spec = "Return the customer matching the provided email address.";
+                body = {{ customers.find(c => c.email === email) }}
             }
-            @public operation findArticle @ofType Article {
-                parameter ean @ofType String;
+            @public operation findArticle(parameter ean @ofType String) @ofType Article {
                 spec = "Return the article matching the provided ean.";
+                body = {{ articles.find(a => a.ean === ean) }};
             }
         }
 
@@ -37,14 +36,11 @@ import crete.classmodel.types.* from "classmodel.types.crete";
             @public property name @ofType String;
             @public property email @ofType String;
 
-            @public constructor {
-                parameter name @ofType String;
-                parameter email @ofType String;
+            @public constructor(parameter name @ofType String, parameter email @ofType String) {                
                 spec = "Create a new Customer with given name and email.
                     If the provided email address is not valid, raise an exception.";
             }
-            @public operation placeOrder @ofType Boolean {
-                parameter order @ofType Order;
+            @public operation placeOrder(@in parameter order @ofType Order) @ofType Boolean {
                 spec = "For every item of the order, check if enough items are in stock.
                     If so, add to orders and update the items in stock by subtracting the chosen quantity.
                     Return whether order was added.";
@@ -56,58 +52,67 @@ import crete.classmodel.types.* from "classmodel.types.crete";
             @public property name @ofType String;
             @public property currentPrice @ofType Decimal;
             @public property itemsInStock @ofType Integer;
-            @public constructor {
-                parameter ean @ofType String;
-                parameter name @ofType String;
-                parameter price @ofType Decimal;
+            @public constructor(parameter ean @ofType String, parameter name @ofType String, parameter price @ofType Decimal) {                
                 spec = "Create a new article from the provided EAN, name, and price.
                     The provided ean must be a fully qualified EAN code according to the official definition.";
+                body = {{
+                    if (!validateEan) {
+                        throw new Error("invalid EAN: " + ean);
+                    }
+                    self.ean = ean;
+                    self.name = name;
+                    self.price = price;
+                    self.itemsInStock = 0; 
+                }}
+            }
+            @private @static operation validateEan(parameter ean @ofType String) @ofType Boolean {
+                spec = "return whether the provided EAN is fa ully qualified EAN code according to the official definition."
             }
         }
 
         @public class Order {
             @public property orderID @ofType String;
             @public property status @ofType OrderStatus;
+            @public @derived property totalPrice @ofType Decimal {
+                spec = "Return the sum of the products of prices and quantity of all referenced order items.";
+                body = {{ return self.items.map(i => i.quantity * i.article.currentPrice).reduce((s, c) => {return s + c}, 0); }}
+            }
             @public constructor {
                 spec = "Create a new order and generate a random UUID for its ID.";
             }
-            @public operation addItem @ofType Boolean {
-                parameter item @ofType OrderItem;
+            @public operation addItem(@in parameter item @ofType OrderItem) @ofType Boolean {
                 spec = "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
                     Otherwise, add the order item to the current order.";
-            }
-            @public operation totalPrice @ofType Decimal {
-                spec = "Return the sum of the products of prices and quantity of all referenced order items.";
-            }
+            }            
         }
 
         @public class OrderItem {
             @public property quantity @ofType Integer;
         }
  
-        assoc hasCustomers {
-            @public end shop @ofType Shop { multiplicity { lower=1; upper=1; } }
-            @public @shared end customers @ofType Customer { multiplicity { lower=0; upper=-1; } }
+        @public association hasCustomers {
+            @public end shop @ofType Shop { multiplicity(lower=1, upper=1) }
+            @public @shared end customers @ofType Customer { multiplicity(lower=0, upper=-1) }
         }
 
-        assoc hasOrders {
-            @public end customer @ofType Customer { multiplicity { lower=1; upper=1; } }
-            @public @composite end orders @ofType Order { multiplicity { lower=0; upper=-1; } }
+        @public association hasOrders {
+            @public end customer @ofType Customer { multiplicity(lower=1, upper=1) }
+            @public @composite end orders @ofType Order { multiplicity(lower=0, upper=-1) }
         }
 
-        assoc hasItems {
-            @public end order @ofType Order { multiplicity { lower=1; upper=1; } }
-            @public end items @ofType OrderItem { multiplicity { lower=0; upper=-1; } }
+        @public association hasItems {
+            @public end order @ofType Order { multiplicity(lower=1, upper=1) }
+            @public end items @ofType OrderItem { multiplicity(lower=0, upper=-1) }
         }
 
-        assoc refersToArticle {
-            @public end items @ofType OrderItem { multiplicity { lower=0; upper=-1; } }
-            @public end article @ofType Article { multiplicity { lower=0; upper=1; } }
+        @public association refersToArticle {
+            @public end items @ofType OrderItem { multiplicity(lower=0, upper=-1) }
+            @public end article @ofType Article { multiplicity(lower=0, upper=1) }
         }
 
-        assoc offersArticles {
-            @public end shop @ofType Shop { multiplicity { lower=1; upper=1; } }
-            @public end articles @ofType Article { multiplicity { lower=0; upper=-1; } }
+        @public association offersArticles {
+            @public end shop @ofType Shop { multiplicity(lower=1, upper=1) }
+            @public end articles @ofType Article { multiplicity(lower=0, upper=-1) }
         }
     }
 }
