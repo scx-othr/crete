@@ -1,23 +1,25 @@
 import crete.core.* from "crete.crete";
 
 package modules {
-    concept module {
+    @root concept module {
         @weak constraint test {
             errorMessage = "Module names should be uppercase.";
             body = {{ self.name[0] === self.name[0].toUpperCase() }};
         }
-        flag public;
+        flag public @excludes private;
         flag private @excludes public;
         attribute description @ofType string;
         attribute required @ofType boolean;
         @many attribute numbers @ofType number;
-        @many clause dependsOn @ofType module;
-        @many reference dependsOnRef @ofType module;
+        @many clause dependsOn @ofType module @oppositeOf dependencies;
+        @many clause dependencies @ofType module @oppositeOf dependsOn;
+        @many reference otherRef @ofType other @oppositeOf other.moduleRef;
         child @ofType other;
         @many child @ofType module;
     }
     concept importantModule @extends module;
     concept other {
         @mandatory child @ofType module;
+        reference moduleRef @ofType module @oppositeOf module.otherRef;
     }
 }

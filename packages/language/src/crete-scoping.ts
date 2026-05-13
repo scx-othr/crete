@@ -1,5 +1,5 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeComputation, DefaultScopeProvider, EMPTY_SCOPE, LangiumDocument, ReferenceInfo, Scope } from "langium";
-import { Artifact, CreteAstType, Flag, Unit } from "./generated/ast.js";
+import { Artifact, CreteAstType, Flag, isArtifact, isUnit, Unit } from "./generated/ast.js";
 import { dirname, join } from "path";
 
 export class CreteScopeComputation extends DefaultScopeComputation {
@@ -12,8 +12,6 @@ export class CreteScopeComputation extends DefaultScopeComputation {
 
     private collectArtifacts(artifacts: Artifact[], root: string, document: LangiumDocument<AstNode>, astNodeDescriptions : AstNodeDescription[]) {
         for (const a of artifacts) {
-            // TODO only if a carries @namespace
-            // TODO wildcard imports
             if (a.name) {
                 astNodeDescriptions.push(this.descriptions.createDescription(a, root + a.name, document));
                 if (a.children && a.children.length > 0) {
@@ -64,39 +62,33 @@ export class CreteScopeProvider extends DefaultScopeProvider {
 
     private getArtifactsInScope(context: ReferenceInfo): Scope {      
         const astNodeDescriptions: AstNodeDescription[] = [];
-        this.addParentArtifactScopes(context.container, astNodeDescriptions);
+        this.addArtifactScopes(context.container, astNodeDescriptions);
         return this.createScope(astNodeDescriptions);
     }
 
-    private addParentArtifactScopes(current: AstNode, astNodeDescriptions: AstNodeDescription[]) {
-        const currentArtifact = current as Artifact;
-        if (currentArtifact.name) {
-            astNodeDescriptions.push(this.descriptions.createDescription(current, currentArtifact.name));
-            for (const c of currentArtifact.children) {
-                if (c.name) {
-                    astNodeDescriptions.push(this.descriptions.createDescription(c, c.name));
-                }
+    private addArtifactScopes(current: AstNode, astNodeDescriptions: AstNodeDescription[]) {
+        if (isArtifact(current)) {
+            this.addQualifiedScope(current, "", astNodeDescriptions);
+            for (const child of current.children) {
+                this.addQualifiedScope(child, "", astNodeDescriptions);
             }
-        }    
-        if (current.$container) {
-            const parentType = current.$container.$type as keyof CreteAstType;
-            if (parentType === 'Artifact') {
-                this.addParentArtifactScopes(current.$container as Artifact, astNodeDescriptions);
-            } else if (parentType === 'Unit') {
-                const unit = current.$container as Unit;
-                for (const imp of unit.imports) {
-                    const a = imp.artifact.ref;
-                    if (a) {
-                        this.addQualifiedScope(a, "", astNodeDescriptions);
-                        if (imp.wildcard) {
-                            for (const c of a.children) {
-                                this.addQualifiedScope(c, "", astNodeDescriptions);
-                            }
+        }
+        if (isArtifact(current.$container)) {
+            this.addArtifactScopes(current.$container as Artifact, astNodeDescriptions);
+        } else if (isUnit(current.$container)) {
+            const unit = current.$container as Unit;
+            for (const imp of unit.imports) {
+                const a = imp.artifact.ref;
+                if (a) {
+                    this.addQualifiedScope(a, "", astNodeDescriptions);
+                    if (imp.wildcard) {
+                        for (const c of a.children) {
+                            this.addQualifiedScope(c, "", astNodeDescriptions);
                         }
                     }
                 }
             }
-        }        
+        }    
     }
 
     private addQualifiedScope(root: Artifact, prefix: string, astNodeDescriptions: AstNodeDescription[]) {

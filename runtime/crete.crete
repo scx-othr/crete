@@ -2,24 +2,24 @@ import crete.core.* from "crete.crete";
 
 package crete {
     package core {
-        @root concept package {
+        @final @root concept package {
             @many child @ofType package;
             @many child @ofType type;
         }
 
         @abstract concept type;
 
-        @named concept primitive @extends type;
+        @final @named concept primitive @extends type;
         primitive string;
         primitive number;
         primitive boolean;
         primitive script;
 
-        concept concept @extends type {
+        @final concept concept @extends type {
             flag root;
-            flag unnamed;
+            flag unnamed @excludes named;
             flag named @excludes unnamed;
-            flag abstract;
+            flag abstract @excludes final;
             flag final @excludes abstract;
             @acyclic clause extends @ofType concept;
             @many child @ofType flag;
@@ -29,30 +29,33 @@ package crete {
         }
 
         @final @named concept flag {
-            clause excludes @ofType flag;
+            clause requires @ofType flag;
+            @reflexive clause excludes @ofType flag;
         }
 
         @abstract concept cardinality {
             flag mandatory;
             flag many;
-            flag unique;
+            flag unique @requires many;
         }
 
         @abstract concept property @extends cardinality;
 
-        @final @named concept attribute @extends property {
+        @final concept attribute @extends property {
             @mandatory clause ofType @ofType primitive;
         }
 
-        @final @named concept clause @extends property {
+        @abstract @named concept conceptTypedProperty @extends property {
+            flag reflexive;
             flag acyclic;
             @mandatory clause ofType @ofType concept;
+        }
+
+        @final concept clause @extends conceptTypedProperty {
             clause oppositeOf @ofType clause;
         }
 
-        @final @named concept reference @extends property {
-            flag acyclic;
-            @mandatory clause ofType @ofType concept;
+        @final concept reference @extends conceptTypedProperty {
             clause oppositeOf @ofType reference;
         }
 

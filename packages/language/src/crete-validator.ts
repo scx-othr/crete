@@ -1,5 +1,5 @@
 import type { ValidationAcceptor, ValidationChecks } from 'langium';
-import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isArtifact, Unit } from './generated/ast.js';
+import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isArtifact, Unit, isUnit } from './generated/ast.js';
 import type { CreteServices } from './crete-module.js';
 import { getAllConceptChildren, getAllConceptFlags, getSuperConcepts, isCompatibleConcept } from './crete-scoping.js';
 
@@ -8,15 +8,16 @@ export function registerValidationChecks(services: CreteServices) {
     const validator = services.validation.CreteValidator;
     const checks: ValidationChecks<CreteAstType> = {
         Import: [ validator.wildcardImportHasChildren ],
-        Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.rootConcept, validator.excludedFlag, 
+        Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.rootConcept, validator.requiredFlag, validator.excludedFlag, 
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
-            validator.uniqueClauseTargets, validator.uniqueAttributeValues, validator.uniqueReferenceTargets,
-            validator.reflexiveClauseTargets, validator.reflexiveReferenceTargets, validator.oppositeClauseTargets, validator.oppositeReferenceTargets,
+            validator.reflexiveClauseSameType, validator.oppositeClauseDefined, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined,        
             validator.customConstraints ],
-        Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause, validator.reflexiveClauseSameType, validator.oppositeClauseDefined ],
-        Attribute: [ validator.allowedAttributeType, validator.manyAttribute ],
-        Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined ]
+        Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause,
+            validator.uniqueClauseTargets, validator.reflexiveClauseTargets, validator.oppositeClauseTargets ],
+        Attribute: [ validator.allowedAttributeType, validator.manyAttribute, validator.uniqueAttributeValues ],
+        Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference, 
+            validator.uniqueReferenceTargets, validator.reflexiveReferenceTargets, validator.oppositeReferenceTargets ]
     };
     registry.register(checks, validator);
 }
@@ -44,7 +45,26 @@ export class CreteValidator {
     }
 
     rootConcept(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+        if (isUnit(artifact.$container)) {
+            const concept = artifact.concept.ref;
+            if (concept && !getAllConceptFlags(concept).some(c => c.flag.$refText === "root")) {
+                accept('error', "Artifact of type " + concept.name + " is not allowed as root.", { node: artifact });
+            }
+        }
+    }
+
+    requiredFlag(artifact: Artifact, accept: ValidationAcceptor): void {
+        for (const flag1 of artifact.flags) {
+            const requires = flag1.flag.ref?.clauses.find(c => c.clause.ref?.name === "requires");
+            if (requires) {
+                const requiredFlagArtifacts = requires.targets.map(t => t.ref);
+                for (const flag2 of artifact.flags) {
+                    if (!requiredFlagArtifacts.includes(flag2.flag.ref)) {
+                        accept('error', "Flag " + flag1.flag.ref?.name + " requires flag " + flag2.flag.ref?.name + ", which is not set.", { node: flag1 }); 
+                    }
+                }
+            }
+        }
     }
 
     excludedFlag(artifact: Artifact, accept: ValidationAcceptor): void {
@@ -209,32 +229,62 @@ export class CreteValidator {
         }
     }
 
-    uniqueClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+    reflexiveClauseSameType(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        const parent = artifact.$container as Artifact;
+        if (concept && getSuperConcepts(concept).some(c => c.name === "clause") && artifact.flags.some(f => f.flag.ref?.name === "reflexive")) {
+            const reflexiveType = artifact.clauses.find(c => c.clause.ref?.name === "ofType")?.targets[0].ref;
+            if (reflexiveType != parent) {
+                accept('error', "Reflexive clause " + artifact.name + " must refer to concept " + parent.name + " via ofType.", { node: artifact });      
+            }
+        }
     }
 
-    uniqueAttributeValues(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+    oppositeClauseDefined(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        if (concept && getSuperConcepts(concept).some(c => c.name === "clause")) {
+            const parent = artifact.$container as Artifact;
+            for (const clause of artifact.clauses.filter(c => c.clause.ref?.name === "oppositeOf")) {
+                const oppClause = clause.targets[0].ref;
+                const oppConcept = artifact.clauses.find(c => c.clause.ref?.name === "ofType")?.targets[0].ref;
+                if (oppClause && oppConcept) {
+                    if (!(oppConcept.children.some(c => getSuperConcepts(concept).some(c => c.name === "clause") && 
+                            c.clauses.some(x => x.clause.$refText === "ofType" && x.targets[0].ref === parent) &&
+                            c.clauses.some(x => x.clause.$refText === "oppositeOf" && x.targets[0].ref === artifact)))) {
+                        accept('error', "The opposite of clause " + artifact.name + " is not defined in " + oppConcept.name + ".", { node: artifact });      
+                    }
+                }
+            }
+        }
     }
 
-    uniqueReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+    reflexiveReferenceSameType(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        const parent = artifact.$container as Artifact;
+        if (concept && getSuperConcepts(concept).some(c => c.name === "reference") && artifact.flags.some(f => f.flag.ref?.name === "reflexive")) {
+            const reflexiveType = artifact.clauses.find(c => c.clause.ref?.name === "ofType")?.targets[0].ref;
+            if (reflexiveType != parent) {
+                accept('error', "Reflexive reference " + artifact.name + " must refer to  concept " + parent.name + " via ofType.", { node: artifact });      
+            }
+        }
     }
 
-    reflexiveClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
-    }
-
-    reflexiveReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
-    }
-
-    oppositeClauseTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
-    }
-
-    oppositeReferenceTargets(artifact: Artifact, accept: ValidationAcceptor): void {
-        // TODO
+    oppositeReferenceDefined(artifact: Artifact, accept: ValidationAcceptor): void {
+        const concept = artifact.concept.ref;
+        if (concept && getSuperConcepts(concept).some(c => c.name === "reference")) {
+            const parent = artifact.$container as Artifact;
+            for (const clause of artifact.clauses.filter(c => c.clause.ref?.name === "oppositeOf")) {
+                const oppClause = clause.targets[0].ref;
+                const oppConcept = artifact.clauses.find(c => c.clause.ref?.name === "ofType")?.targets[0].ref;
+                if (oppClause && oppConcept) {
+                    if (!(oppConcept.children.some(c => getSuperConcepts(concept).some(c => c.name === "reference") && 
+                            c.clauses.some(x => x.clause.$refText === "ofType" && x.targets[0].ref === parent) &&
+                            c.clauses.some(x => x.clause.$refText === "oppositeOf" && x.targets[0].ref === artifact)))) {
+                        accept('error', "The opposite of reference " + artifact.name + " is not defined in " + oppConcept.name + ".", { node: artifact });      
+                    }
+                }
+            }
+        }
     }
 
     customConstraints(artifact: Artifact, accept: ValidationAcceptor): void {
@@ -292,12 +342,44 @@ export class CreteValidator {
         }
     }
 
-    reflexiveClauseSameType(clause: Clause, accept: ValidationAcceptor): void {
-        // TODO
+    uniqueClauseTargets(clause: Clause, accept: ValidationAcceptor): void {
+        if (clause.clause.ref && clause.clause.ref.flags.some(f => f.flag.$refText === "unique")) {
+            const targets = clause.targets.map(t => t.ref).filter(t => t !== undefined);
+            if ((new Set(targets)).size !== targets.length) {
+                accept('error', "No duplicate targets are allowed for unique clause " + clause.clause.$refText + ".", { node: clause });          
+            }
+        }        
     }
 
-    oppositeClauseDefined(clause: Clause, accept: ValidationAcceptor): void {
-        // TODO
+    reflexiveClauseTargets(clause: Clause, accept: ValidationAcceptor): void {
+        if (clause.clause.ref && clause.clause.ref.flags.some(f => f.flag.$refText === "reflexive")) {
+            const clauseName = clause.clause.$refText;
+            const parent = clause.$container;
+            let index = 0;
+            for (const target of clause.targets.map(t => t.ref).filter(t => t != undefined)) {
+                if (!target.clauses.some(x => x.clause.$refText === clauseName && x.targets.map(t => t.ref).includes(parent))) {
+                    accept('error', "Opposite of reflexive clause " + clauseName + " from " + target.name + " to " + parent.name + " is missing.", { node: clause, property: 'targets', index: index });  
+                }
+                index++;
+            }
+        }
+    }
+
+    oppositeClauseTargets(clause: Clause, accept: ValidationAcceptor): void {
+        const oppositeClause = clause.clause.ref?.clauses.find(x => x.clause.$refText === "oppositeOf");
+        if (oppositeClause) {
+            const parent = clause.$container;
+            const oppositeClauseName = oppositeClause.targets[0].ref?.name;
+            if (oppositeClauseName) {
+                let index = 0;
+                for (const target of clause.targets.map(t => t.ref).filter(t => t != undefined)) {
+                    if (!target.clauses.some(x => x.clause.$refText === oppositeClauseName && x.targets.map(t => t.ref).includes(parent))) {
+                        accept('error', "Opposite clause " + oppositeClauseName + " from " + target.name + " to " + parent.name + " is missing.", { node: clause, property: 'targets', index: index });  
+                    }
+                    index++;
+                }
+            }            
+        }
     }
 
     allowedAttributeType(attribute: Attribute, accept: ValidationAcceptor): void {
@@ -320,6 +402,15 @@ export class CreteValidator {
         if (attributeConcept && !attributeConcept.flags.some(f => f.flag.ref?.name === "many") && attribute.values && attribute.values.length > 1) {
             accept('error', "Multiple values for non-many attribute " + attributeConcept.name + ".", { node: attribute });            
         }
+    }
+
+    uniqueAttributeValues(attribute: Attribute, accept: ValidationAcceptor): void {
+        if (attribute.attribute.ref && attribute.attribute.ref.flags.some(f => f.flag.$refText === "unique")) {
+            const values = attribute.values.filter(t => t !== undefined);
+            if ((new Set(values)).size !== values.length) {
+                accept('error', "No duplicate values are allowed for unique attribute " + attribute.attribute.$refText + ".", { node: attribute });          
+            }
+        }  
     }
 
     acyclicReference(reference: Reference, accept: ValidationAcceptor): void {
@@ -356,12 +447,44 @@ export class CreteValidator {
         }
     }
 
-    reflexiveReferenceSameType(reference: Reference, accept: ValidationAcceptor): void {
-        // TODO
+    uniqueReferenceTargets(reference: Reference, accept: ValidationAcceptor): void {
+        if (reference.reference.ref && reference.reference.ref.flags.some(f => f.flag.$refText === "unique")) {
+            const targets = reference.targets.map(t => t.ref).filter(t => t !== undefined);
+            if ((new Set(targets)).size !== targets.length) {
+                accept('error', "No duplicate targets are allowed for unique reference " + reference.reference.$refText + ".", { node: reference });          
+            }
+        }  
     }
 
-    oppositeReferenceDefined(reference: Reference, accept: ValidationAcceptor): void {
-        // TODO
+    reflexiveReferenceTargets(reference: Reference, accept: ValidationAcceptor): void {
+        if (reference.reference.ref && reference.reference.ref.flags.some(f => f.flag.$refText === "reflexive")) {
+            const refName = reference.reference.$refText;
+            const parent = reference.$container;
+            let index = 0;
+            for (const target of reference.targets.map(t => t.ref).filter(t => t != undefined)) {
+                if (!target.references.some(x => x.reference.$refText === refName && x.targets.map(t => t.ref).includes(parent))) {
+                    accept('error', "Opposite of reflexive reference " + refName + " from " + target.name + " to " + parent.name + " is missing.", { node: reference, property: 'targets', index: index });  
+                }
+                index++;
+            }
+        }
+    }
+
+    oppositeReferenceTargets(reference: Reference, accept: ValidationAcceptor): void {
+        const oppositeRef = reference.reference.ref?.clauses.find(x => x.clause.$refText === "oppositeOf");
+        if (oppositeRef) {
+            const parent = reference.$container;
+            const oppositeRefName = oppositeRef.targets[0].ref?.name;
+            if (oppositeRefName) {
+                let index = 0;
+                for (const target of reference.targets.map(t => t.ref).filter(t => t != undefined)) {
+                    if (!target.references.some(x => x.reference.$refText === oppositeRefName && x.targets.map(t => t.ref).includes(parent))) {
+                        accept('error', "Opposite reference " + oppositeRefName + " from " + target.name + " to " + parent.name + " is missing.", { node: reference, property: 'targets', index: index });  
+                    }
+                    index++;
+                }
+            }            
+        }
     }
 }
 

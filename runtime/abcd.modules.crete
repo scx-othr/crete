@@ -1,22 +1,22 @@
 import modules.* from "modules.crete";
 import crete.core from "crete.crete";
 
-@public module A { 
+@public importantModule A @dependencies C.E { 
     description = "as";
-    dependsOnRef = B;
+    otherRef = o;
     other o {
         module x;
     }
-    @private module B {
+    @private module B @dependencies C, C.E {
       description = "as";
     }
     importantModule D;
-    @public module C @dependsOn B {
+    @public module C @dependsOn B @dependencies E {
         description = ".9e-3";
         required = true;
         numbers = 100, -2, +33, 4, 05, 7.7, -3.14, .3, +23, 5e27, -3E-12, 2.7e23, .9E-9;
-        module D;
+        module D @dependencies E;
         module E @dependsOn A, B, C, D;
-        dependsOnRef = A;
+        otherRef = o;
     }
 }
