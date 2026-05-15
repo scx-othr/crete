@@ -18,6 +18,6 @@ import crete.core from "crete.crete";
         numbers = [100, -2, +33, 4, 05, 7.7, -3.14, .3, +23, 5e27, -3E-12, 2.7e23, .9E-9];
         module D @dependencies E;
         module E @dependsOn [A, B, C, D];
-        otherRef = o;
+        otherRef=o;
     }
 }

@@ -24,7 +24,7 @@ import crete.classmodel.types.* from "classmodel.types.crete";
             }
             @public operation findCustomer(parameter email @ofType String) @ofType Customer {
                 spec = "Return the customer matching the provided email address.";
-                body = {{ customers.find(c => c.email === email) }}
+                body = {{ customers.find(c => c.email === email) }};
             }
             @public operation findArticle(parameter ean @ofType String) @ofType Article {
                 spec = "Return the article matching the provided ean.";
@@ -47,7 +47,7 @@ import crete.classmodel.types.* from "classmodel.types.crete";
             }
         }
 
-        @public class Article {
+        @public class Article() {
             @public property ean @ofType String;
             @public property name @ofType String;
             @public property currentPrice @ofType Decimal;
@@ -66,7 +66,7 @@ import crete.classmodel.types.* from "classmodel.types.crete";
                 }}
             }
             @private @static operation validateEan(parameter ean @ofType String) @ofType Boolean {
-                spec = "return whether the provided EAN is fa ully qualified EAN code according to the official definition."
+                spec = "return whether the provided EAN is fully qualified EAN code according to the official definition."
             }
         }
 
@@ -106,7 +106,7 @@ import crete.classmodel.types.* from "classmodel.types.crete";
         }
 
         @public association refersToArticle {
-            @public end items @ofType OrderItem { multiplicity(lower=0, upper=-1) }
+            @public end items @ofType OrderItem { multiplicity(lower=0, upper=-1) } 
             @public end article @ofType Article { multiplicity(lower=0, upper=1) }
         }
 
