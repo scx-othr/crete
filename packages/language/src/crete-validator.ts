@@ -60,9 +60,9 @@ export class CreteValidator {
             const requires = flag1.flag.ref?.clauses.find(c => c.clause.ref?.name === "requires");
             if (requires) {
                 const requiredFlagArtifacts = requires.targets.map(t => t.ref);
-                for (const flag2 of artifact.flags) {
-                    if (!requiredFlagArtifacts.includes(flag2.flag.ref)) {
-                        accept('error', "Flag " + flag1.flag.ref?.name + " requires flag " + flag2.flag.ref?.name + ", which is not set.", { node: flag1 }); 
+                for (const flag2 of requiredFlagArtifacts) {
+                    if (!artifact.flags.some(f => f.flag.ref === flag2)) {
+                        accept('error', "Flag " + flag1.flag.ref?.name + " requires flag " + flag2?.name + ", which is not set.", { node: flag1 }); 
                     }
                 }
             }
@@ -330,8 +330,7 @@ export class CreteValidator {
                     const weak = child.flags.some(f => f.flag.$refText === "weak");
                     if (errorMessage && body && (body as string).trim().startsWith("{{") && (body as string).trim().endsWith("}}")) {
                         const script = (body as string).trim().substring(2, (body as string).length - 2).trim();
-                        const self = artifactProxy(artifact);
-                        const result = evaluateJs(script, {"self": self});
+                        const result = evaluateJs(script, {"self": artifactProxy(artifact)});
                         if (!result) {
                             accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact, property: 'name' }); 
                         }

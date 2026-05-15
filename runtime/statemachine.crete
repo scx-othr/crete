@@ -1,0 +1,56 @@
+import crete.core.* from "crete.crete";
+import crete.classmodel from "classmodel.crete";
+
+package crete {
+    package statemachine {        
+        @root @named concept stateMachine {
+            @many child @ofType variable;
+            @many child @ofType state;
+            @many child @ofType transition;
+            @mandatory reference initial @ofType state;
+            constraint {
+                errorMessage = "At least one state must be final."
+                body = {{ self.children.some(c => c.final) }}
+            }
+        }
+
+        @abstract concept typed {
+            clause ofType @ofType classmodel.type
+        }
+
+        @named concept variable @extends typed;
+
+        @named concept state {
+            flag final;
+            child @ofType entry;
+            child @ofType exit;
+        }
+
+        @unnamed concept transition {
+            @mandatory clause fromState @ofType state;
+            @mandatory clause toState @ofType state;
+            child @ofType trigger;
+            child @ofType guard;
+            child @ofType action;
+        }
+
+        @unnamed concept action {
+            attribute spec @ofType string;
+            attribute body @ofType script;
+        }
+
+        concept entry @extends action;
+        concept exit @extends action;
+
+        @named concept trigger {
+            @many @parenthesized child @ofType parameter;
+        }
+
+        @named concept parameter @extends typed;
+
+        @unnamed concept guard {
+            attribute spec @ofType string;
+            attribute condition @ofType script;
+        }
+    }
+}

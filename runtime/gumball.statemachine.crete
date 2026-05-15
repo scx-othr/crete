@@ -1,0 +1,62 @@
+import crete.statemachine.* from "statemachine.crete" ;
+import crete.classmodel.types.* from "classmodel.types.crete";
+
+stateMachine GumballMachine {
+    initial = NoQuarter;
+
+    variable balls @ofType Integer;
+
+    state NoQuarter {
+        entry { body = {{ console.log("Please insert coin..."); }} };
+    }
+
+    state HasQuarter;
+    state Sold;
+
+    state SoldOut {
+        entry { body = {{ console.log("Machine is sold out."); }} };
+        exit { spec = "Print a message indicating that the machine is getting refilled now." };
+    }
+
+    @final state TheEnd {
+        entry { body = {{ console.log("System is shutting down...") }} };
+    }
+
+    transition @fromState NoQuarter @toState HasQuarter {
+        trigger insertQuarter();
+        action { spec = "Print a message indicating that the machine is ready and the money was accepted." };
+    }
+
+    transition @fromState HasQuarter @toState NoQuarter {
+        trigger eject();
+        action { body = {{ console.log("Returning coin...") }} };
+    }
+
+    transition @fromState HasQuarter @toState Sold {
+        trigger turnCrank();
+        action { body = {{ console.log("Turning crank...") }} };
+    }
+
+    transition @fromState SoldOut @toState NoQuarter {
+        trigger refill(parameter amount @ofType Integer);
+        action { spec = "add the amount of the balls variable and print a message that the Machine has been refilled to $amount Gumballs." };
+    }
+
+    transition @fromState Sold @toState NoQuarter {
+        trigger dispense();
+        guard { condition = {{ self.balls > 1 }} };
+        action { body = {{ 
+            self.balls--; 
+            console.log("Dispensing ball...")
+        }} };
+    }
+
+    transition @fromState Sold @toState SoldOut {
+        trigger dispense();
+        guard { condition = {{ self.balls == 1 }} };
+        action { body = {{ 
+            self.balls--; 
+            console.log("Machine is empty!")
+        }} };
+    }
+}
