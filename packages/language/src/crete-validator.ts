@@ -12,14 +12,12 @@ export function registerValidationChecks(services: CreteServices) {
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope, 
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
             validator.reflexiveClauseSameType, validator.oppositeClauseDefined, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined,
-            validator.parenthesizedChildren,   
             validator.customConstraints ],
         Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause,
             validator.uniqueClauseTargets, validator.reflexiveClauseTargets, validator.oppositeClauseTargets ],
-        Attribute: [ validator.allowedAttributeType, validator.manyAttribute, validator.uniqueAttributeValues,validator.parenthesizedAttributes ],
+        Attribute: [ validator.allowedAttributeType, validator.manyAttribute, validator.uniqueAttributeValues ],
         Reference: [ validator.acyclicReference, validator.allowedReferenceType, validator.manyReference, 
-            validator.uniqueReferenceTargets, validator.reflexiveReferenceTargets, validator.oppositeReferenceTargets,
-            validator.parenthesizedReferences ]
+            validator.uniqueReferenceTargets, validator.reflexiveReferenceTargets, validator.oppositeReferenceTargets ]
     };
     registry.register(checks, validator);
 }
@@ -289,37 +287,6 @@ export class CreteValidator {
         }
     }
 
-    parenthesizedChildren(artifact: Artifact, accept: ValidationAcceptor): void {
-        const concept = artifact.concept.ref;
-        if (concept && isArtifact(artifact.$container)) {
-            const superConcepts = getSuperConcepts(concept);
-            const parent = artifact.$container as Artifact;
-            const parentConcept = parent.concept.ref;
-            if (parentConcept) {
-                const childType = getSuperConcepts(parentConcept).flatMap(c => c.children).find(c => c.concept.ref?.name === "child" && superConcepts.includes(c.clauses.find(x => x.clause.ref?.name === "ofType")?.targets[0].ref as Artifact));
-                if (childType) {
-                    const parentText = parent.$cstNode?.text;
-                    const artifactText = artifact.$cstNode?.text;
-                    if (parentText && artifactText) {       
-                        const expectedlyParenthesized = childType.flags.some(f => f.flag.ref?.name === "parenthesized");
-                        let prefix = parentText.substring(0, parentText.indexOf(artifactText));
-                        for (let i = 0; i < parent.children.indexOf(artifact); i++) {
-                            prefix = prefix.replace(parent.children[i].$cstNode?.text ?? "", "");
-                        }
-                        parent.attributes.forEach(r => prefix = prefix.replace(r.$cstNode?.text ?? "", ""));
-                        parent.references.forEach(r => prefix = prefix.replace(r.$cstNode?.text ?? "", ""));
-                        const actuallyParenthesized = prefix.lastIndexOf("{") < prefix.lastIndexOf("(");                        
-                        if (expectedlyParenthesized && !actuallyParenthesized) {
-                            accept('error', "Artifact of parenthesized child type " + concept.name + " must be declared within parentheses.", { node: artifact }); 
-                        } else if (!expectedlyParenthesized && actuallyParenthesized) {
-                            accept('error', "Artifact of non-parenthesized child type " + concept.name + " must be declared within curly braces.", { node: artifact }); 
-                        }
-                    }                    
-                }                
-            }
-        }
-    }
-
     customConstraints(artifact: Artifact, accept: ValidationAcceptor): void {
         const concept = artifact.concept.ref;
         if (concept) {
@@ -445,28 +412,6 @@ export class CreteValidator {
         }  
     }
 
-    parenthesizedAttributes(attribute: Attribute, accept: ValidationAcceptor): void {
-        const parent = attribute.$container as Artifact;
-        const attributeType = attribute.attribute.ref;        
-        const parentText = parent.$cstNode?.text;
-        const attributeText = attribute.$cstNode?.text;
-        if (attributeType && parentText && attributeText) {       
-            const expectedlyParenthesized = attributeType.flags.some(f => f.flag.ref?.name === "parenthesized");
-            let prefix = parentText.substring(0, parentText.indexOf(attributeText));
-            for (let i = 0; i < parent.attributes.indexOf(attribute); i++) {
-                prefix = prefix.replace(parent.attributes[i].$cstNode?.text ?? "", "");
-            }
-            parent.children.forEach(c => prefix = prefix.replace(c.$cstNode?.text ?? "", ""));
-            parent.references.forEach(r => prefix = prefix.replace(r.$cstNode?.text ?? "", ""));
-            const actuallyParenthesized = prefix.lastIndexOf("{") < prefix.lastIndexOf("(");                        
-            if (expectedlyParenthesized && !actuallyParenthesized) {
-                accept('error', "Attribute of parenthesized type " + attributeType.name + " must be declared within parentheses.", { node: attribute }); 
-            } else if (!expectedlyParenthesized && actuallyParenthesized) {
-                accept('error', "Attribute of non-parenthesized type " + attributeType.name + " must be declared within curly braces.", { node: attribute }); 
-            }
-        }
-    }
-
     acyclicReference(reference: Reference, accept: ValidationAcceptor): void {
         const referenceConcept = reference.reference.ref;
         if (referenceConcept && referenceConcept.flags.some(f => f.flag.ref?.name === "acyclic")) {
@@ -541,27 +486,6 @@ export class CreteValidator {
         }
     }
 
-    parenthesizedReferences(reference: Reference, accept: ValidationAcceptor): void {
-        const parent = reference.$container as Artifact;
-        const refType = reference.reference.ref;        
-        const parentText = parent.$cstNode?.text;
-        const refText = reference.$cstNode?.text;
-        if (refType && parentText && refText) {       
-            const expectedlyParenthesized = refType.flags.some(f => f.flag.ref?.name === "parenthesized");
-            let prefix = parentText.substring(0, parentText.indexOf(refText));
-            for (let i = 0; i < parent.references.indexOf(reference); i++) {
-                prefix = prefix.replace(parent.references[i].$cstNode?.text ?? "", "");
-            }
-            parent.children.forEach(c => prefix = prefix.replace(c.$cstNode?.text ?? "", ""));
-            parent.attributes.forEach(a => prefix = prefix.replace(a.$cstNode?.text ?? "", ""));
-            const actuallyParenthesized = prefix.lastIndexOf("{") < prefix.lastIndexOf("(");                        
-            if (expectedlyParenthesized && !actuallyParenthesized) {
-                accept('error', "Reference of parenthesized type " + refType.name + " must be declared within parentheses.", { node: reference }); 
-            } else if (!expectedlyParenthesized && actuallyParenthesized) {
-                accept('error', "Reference of non-parenthesized type " + refType.name + " must be declared within curly braces.", { node: reference }); 
-            }
-        }
-    }
 }
 
 function findReachableClauses(clause: Clause, clauseConcept: Artifact, result: Clause[]): void {
@@ -624,11 +548,13 @@ function artifactProxy(artifact: Artifact | undefined) {
                 return isArtifact(artifact.$container) ? artifactProxy(artifact.$container) : undefined;
             }
             if (prop === "root") {
-                let current = artifact;
-                while (isArtifact(artifact.$container)) {
-                    current = artifact.$container;
+                let current: Artifact = artifact;
+                let parent = current.$container;
+                while (isArtifact(parent)) {
+                    current = parent;
+                    parent = current.$container;
                 }
-                return current;
+                return artifactProxy(current);
             }
 
             if (artifact.flags.some(f => f.flag.$refText === prop)) {

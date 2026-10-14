@@ -50,12 +50,12 @@ core.package crete {
         }
 
         @final core.concept multiplicity {
-            @parenthesized core.attribute lower @ofType core.number;
+            core.attribute lower @ofType core.number;
             core.constraint {
                 errorMessage = "Lower bound must be zero or positive.";
                 body = {{ self.lower >= 0 }};
             }
-            @parenthesized core.attribute upper @ofType core.number;
+            core.attribute upper @ofType core.number;
             core.constraint {
                 errorMessage = "Upper bound must be zero, positive, or -1 (unbounded).";
                 body = {{ self.upper >= 0 || self.upper == -1 }};
@@ -115,7 +115,7 @@ core.package crete {
         }
 
         @abstract core.concept behavioralFeature @extends visibility {
-            @many @parenthesized core.child @ofType parameter;
+            @many core.child @ofType parameter;
             core.attribute spec @ofType core.string;
             core.attribute body @ofType core.script;
         }

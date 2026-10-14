@@ -23,27 +23,29 @@ stateMachine GumballMachine {
     }
 
     transition @fromState NoQuarter @toState HasQuarter {
-        trigger insertQuarter();
+        trigger insertQuarter;
         action { spec = "Print a message indicating that the machine is ready and the money was accepted." };
     }
 
     transition @fromState HasQuarter @toState NoQuarter {
-        trigger eject();
+        trigger eject;
         action { body = {{ console.log("Returning coin...") }} };
     }
 
     transition @fromState HasQuarter @toState Sold {
-        trigger turnCrank();
+        trigger turnCrank;
         action { body = {{ console.log("Turning crank...") }} };
     }
 
     transition @fromState SoldOut @toState NoQuarter {
-        trigger refill(parameter amount @ofType Integer);
+        trigger refill {
+            parameter amount @ofType Integer;
+        };
         action { spec = "add the amount of the balls variable and print a message that the Machine has been refilled to $amount Gumballs." };
     }
 
     transition @fromState Sold @toState NoQuarter {
-        trigger dispense();
+        trigger dispense;
         guard { condition = {{ self.balls > 1 }} };
         action { body = {{ 
             self.balls--; 
@@ -52,7 +54,7 @@ stateMachine GumballMachine {
     }
 
     transition @fromState Sold @toState SoldOut {
-        trigger dispense();
+        trigger dispense;
         guard { condition = {{ self.balls == 1 }} };
         action { body = {{ 
             self.balls--; 

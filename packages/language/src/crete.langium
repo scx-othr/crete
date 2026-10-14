@@ -9,9 +9,6 @@ Import:
 
 Artifact:
     (flags+=Flag)* concept=[Artifact:QName] (name=ID)?
-    ('('
-        ((attributes+=Attribute | references+=Reference | children+=Artifact) (',' (attributes+=Attribute | references+=Reference | children+=Artifact))*)?
-    ')')?
     (clauses+=Clause)* 
     ('{'
         ((attributes+=Attribute | references+=Reference | children+=Artifact) ';'?)*

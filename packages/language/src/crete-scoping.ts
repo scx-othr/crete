@@ -1,5 +1,5 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeComputation, DefaultScopeProvider, EMPTY_SCOPE, LangiumDocument, ReferenceInfo, Scope } from "langium";
-import { Artifact, CreteAstType, Flag, isArtifact, isUnit, Unit } from "./generated/ast.js";
+import { Artifact, CreteAstType, Flag, Import, isArtifact, isUnit, Unit } from "./generated/ast.js";
 import { dirname, join } from "path";
 
 export class CreteScopeComputation extends DefaultScopeComputation {
@@ -45,18 +45,20 @@ export class CreteScopeProvider extends DefaultScopeProvider {
         } else return EMPTY_SCOPE;
     }
 
+    /**
+     * Scope of the artifact named by an import statement: only the artifacts exported by the file
+     * referenced by *that* import, not by every import of the surrounding unit.
+     */
     private getExportedArtifactsFromFile(context: ReferenceInfo): Scope {
-        const document = AstUtils.getDocument(context.container);
-        const unit = document.parseResult.value as Unit;
+        const imp = context.container as Import;
+        if (!imp.file) {
+            return EMPTY_SCOPE;
+        }
+        const document = AstUtils.getDocument(imp);
         const currentUri = document.uri;
         const currentDir = dirname(currentUri.path);
-        const uris = new Set<string>();
-        for (const imp of unit.imports) {
-            const filePath = join(currentDir, imp.file);
-            const uri = currentUri.with({ path: filePath });
-            uris.add(uri.toString());
-        }
-        const astNodeDescriptions = this.indexManager.allElements('Artifact', uris).toArray();
+        const uri = currentUri.with({ path: join(currentDir, imp.file) }).toString();
+        const astNodeDescriptions = this.indexManager.allElements('Artifact', new Set<string>([uri])).toArray();
         return this.createScope(astNodeDescriptions);
     }
 
@@ -77,6 +79,11 @@ export class CreteScopeProvider extends DefaultScopeProvider {
             this.addArtifactScopes(current.$container as Artifact, astNodeDescriptions);
         } else if (isUnit(current.$container)) {
             const unit = current.$container as Unit;
+            // Top-level siblings of the same unit are visible unqualified, mirroring the artifact case.
+            // Added before the imports so that local declarations shadow imported ones.
+            for (const artifact of unit.artifacts) {
+                this.addQualifiedScope(artifact, "", astNodeDescriptions);
+            }
             for (const imp of unit.imports) {
                 const a = imp.artifact.ref;
                 if (a) {

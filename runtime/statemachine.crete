@@ -43,7 +43,7 @@ package crete {
         concept exit @extends action;
 
         @named concept trigger {
-            @many @parenthesized child @ofType parameter;
+            @many child @ofType parameter;
         }
 
         @named concept parameter @extends typed;
