@@ -30,8 +30,9 @@
         "clean": "shx rm -fr *.tsbuildinfo out",
         "build": "echo 'No build step'",
         "build:clean": "npm run clean && npm run build",
-        "langium:generate": "langium generate",
-        "langium:watch": "langium generate --watch",
+        "langium:generate": "langium generate && node scripts/apply-textmate-extensions.mjs",
+        "textmate:apply": "node scripts/apply-textmate-extensions.mjs",
+        "langium:watch": "node scripts/watch.mjs",
         "test": "vitest run"
     },
     "dependencies": {

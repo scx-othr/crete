@@ -64,7 +64,7 @@
           "end": "(?=$)",
           "name": "comment.line.crete"
         }
-      ]      
+      ]
     },
     "string-character-escape": {
       "name": "constant.character.escape.crete",

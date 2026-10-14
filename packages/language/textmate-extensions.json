@@ -1,0 +1,22 @@
+{
+  "patterns": [
+    { "include": "#embedded-javascript" }
+  ],
+  "repository": {
+    "embedded-javascript": {
+      "name": "meta.embedded.block.javascript",
+      "begin": "{{",
+      "beginCaptures": {
+        "0": { "name": "punctuation.section.embedded.begin.crete" }
+      },
+      "end": "}}",
+      "endCaptures": {
+        "0": { "name": "punctuation.section.embedded.end.crete" }
+      },
+      "contentName": "source.js",
+      "patterns": [
+        { "include": "source.js" }
+      ]
+    }
+  }
+}
