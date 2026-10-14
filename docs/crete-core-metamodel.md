@@ -118,7 +118,7 @@ Two things to notice.
 
 **`Property` is the abstract parent of every feature**, which is what lets the cardinality flags `@mandatory`, `@many`, `@unique` apply uniformly to attributes, children, references and clauses.
 
-**`Operation` and `Parameter` inherit from `Cardinality`, not from `Property`.** They get bounds but none of the feature machinery of the `Property` subtree, and they are typed by `Type` rather than by `Concept` — so an operation may return a primitive, and a parameter may be a primitive or a concept. Parameters are ordinary `child` declarations, written in the braces: `operation findCustomer @ofType Customer { parameter email @ofType String; }`.
+**`Operation` and `Parameter` inherit from `Cardinality`, not from `Property`.** They get bounds but none of the feature machinery of the `Property` subtree, and they are typed by `Type` rather than by `Concept` — so an operation may return a primitive, and a parameter may be a primitive or a concept. Parameters are ordinary `child` declarations, written in the braces: `operation findCustomer :ofType Customer { parameter email :ofType String }`.
 
 ---
 
@@ -172,11 +172,11 @@ classDiagram
 
 | Relationship | Declared as | Containment? | Resolved by | Extra rules |
 |---|---|---|---|---|
-| `child` | `child @ofType C` | yes — a tree edge, participates in scoping | nesting position (`@unnamed` allowed) | type compatibility, `@mandatory`, `@many` |
-| `reference` | `reference r @ofType C` | no — a cross-reference | qualified name | type compatibility, `@acyclic`, `@reflexive`, `@oppositeOf`, cardinality |
-| `clause` | `clause c @ofType C` | no — but **declared by the metamodel author**, not built in | qualified name | same as `reference`, plus `@mandatory` presence checks |
+| `child` | `child :ofType C` | yes — a tree edge, participates in scoping | nesting position (`@unnamed` allowed) | type compatibility, `@mandatory`, `@many` |
+| `reference` | `reference r :ofType C` | no — a cross-reference | qualified name | type compatibility, `@acyclic`, `@reflexive`, `:oppositeOf`, cardinality |
+| `clause` | `clause c :ofType C` | no — but **declared by the metamodel author**, not built in | qualified name | same as `reference`, plus `@mandatory` presence checks |
 
-The distinction between `reference` and `clause` is the architecturally interesting one. A `reference` is a fixed, language-given relation; a `clause` is a *user-invented relation kind* whose name, type, cardinality and constraints are supplied by the metamodel — `@extends`, `@implements`, `@includes`, `@fromState`, `@dependsOn` in the runtime examples are all clauses. In EMF there is no counterpart: at the metamodel level every such relation simply *is* an `EReference`, so its name and intent are not themselves modeled entities.
+The distinction between `reference` and `clause` is the architecturally interesting one. A `reference` is a fixed, language-given relation; a `clause` is a *user-invented relation kind* whose name, type, cardinality and constraints are supplied by the metamodel — `:extends`, `:implements`, `:includes`, `:fromState`, `:dependsOn` in the runtime examples are all clauses. In EMF there is no counterpart: at the metamodel level every such relation simply *is* an `EReference`, so its name and intent are not themselves modeled entities.
 
 ---
 
@@ -222,10 +222,10 @@ A metamodel may attach `constraint` children to any concept. Their `body` is Jav
 
 ```crete
 @final core.concept multiplicity {
-    core.attribute lower @ofType core.number;
+    core.attribute lower :ofType core.number
     core.constraint {
-        errorMessage = "Upper bound must be greater or equal lower bound.";
-        body = {{ self.upper >= self.lower || self.upper == -1 }};
+        errorMessage = "Upper bound must be greater or equal lower bound."
+        body = {{ self.upper >= self.lower || self.upper == -1 }}
     }
 }
 ```
@@ -247,8 +247,8 @@ The proxy exposes a deliberately small navigation surface, which doubles as the 
 
 Two levels of reading `crete.crete` are worth separating, and conflating them is the main source of confusion when learning Crete.
 
-**As a declaration.** Every line introduces an artifact. `@final concept concept @extends type { … }` declares an artifact *named* `concept` that instantiates the concept-of-concepts.
+**As a declaration.** Every line introduces an artifact. `@final concept concept :extends type { … }` declares an artifact *named* `concept` that instantiates the concept-of-concepts.
 
 **As a definition of a modeling language.** The children of that artifact — `flag`, `property`, `operation`, `constraint` — are the *features* that any metamodel written one level up may use.
 
-This is why the class-model example can declare `@abstract @named core.concept type;`: here `core.concept` is the kernel concept being instantiated, while `type` is the *name* of the new domain-level class — a different `type` from the kernel's abstract `type`. Names are resolved relative to their level, exactly as an Ecore model can contain an `EClass` called `EClass`.
+This is why the class-model example can declare `@abstract @named core.concept type`: here `core.concept` is the kernel concept being instantiated, while `type` is the *name* of the new domain-level class — a different `type` from the kernel's abstract `type`. Names are resolved relative to their level, exactly as an Ecore model can contain an `EClass` called `EClass`.

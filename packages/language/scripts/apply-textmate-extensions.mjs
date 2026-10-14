@@ -18,7 +18,7 @@ export const extensionsPath = fileURLToPath(new URL('../textmate-extensions.json
 
 const key = (entry) => JSON.stringify(entry);
 
-/** Merge the fragment into the generated grammar. Returns the number of inserted patterns. */
+/** Merge the fragment into the generated grammar. Returns 0 when nothing changed. */
 export function apply() {
     const grammar = JSON.parse(readFileSync(grammarPath, 'utf-8'));
     const extensions = JSON.parse(readFileSync(extensionsPath, 'utf-8'));
@@ -27,21 +27,21 @@ export function apply() {
     grammar.repository ??= {};
     Object.assign(grammar.repository, extensions.repository ?? {});
 
-    const known = new Set(grammar.patterns.map(key));
-    let added = 0;
-    for (const entry of extensions.patterns ?? []) {
-        if (known.has(key(entry))) continue;
-        // Keep comment rules in front so that comments still win over embedded content.
-        const afterComments = grammar.patterns.findIndex(p => String(p.include ?? '').includes('comments')) + 1;
-        grammar.patterns.splice(afterComments, 0, entry);
-        known.add(key(entry));
-        added++;
-    }
+    // The fragment owns its patterns outright: drop any copy the generator left behind (it never
+    // produces these) and re-insert the whole list in fragment order, just after the comment rules.
+    // Order matters — `#embedded-javascript` has to precede the sigil rules so that `:` and `@` inside
+    // a `{{ … }}` body stay JavaScript. Re-inserting (rather than appending what is missing) keeps the
+    // result stable no matter how often or in which state it is applied.
+    const fragment = extensions.patterns ?? [];
+    const owned = new Set(fragment.map(key));
+    const generated = grammar.patterns.filter(p => !owned.has(key(p)));
+    const afterComments = generated.findIndex(p => String(p.include ?? '').includes('comments')) + 1;
+    grammar.patterns = [...generated.slice(0, afterComments), ...fragment, ...generated.slice(afterComments)];
 
     const updated = JSON.stringify(grammar, null, 2) + '\n';
     if (updated === readFileSync(grammarPath, 'utf-8')) return 0;
     writeFileSync(grammarPath, updated);
-    return added;
+    return fragment.length;
 }
 
 // One-shot entry point: run after `langium generate`.

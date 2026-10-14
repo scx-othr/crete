@@ -1,30 +1,30 @@
-import crete.core.* from "crete.crete";
+import crete.core.* from "crete.crete"
 
 package crete {
     package usecasemodel {
         @root @named concept useCaseModel {
-            @many child @ofType subsystem;
-            @many child @ofType actor;
+            @many child :ofType subsystem
+            @many child :ofType actor
         }
 
         @named concept subsystem {
-            @many child @ofType subsystem;
-            @many child @ofType useCase;
+            @many child :ofType subsystem
+            @many child :ofType useCase
         }
 
         @named concept useCase {
-            @many @acyclic clause includes @ofType useCase;
-            @many clause extends @ofType extensionPoint;
-            @many child @ofType extensionPoint;
-            @many @unique reference actors @ofType actor @oppositeOf actor.useCases;
+            @many @acyclic clause includes :ofType useCase
+            @many clause extends :ofType extensionPoint
+            @many child :ofType extensionPoint
+            @many @unique reference actors :ofType actor :oppositeOf actor.useCases
         }
 
-        @named concept extensionPoint;
+        @named concept extensionPoint
 
         @named concept actor {
-            flag abstract;
-            @many @acyclic clause specializes @ofType actor;
-            @many @unique reference useCases @ofType useCase @oppositeOf useCase.actors;
+            flag abstract
+            @many @acyclic clause specializes :ofType actor
+            @many @unique reference useCases :ofType useCase :oppositeOf useCase.actors
         }
     }
 }    

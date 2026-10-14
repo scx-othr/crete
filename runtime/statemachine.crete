@@ -1,13 +1,13 @@
-import crete.core.* from "crete.crete";
-import crete.classmodel from "classmodel.crete";
+import crete.core.* from "crete.crete"
+import crete.classmodel from "classmodel.crete"
 
 package crete {
     package statemachine {        
         @root @named concept stateMachine {
-            @many child @ofType variable;
-            @many child @ofType state;
-            @many child @ofType transition;
-            @mandatory reference initial @ofType state;
+            @many child :ofType variable
+            @many child :ofType state
+            @many child :ofType transition
+            @mandatory reference initial :ofType state
             constraint {
                 errorMessage = "At least one state must be final."
                 body = {{ self.children.some(c => c.final) }}
@@ -15,42 +15,42 @@ package crete {
         }
 
         @abstract concept typed {
-            clause ofType @ofType classmodel.type
+            clause ofType :ofType classmodel.type
         }
 
-        @named concept variable @extends typed;
+        @named concept variable :extends typed
 
         @named concept state {
-            flag final;
-            child @ofType entry;
-            child @ofType exit;
+            flag final
+            child :ofType entry
+            child :ofType exit
         }
 
         @unnamed concept transition {
-            @mandatory clause fromState @ofType state;
-            @mandatory clause toState @ofType state;
-            child @ofType trigger;
-            child @ofType guard;
-            child @ofType action;
+            @mandatory clause fromState :ofType state
+            @mandatory clause toState :ofType state
+            child :ofType trigger
+            child :ofType guard
+            child :ofType action
         }
 
         @unnamed concept action {
-            attribute spec @ofType string;
-            attribute body @ofType script;
+            attribute spec :ofType string
+            attribute body :ofType script
         }
 
-        concept entry @extends action;
-        concept exit @extends action;
+        concept entry :extends action
+        concept exit :extends action
 
         @named concept trigger {
-            @many child @ofType parameter;
+            @many child :ofType parameter
         }
 
-        @named concept parameter @extends typed;
+        @named concept parameter :extends typed
 
         @unnamed concept guard {
-            attribute spec @ofType string;
-            attribute condition @ofType script;
+            attribute spec :ofType string
+            attribute condition :ofType script
         }
     }
 }

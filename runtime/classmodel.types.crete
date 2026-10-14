@@ -1,12 +1,12 @@
-import crete.classmodel.* from "classmodel.crete";
+import crete.classmodel.* from "classmodel.crete"
 
 package crete {
     package classmodel {
         package types {
-            primitive Integer;
-            primitive Decimal;
-            primitive String;
-            primitive Boolean;
+            primitive Integer
+            primitive Decimal
+            primitive String
+            primitive Boolean
         }
     }
 }

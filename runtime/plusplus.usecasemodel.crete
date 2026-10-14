@@ -1,33 +1,33 @@
-import crete.usecasemodel.* from "usecasemodel.crete";
+import crete.usecasemodel.* from "usecasemodel.crete"
 
 useCaseModel PlusPlus {
     subsystem PlusPlus {
         subsystem Counters {
             useCase CreateCounter {
-                actors = [User];
+                actors = [User]
             }
             useCase ShareCounter {
-                actors = [User];
+                actors = [User]
             }
             useCase RenameCounter {
-                actors = [User];
+                actors = [User]
             }
-            useCase DeleteCounter @includes ConfirmAction {
-                actors = [User];
+            useCase DeleteCounter :includes ConfirmAction {
+                actors = [User]
             }
             useCase IncrementCounter {
-                actors = [User];
-                extensionPoint HooksAreDefined;
+                actors = [User]
+                extensionPoint HooksAreDefined
             }
-            useCase ResetCounter @includes ConfirmAction {
-                actors = [User];
-                extensionPoint HooksAreDefined;
+            useCase ResetCounter :includes ConfirmAction {
+                actors = [User]
+                extensionPoint HooksAreDefined
             }
         }
         subsystem Hooks {
-            useCase NotifyHooks @extends [Counters.IncrementCounter.HooksAreDefined, Counters.ResetCounter.HooksAreDefined];
+            useCase NotifyHooks :extends [Counters.IncrementCounter.HooksAreDefined, Counters.ResetCounter.HooksAreDefined]
         }
-        useCase ConfirmAction;
+        useCase ConfirmAction
     }
     actor User {
         useCases = [
@@ -37,6 +37,6 @@ useCaseModel PlusPlus {
             PlusPlus.Counters.DeleteCounter,
             PlusPlus.Counters.IncrementCounter,
             PlusPlus.Counters.ResetCounter
-        ];
+        ]
     }
 }

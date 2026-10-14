@@ -36,10 +36,10 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `child` | containment `EReference` (`containment=true`) | anonymous children allowed; defines nesting + scoping |
 | `reference` | non-containment `EReference` | resolved by qualified name |
 | `clause` | *(no counterpart)* | a metamodel-authored relation kind |
-| `@oppositeOf` | `EReference.eOpposite` | Crete enforces symmetry at every level |
+| `:oppositeOf` | `EReference.eOpposite` | Crete enforces symmetry at every level |
 | `@many` | `upperBound = -1` (or `> 1`) | |
 | `@mandatory` | `lowerBound ≥ 1` | |
-| `@unique` | `unique = true` | Crete's `@unique` additionally `@requires many` |
+| `@unique` | `unique = true` | Crete's `@unique` additionally `:requires many` |
 | `@ordered` (absent) | `ordered = true` | Crete has no ordering notion — sets only implicitly |
 | `enum`, `literal` | `EEnum`, `EEnumLiteral` | domain-level, not kernel-level in Crete |
 | `operation`, `parameter` | `EOperation`, `EParameter` | |
@@ -60,7 +60,7 @@ Four EMF ideas carry over essentially unchanged:
 
 1. **Separation of concrete syntax, abstract syntax and abstract semantics.** Crete has `crete.langium` (CST), the generated `ast.ts` (a single generic AST), and the semantics in scoping/validation. Note the difference, though: EMF has *one AST per language* (generated Java classes per `.ecore`); Crete has *one AST for all languages* (`Artifact`), and specializes it by interpreting declarations.
 2. **Structural vs. value features.** `child`/`reference`/`clause` vs `attribute` reproduces the containment / cross-reference / attribute triad, including the consequence that containment forms a tree and gives rise to scope.
-3. **Bidirectionality as a declared property.** `@oppositeOf` is `eOpposite`, including the requirement that both ends agree.
+3. **Bidirectionality as a declared property.** `:oppositeOf` is `eOpposite`, including the requirement that both ends agree.
 4. **Self-description.** `Ecore.ecore` is written in Ecore; `crete.crete` is written in Crete. See §4.
 
 ---
@@ -94,8 +94,8 @@ EMF extensibility runs through `EAnnotation` (untyped key/value bags) or UML pro
 
 ```crete
 @final @named concept flag {
-    @many clause requires @ofType flag;
-    @many @reflexive clause excludes @ofType flag;
+    @many clause requires :ofType flag
+    @many @reflexive clause excludes :ofType flag
 }
 ```
 
@@ -106,7 +106,7 @@ EMF extensibility runs through `EAnnotation` (untyped key/value bags) or UML pro
 In Ecore, "class A implements interface B" is just an `EReference` named `implements`; the fact that `implements` is *a kind of relationship with a domain, a range and acyclicity* is not modeled anywhere. Crete's `clause` makes it a first-class declaration:
 
 ```crete
-@many @acyclic core.clause implements @ofType interface;
+@many @acyclic core.clause implements :ofType interface
 ```
 
 That single line yields a named relation, its type restriction, its cardinality and a cycle check — the role UML profiles and OCL invs play in EMF, at the cost of one line.
@@ -120,9 +120,9 @@ That single line yields a named relation, its type restriction, its cardinality 
 | instances must/must not be named | ✗ (name required for cross-refs, but not declared) | `@named` / `@unnamed` |
 | names unique in scope | within an `EPackage` only | per containment scope |
 | a reference must not form cycles | ✗ | `@acyclic` |
-| a relation must hold both ways | only for `eOpposite` | `@reflexive`, `@oppositeOf` |
-| stereotype A implies stereotype B | ✗ | `@requires` |
-| stereotypes A and B are exclusive | ✗ | `@excludes` |
+| a relation must hold both ways | only for `eOpposite` | `@reflexive`, `:oppositeOf` |
+| stereotype A implies stereotype B | ✗ | `:requires` |
+| stereotypes A and B are exclusive | ✗ | `:excludes` |
 | mandatory presence of a feature *usage* | `lowerBound`, metamodel level only | `@mandatory`, checked at model level |
 
 ### 5.5 Constraints co-located with the constrained feature
@@ -140,7 +140,7 @@ OCLinEcore is the real comparison point here, and it is close: invariants, pre/p
 `Resource`/`ResourceSet`, XMI and JSON serialization, proxy resolution with lazy loading, `eCore`-based equality, ID features (`iD`, one `String` ID per class, driving XMI IDs). Crete has file-based `import` with path resolution only — no URIs, no fragments, no cross-file proxy semantics.
 
 ### 6.3 Generics
-`EGenericType` and `ETypeParameter` (EMF 2.5+) have no counterpart. Crete's `@ofType` is a plain, non-parameterized type reference.
+`EGenericType` and `ETypeParameter` (EMF 2.5+) have no counterpart. Crete's `:ofType` is a plain, non-parameterized type reference.
 
 ### 6.4 Feature kinds
 `derived`, `transient`, `volatile`, `unsettable`, `derivedUnion`, `resolveProxies`, `changeable`, `ordered`, plus `EStringToStringMap` and wildcard types. Crete has cardinality and containment, nothing else.
@@ -171,7 +171,7 @@ Langium gives incremental, incremental-parsing-based revalidation and a first-cl
 | **OCLinEcore** | Ecore + OCL invariants and derivations, no Java | Crete `constraint`, with JS instead of OCL |
 | **EMFText** | textual concrete syntax for arbitrary EMF metamodels | inverted: Crete derives syntax from a single fixed grammar |
 | **Sirius / Treehouse** | view and language definitions, level-agnostic modelling | orthogonal — Crete has no view layer yet |
-| **Fujaba role models** | named bidirectional relations with constraints | closest historical ancestor of `clause` + `@oppositeOf` |
+| **Fujaba role models** | named bidirectional relations with constraints | closest historical ancestor of `clause` + `:oppositeOf` |
 | **MetaEdit+** | metamodeling tool with metamodel-level rules | Crete's ambition, in a language-workbench style |
 | **CML / MDeCMLp (Atkinson & Kühne)** | multi-level modeling with levels *in the language* | direct conceptual kin: Crete's levels are declared, not implied |
 | **Kermeta / Golo** | imperative behavior attached to metamodels | Crete `operation.body`, but interpreted only during validation |
@@ -186,15 +186,15 @@ Because `classmodel.crete` is essentially a re-creation of Ecore plus a slice of
 |---|---|
 | `package p { … }` | `EPackage` with nested packages |
 | `concept C` | `EClass`, `abstract` from `@abstract` |
-| `attribute a @ofType string` | `EAttribute` typed by `EString` |
-| `child @ofType C` | containment `EReference` to `C` |
-| `reference r @ofType C @oppositeOf s` | non-containment `EReference` with `eOpposite` |
+| `attribute a :ofType string` | `EAttribute` typed by `EString` |
+| `child :ofType C` | containment `EReference` to `C` |
+| `reference r :ofType C :oppositeOf s` | non-containment `EReference` with `eOpposite` |
 | `clause` | non-containment `EReference` (intent lost as an `EAnnotation`) |
 | `@many` / `@mandatory` / `@unique` | `upperBound` / `lowerBound` / `unique` |
 | `operation` / `parameter` | `EOperation` / `EParameter` |
 | `flag` | `EAnnotation` with `@interface`-style source URI |
 | `constraint` | `EAnnotation` + generated OCL `inv` (or a hand-written `EValidator` override) |
-| `@acyclic`, `@reflexive`, `@root`, `@named`, `@requires`, `@excludes` | **not expressible** — would survive only as annotations, with EMF validation silently weaker |
+| `@acyclic`, `@reflexive`, `@root`, `@named`, `:requires`, `:excludes` | **not expressible** — would survive only as annotations, with EMF validation silently weaker |
 
 The last row is the whole argument in miniature: the features that EMF cannot represent are exactly the features that make Crete more than a prettier syntax for Ecore.
 

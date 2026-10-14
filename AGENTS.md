@@ -43,12 +43,15 @@ that do not exist here. Trust this file and `README.md` over them.
 3. **TextMate grammar.** `packages/extension` builds via `build:prepare`, which copies
    `packages/language/syntaxes/crete.tmLanguage.json` into the extension — so the language copy is
    the only one to look at, and neither copy is ever edited by hand. `langium generate` regenerates
-   that file but drops the rule that highlights the JavaScript inside `{{ … }}`; the rule therefore
-   lives in `packages/language/textmate-extensions.json` and is merged back by
+   that file and knows nothing about the JavaScript inside `{{ … }}` or about the two sigils; those
+   rules live in `packages/language/textmate-extensions.json` and are merged back by
    `scripts/apply-textmate-extensions.mjs` (run automatically by `langium:generate` and by
-   `langium:watch`). Add or change embedding rules **in the fragment**, never in the generated file,
-   and keep the rule's `name` in sync with `contributes.grammars[0].embeddedLanguages` in
-   `packages/extension/package.json` (`meta.embedded.block.javascript`).
+   `langium:watch`). Add or change rules **in the fragment**, never in the generated file, and keep
+   the embedded rule's `name` in sync with `contributes.grammars[0].embeddedLanguages` in
+   `packages/extension/package.json` (`meta.embedded.block.javascript`). **Fragment order is applied
+   order**: `#embedded-javascript` must stay ahead of `#clause` and `#flag`, or a `:` or `@` inside a
+   script gets highlighted as a sigil. The merge re-inserts the whole fragment list after the comment
+   rules on every run, so it is idempotent and repairs an out-of-order grammar by itself.
 4. TypeScript is `strict` **plus** `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`.
    Unused imports break the build.
 5. `package.json` pins Node 20.19.2 / npm 10.8.2 via Volta; `engines` allow Node ≥ 20.10. Other
@@ -62,9 +65,10 @@ that do not exist here. Trust this file and `README.md` over them.
 | `packages/language/src/crete-scoping.ts` | Export computation, import resolution, per-reference scopes, plus shared hierarchy helpers (`getSuperConcepts`, `getAllConceptChildren`, `isCompatibleConcept`) — import these rather than re-walking hierarchies |
 | `packages/language/src/crete-validator.ts` | All well-formedness rules + the `constraint` interpreter + the `self` proxy (`artifactProxy`) |
 | `packages/language/src/crete-module.ts` | DI module; `registerValidationChecks` wires check methods to AST types |
-| `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features |
+| `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features (keys off AST node types, so surface-syntax changes do not touch it) |
+| `packages/language/src/crete-script-token.ts` | The `{{ … }}` script scanner (brace depth, strings, comments) and the `TokenBuilder` that installs it — see *Fixed* for why a regex cannot do this and for the `LONGER_ALT` trap |
 | `packages/language/src/index.ts` | Public API. `./crete-validator.js` export is deliberately commented out |
-| `packages/language/textmate-extensions.json` | Hand-written grammar rules (embedded JavaScript) merged into the generated TextMate grammar |
+| `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
 | `runtime/` | `crete.crete` is the kernel; the rest are metamodels + example models. **The kernel is validated by everything below it — regressions there break all examples** |
 
@@ -84,6 +88,10 @@ that do not exist here. Trust this file and `README.md` over them.
   `clause` are resolved by qualified name. Do not conflate them.
 - **`reference` vs. `clause`.** `reference` is language-given; `clause` is a relation kind
   *authored by a metamodel*. New relation semantics generally belong on `clause`.
+- **Two sigils, no terminators.** `@` introduces a flag, `:` introduces a clause, and nothing is
+  `;`-terminated. Keep them distinct: collapsing the sigils reintroduces the flag/clause ambiguity and
+  makes separators mandatory again (see *Why clauses use `:`* in Findings). `true` and `false` are
+  reserved words and cannot be used as artifact names.
 - **Direct vs. inherited flags.** `root`, `named`, `unnamed` are resolved transitively
   (`getAllConceptFlags`); `abstract` and `final` are read from the declaration's own flags. This
   split is deliberate (a concrete subclass of an abstract concept is legal) — decide explicitly
@@ -93,6 +101,14 @@ that do not exist here. Trust this file and `README.md` over them.
   across levels (`core.type` vs `classmodel.type`); resolution is level-relative.
 - **The validator must stay generic.** It may not contain domain knowledge about classes, state
   machines or use cases; those live only in `runtime/`.
+- **Syntax is the grammar's job.** If a construct should not exist, it should not parse. The validator
+  is purely semantic today and should stay that way: every registered rule inspects resolved concepts,
+  flags, cardinality or `{{ … }}` constraints (`nonAbstractConcept`, `allowedChildType`,
+  `manyClause`, `customConstraints`, …) and none looks at punctuation. A check that inspects CST text
+  to police separators would only ever paper over a gap in `crete.langium`, and it cannot even be
+  stated correctly, because `hidden terminal WS` erases the line layout such a rule would depend on.
+  When a separator question comes up, the answer belongs in the grammar — as it turned out to be: the
+  `:`/`@` sigil split is what made terminators unnecessary.
 
 ## Findings
 
@@ -110,6 +126,54 @@ on top.
 - **`$refText`-based filtering.** `getChildrenInScope` accepts `core.<kind>` and `crete.core.<kind>`
   as hard-coded textual prefixes instead of resolved references, so a kernel reached through a
   differently-named import path silently loses its features.
+
+### Why clauses use `:` and nothing is terminated
+
+An `Artifact` is `flags* concept name? clauses* body?`. When flags and clauses shared the `@` sigil,
+`@x y` after a complete artifact was grammatically both *a clause of that artifact* and *the flags of
+the next one* — the language had exactly one ambiguity, and `;` existed to cover it. Giving clauses
+their own sigil removed the ambiguity and made every terminator redundant. The evidence, all measured
+against `runtime/` rather than inferred:
+
+- **Layout carries no information.** `hidden terminal WS` erases line structure, so
+  `child @ofType concept @weak constraint W` used to parse identically on one line or on three: one
+  child with clauses `@ofType→[concept]` and `@weak→[constraint]`, plus a stray artifact `W`.
+- **Terminators were load-bearing, and their loss is silent.** Removing the terminator from child
+  artifacts alone (assignments still terminated) restructured the kernel: `@many child @ofType package;`
+  and `@many child @ofType type;` collapsed into a single child with an invented clause
+  `@many→[child]` — 587 lines of structural diff over the corpus, and validation reported **zero
+  errors**, because every `Clause` check asks something about the clause's own declaration
+  (`allowedClauseType`, `manyClause`, `uniqueClauseTargets`) and a clause that resolves is accepted
+  wherever the parser put it. This class of change is visible only in the AST: dump and compare
+  structure before and after, always.
+- **A colon after the clause name would not have worked.** With `Clause: '@' clause [...] ':' targets …`
+  the parser commits to the clause alternative on `@ identifier` and then reports
+  `Expecting token of type ':'` instead of taking the flag reading. Lookahead is not the lever; the
+  sigils themselves must differ.
+- **A distinct sigil does work.** With `:` for clauses and no semicolons anywhere, the corpus parses
+  with 0 errors and produces an AST identical to the terminated `@` syntax for all ten files,
+  `crete.crete` included (verified twice: once during the change, once after the terminal fixes in
+  the next section — 853 lines of resolved references and diagnostics, byte-identical).
+- **Unmigrated files are diagnosed, not parsed.** Old clause syntax `child @ofType concept` still
+  parses under the `:` sigil — as a *flag* named `ofType` — so a `.crete` file from before the change
+  fails with `Could not resolve reference to Artifact named 'ofType'`, not with a syntax error.
+
+The grammar now carries this as the surface convention, and the parser rules state both value forms:
+`x = v` / `x = [v1, v2]` for attributes, `r = t` / `r = [t1, t2]` for references and
+`:rel t` / `:rel [t1, t2]` for clauses. In the unbracketed branch `targets+=` appends **exactly one**
+element — Langium only repeats when a cardinality operator follows the assignment — which is verified
+by `:extends A B` yielding one target plus a separate artifact `B`.
+
+Still open at the lexical level:
+
+- **`Attribute` and `Reference` have identical shape.** Both are `name '=' rhs`; the split is decided
+  by the token type on the right, so an identifier always beats a literal. An artifact named `true` can
+  never be referenced (it cannot even be declared — see *Fixed*), and a quoted string on the right of a
+  genuine reference reads as "Could not resolve reference" instead of as a type error.
+- **A `{{ … }}` body cannot end in a closing brace run that serves both the JavaScript and the
+  delimiter.** `{{ return { a: { b: 1 }}}}` (two opens, three closes) is unbalanced by construction and
+  is reported as broken input; write `{{ ({ a: { b: 1 } }) }}`. Template literals containing a
+  backtick inside `${ … }` also fool the scanner.
 
 ### Fragile by design
 
@@ -151,11 +215,12 @@ on top.
   with repeated `String.replace` calls and compared `lastIndexOf("{")` to `lastIndexOf("(")`, which
   misfired whenever a child's text occurred earlier in the parent or a comment contained a brace);
   then the group itself, so `Artifact` is now `flags* concept name? clauses* ('{' body '}')?`. The
-  whole language has one declaration site: the brace body, with optional `;` separators. Everything in
-  `runtime/` was rewritten accordingly — parameter lists (`operation findCustomer @ofType Customer {
-  parameter email @ofType String; … }`, `trigger refill { parameter amount @ofType Integer; }`),
-  multiplicities (`multiplicity { lower = 1; upper = 1 }`), and `@public class Article()` became
-  `@public class Article`. Nothing in `runtime/` contains a parenthesis outside a `{{ … }}` body now.
+  whole language has one declaration site: the brace body, which needs no separators at all (see *Why
+  clauses use `:`*). Everything in `runtime/` was rewritten accordingly — parameter lists
+  (`operation findCustomer :ofType Customer { parameter email :ofType String … }`,
+  `trigger refill { parameter amount :ofType Integer }`), multiplicities
+  (`multiplicity { lower = 1 upper = 1 }`), and `@public class Article()` became `@public class Article`.
+  Nothing in `runtime/` contains a parenthesis outside a `{{ … }}` body now.
 - **`langium generate` destroyed the hand-edited TextMate grammar.** Now handled by the fragment +
   merge pipeline described under Gotcha #3.
 - **`artifactProxy` / `self.root` hung the language server.** The loop tested
@@ -169,6 +234,28 @@ on top.
   `import Beta from "a.crete"` resolved when a neighbouring `import Beta from "b.crete"` happened to
   be present (verified: pre-fix 0 diagnostics, post-fix the unresolved-reference error). Each import
   now resolves against its own file only.
+- **Flags and clauses shared one sigil; semicolons papered over it.** Clauses now use `:`, flags keep
+  `@`, and every terminator in the language (imports and body items) is gone. Migration of `runtime/`
+  was done from CST offsets, never by regex, so `{{ … }}` bodies and string literals were left alone.
+  Motivation, measurements and the failed colon-after-name variant: *Why clauses use `:`* above.
+- **`BOOL` had no word boundary.** `enabled = truex` lexed as `BOOL(true)` + `ID(x)`, and the `x`
+  became a child artifact of the enclosing concept. The terminal is now `/(true|false)(?!\w)/` (Chevrotain
+  turns the lookahead into `\b(?!\w)/`, which is the same test), so `truex` is one `WordToken` — and
+  `true` / `false` can no longer be referenced *or declared*, which closes the "artifact named `true`
+  is unreachable" corner of the `Attribute`/`Reference` shape collision.
+- **`SCRIPT` ended at the first `}}`.** The lazy `{{[\s\S]*?}}` pattern truncated `{{ return { a: 1 }}}`
+  to `{{ return { a: 1 }` (parse error) and swallowed everything to EOF when a body *contained* `}}`
+  in a string or comment — verified on the pre-fix lexer. A regex cannot count braces, so the token now
+  carries a scanner: `scriptPattern()` in `crete-script-token.ts` walks the input, tracks brace depth
+  and skips string, template and comment bodies, terminating only on `}}` at depth 0 (`crete-validator.ts`
+  still strips the delimiters itself, so the token value stays the raw text). Unterminated bodies return
+  `null` and are reported as broken input rather than swallowing the rest of the file. The scanner is
+  installed by overriding `TokenBuilder.buildTerminalTokens` **and** adding the `LONGER_ALT` link
+  manually: `buildTokenMap` gives keywords priority and records `LONGER_ALT` only for regex patterns, so
+  without that extra step a bare `{` keyword would always steal `{{` — a seam the Langium docs do not
+  mention. `packages/extension/syntaxes/` still highlights embedded JS with a plain `{{ … }}` TextMate
+  pair: TextMate cannot count braces either, so nested-object bodies color imperfectly there. The
+  language server's semantic tokens are unaffected.
 
 Each of these was checked by running all ten `runtime/` files (0 errors, plus the one expected
 `@weak` warning in `abcd.modules.crete`) together with small fixtures, before and after the change.
@@ -187,6 +274,17 @@ Run such a harness before touching scoping or the grammar — there is still no 
   validation suites were anticipated by `packages/language/README.md` but never added.
 
 ### Backlog candidates
+
+- **Guard the validator against unresolved cross-references.** Several rules dereference
+  `clause.targets[0].ref` and friends without optional chaining; on a fixture full of deliberately
+  broken references the validation pass threw `Cannot read properties of undefined (reading
+  '$refText')` (and once, `…reading 'flags'`) instead of reporting diagnostics. Langium swallows the
+  throw into a generic internal-error diagnostic, so a user sees one unhelpful message for the whole
+  file. Add the guards and the unresolved-reference errors surface properly.
+- **Make the corpus dump a golden-file test.** The check that protected the sigil change — resolve all
+  ten `runtime/` files, print every reference and diagnostic, compare to a stored baseline (853 lines,
+  0 unresolved, 0 parser/lexer errors) — is ~40 lines of harness and would catch exactly the class of
+  bug that validation alone misses.
 
 - `.ecore` exporter (`classmodel.crete` → Ecore), which would make Crete a textual front-end for
   EMF tooling. Mapping and expressibility limits are tabulated in `docs/emf.md` §8.
@@ -221,5 +319,15 @@ Things that cost a cycle to find:
 - Top-level artifacts are not `;`-terminated, must be instances of a `@root` concept, and reach the
   kernel through `crete.core.*` (`crete.crete` is `core.package crete { package core { … } }`).
 - `shared` has no `dispose()`; just let the process exit.
+- **Langium 4's CST is flat per rule invocation.** For an AST node, `'children' in node.$cstNode` is
+  `false`, and a cross-reference (`clause.targets[0]`) has no `$cstNode` at all. To locate a token
+  inside a rule, compute it: `$cstNode.offset + 1 + node.clause.$refText.length` for the name behind an
+  `@`/`:` sigil.
+- **There is no token API.** `parseResult` carries `value`, `parserErrors`, `lexerErrors` and
+  `lexerReport` (diagnostics only), and `shared` exposes no parser service — `streamAST` is not
+  exported either. Lexer questions can only be answered from the AST that comes out the other side.
+- **A file can look fine and still not parse.** Error recovery builds a plausible AST, so when
+  comparing structure across a grammar change, dump the AST *and* assert `parserErrors.length === 0`
+  separately; strip the `diagnostics:` block from the dump or unrelated link noise buries the real diff.
 
 Delete scratch scripts afterwards — or, better, turn them into `packages/language/test/*.test.ts`.

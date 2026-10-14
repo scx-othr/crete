@@ -1,151 +1,151 @@
-import crete.core from "crete.crete";
+import crete.core from "crete.crete"
 
 core.package crete {
     core.package classmodel {
         @abstract core.concept visibility {
-            core.flag public @excludes [private, protected, packageVisible];
-            core.flag private @excludes [public, protected, packageVisible];
-            core.flag protected @excludes [private, public, packageVisible];
-            core.flag packageVisible @excludes [public, private, protected];
+            core.flag public :excludes [private, protected, packageVisible]
+            core.flag private :excludes [public, protected, packageVisible]
+            core.flag protected :excludes [private, public, packageVisible]
+            core.flag packageVisible :excludes [public, private, protected]
         }
 
-        @root @named core.concept package @extends visibility {
+        @root @named core.concept package :extends visibility {
             @weak core.constraint {
-                errorMessage = "Package names should be lowercase";
-                body = {{ self.name[0] === self.name[0].toLowerCase() }};
+                errorMessage = "Package names should be lowercase"
+                body = {{ self.name[0] === self.name[0].toLowerCase() }}
             }
-            @many core.child @ofType package;
-            @many core.child @ofType type;
-            @many core.child @ofType association;
+            @many core.child :ofType package
+            @many core.child :ofType type
+            @many core.child :ofType association
         }
 
-        @abstract @named core.concept type @extends visibility {
-            core.attribute spec @ofType core.string;
+        @abstract @named core.concept type :extends visibility {
+            core.attribute spec :ofType core.string
             @weak core.constraint {
-                errorMessage = "Type names should be uppercase";
-                body = {{ self.name[0] === self.name[0].toUpperCase() }};
+                errorMessage = "Type names should be uppercase"
+                body = {{ self.name[0] === self.name[0].toUpperCase() }}
             }
         }
 
-        @final core.concept primitive @extends type;
+        @final core.concept primitive :extends type
 
-        @final core.concept enum @extends type {
-            @many @mandatory core.child @ofType literal;
+        @final core.concept enum :extends type {
+            @many @mandatory core.child :ofType literal
         }
 
         @final @named core.concept literal {
             @weak core.constraint {
-                errorMessage = "Literals should be all-uppercase";
-                body = {{ self.name === self.name.toUpperCase() }};
+                errorMessage = "Literals should be all-uppercase"
+                body = {{ self.name === self.name.toUpperCase() }}
             }
         }
 
         @abstract core.concept typed {
             @weak core.constraint {
-                errorMessage = "Names of typed elements should be lowercase";
-                body = {{ self.name[0] === self.name[0].toLowerCase() }};
+                errorMessage = "Names of typed elements should be lowercase"
+                body = {{ self.name[0] === self.name[0].toLowerCase() }}
             }
-            core.child @ofType multiplicity;
-            core.clause ofType @ofType type;
+            core.child :ofType multiplicity
+            core.clause ofType :ofType type
         }
 
         @final core.concept multiplicity {
-            core.attribute lower @ofType core.number;
+            core.attribute lower :ofType core.number
             core.constraint {
-                errorMessage = "Lower bound must be zero or positive.";
-                body = {{ self.lower >= 0 }};
+                errorMessage = "Lower bound must be zero or positive."
+                body = {{ self.lower >= 0 }}
             }
-            core.attribute upper @ofType core.number;
+            core.attribute upper :ofType core.number
             core.constraint {
-                errorMessage = "Upper bound must be zero, positive, or -1 (unbounded).";
-                body = {{ self.upper >= 0 || self.upper == -1 }};
+                errorMessage = "Upper bound must be zero, positive, or -1 (unbounded)."
+                body = {{ self.upper >= 0 || self.upper == -1 }}
             }
             core.constraint {
-                errorMessage = "Upper bound must be greater or equal lower bound.";
-                body = {{ self.upper >= self.lower || self.upper == -1 }};
+                errorMessage = "Upper bound must be greater or equal lower bound."
+                body = {{ self.upper >= self.lower || self.upper == -1 }}
             }
         } 
 
-        @final core.concept property @extends [typed, visibility] {
-            core.flag static;
-            core.flag derived;
-            core.attribute spec @ofType core.string;
-            core.attribute body @ofType core.script;
+        @final core.concept property :extends [typed, visibility] {
+            core.flag static
+            core.flag derived
+            core.attribute spec :ofType core.string
+            core.attribute body :ofType core.script
             core.constraint {
-                errorMessage = "interface properties must not be static.";
-                body = {{ self.parent.concept.name === "interface" ? !self.static : true }};
+                errorMessage = "interface properties must not be static."
+                body = {{ self.parent.concept.name === "interface" ? !self.static : true }}
             }
             core.constraint {
-                errorMessage = "derived properties must not be static.";
-                body = {{ !self.derived ? !self.static : true }};
+                errorMessage = "derived properties must not be static."
+                body = {{ !self.derived ? !self.static : true }}
             }
             core.constraint {
-                errorMessage = "non-derived properties must not have a body.";
-                body = {{ !self.derived ? !self.body : true }};
-            }
-        }
-
-        @final core.concept interface @extends type { 
-            @acyclic core.clause extends @ofType interface;
-            @many core.child @ofType operation;
-        }
-
-        @final core.concept class @extends type {
-            core.flag abstract;
-            @acyclic core.clause extends @ofType class;
-            @many @acyclic core.clause implements @ofType interface;
-            @many core.child @ofType property;
-            @many core.child @ofType constructor;
-            @many core.child @ofType operation;
-        }
-
-        @abstract @named core.concept type;
-
-        @final @named core.concept association @extends visibility {
-            @many core.child @ofType end;
-            core.constraint {
-                errorMessage = "An association must contain exactly two ends.";
-                body = {{ self.children.length === 2 }};
+                errorMessage = "non-derived properties must not have a body."
+                body = {{ !self.derived ? !self.body : true }}
             }
         }
 
-        @final @named core.concept end @extends [typed, visibility] {
-            core.flag shared @excludes composite;
-            core.flag composite @excludes shared;
+        @final core.concept interface :extends type { 
+            @acyclic core.clause extends :ofType interface
+            @many core.child :ofType operation
         }
 
-        @abstract core.concept behavioralFeature @extends visibility {
-            @many core.child @ofType parameter;
-            core.attribute spec @ofType core.string;
-            core.attribute body @ofType core.script;
+        @final core.concept class :extends type {
+            core.flag abstract
+            @acyclic core.clause extends :ofType class
+            @many @acyclic core.clause implements :ofType interface
+            @many core.child :ofType property
+            @many core.child :ofType constructor
+            @many core.child :ofType operation
         }
 
-        @final @unnamed core.concept constructor @extends behavioralFeature;
+        @abstract @named core.concept type
 
-        @final @named core.concept operation @extends [typed, behavioralFeature] {
-            core.flag abstract;
-            core.flag static;
+        @final @named core.concept association :extends visibility {
+            @many core.child :ofType end
             core.constraint {
-                errorMessage = "interface operations must be abstract.";
-                body = {{ self.parent.concept.name === "interface" ? self.abstract : true }};
-            }
-            core.constraint {
-                errorMessage = "abstract operations must not have a spec or body.";
-                body = {{ self.abstract ? !(self.body || self.spec) : true }};
-            }
-            core.constraint {
-                errorMessage = "non-abstract operations must not have a spec body.";
-                body = {{ (!self.abstract) ? (self.body || self.spec) : true }};
-            }
-            core.constraint {
-                errorMessage = "interface operations must not be static.";
-                body = {{ self.parent.concept.name === "interface" ? !self.static : true }};
+                errorMessage = "An association must contain exactly two ends."
+                body = {{ self.children.length === 2 }}
             }
         }
 
-        @final @named core.concept parameter @extends typed {
-            core.flag in;
-            core.flag out;
+        @final @named core.concept end :extends [typed, visibility] {
+            core.flag shared :excludes composite
+            core.flag composite :excludes shared
+        }
+
+        @abstract core.concept behavioralFeature :extends visibility {
+            @many core.child :ofType parameter
+            core.attribute spec :ofType core.string
+            core.attribute body :ofType core.script
+        }
+
+        @final @unnamed core.concept constructor :extends behavioralFeature
+
+        @final @named core.concept operation :extends [typed, behavioralFeature] {
+            core.flag abstract
+            core.flag static
+            core.constraint {
+                errorMessage = "interface operations must be abstract."
+                body = {{ self.parent.concept.name === "interface" ? self.abstract : true }}
+            }
+            core.constraint {
+                errorMessage = "abstract operations must not have a spec or body."
+                body = {{ self.abstract ? !(self.body || self.spec) : true }}
+            }
+            core.constraint {
+                errorMessage = "non-abstract operations must not have a spec body."
+                body = {{ (!self.abstract) ? (self.body || self.spec) : true }}
+            }
+            core.constraint {
+                errorMessage = "interface operations must not be static."
+                body = {{ self.parent.concept.name === "interface" ? !self.static : true }}
+            }
+        }
+
+        @final @named core.concept parameter :extends typed {
+            core.flag in
+            core.flag out
         }
     }
 }

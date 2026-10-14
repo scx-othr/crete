@@ -12,6 +12,12 @@
       "include": "#embedded-javascript"
     },
     {
+      "include": "#clause"
+    },
+    {
+      "include": "#flag"
+    },
+    {
       "name": "keyword.control.crete",
       "match": "\\b(from|import)\\b"
     },
@@ -90,6 +96,14 @@
           "include": "source.js"
         }
       ]
+    },
+    "clause": {
+      "name": "entity.name.relation.crete",
+      "match": ":[A-Za-z_][A-Za-z0-9_.]*"
+    },
+    "flag": {
+      "name": "entity.name.flag.crete",
+      "match": "@[A-Za-z_][A-Za-z0-9_.]*"
     }
   }
 }

@@ -38,12 +38,15 @@ Two Cretan details are too good to pass up. **The Cave of Mount Ida** belongs to
 Crete has exactly **one** declaration construct, `Artifact`, and **one** concrete syntax for it:
 
 ```
-[@flag ...] concept [name] @clause target { children; attributes; references; clauses }
+[@flag …] concept [name] [:clause target …] { attributes, references, children }
 ```
 
 There is exactly one place to put anything: the curly-brace body. Assignments (`lower = 1`),
-references (`initial = NoQuarter`) and children (`@many child @ofType parameter`) are all written
-there, separated by optional semicolons.
+references (`initial = NoQuarter`) and children (`@many child :ofType parameter`) are all written
+there, and **nothing is terminated**. Two sigils make that work: `@` introduces a flag, `:` introduces
+a clause. Because the two differ, a new declaration can always start where the previous one is
+complete — with a single sigil (Crete used `@` for both), `@weak constraint W` after an artifact would
+be grammatically both *a clause of that artifact* and *the flags of the next one*.
 
 That single construct is used at *every* level of modeling. The language defines itself (`runtime/crete.crete`), the class-modeling language is defined in it (`runtime/classmodel.crete`), and an actual class model is written in *that* (`runtime/shop.classmodel.crete`). Nothing about the syntax changes as you move between levels.
 
@@ -52,15 +55,15 @@ That single construct is used at *every* level of modeling. The language defines
 `crete.crete` is written in Crete. It introduces `concept`, `flag`, `attribute`, `child`, `reference`, `clause`, `operation`, `constraint`, … as instances of themselves — exactly as Ecore is defined in Ecore.
 
 ```crete
-@final concept concept @extends type {
-    flag root;
-    flag named @excludes unnamed;
-    flag abstract @excludes final;
-    @many @acyclic clause extends @ofType concept;
-    @many child @ofType flag;
-    @many child @ofType property;
-    @many child @ofType operation;
-    @many child @ofType constraint;
+@final concept concept :extends type {
+    flag root
+    flag named :excludes unnamed
+    flag abstract :excludes final
+    @many @acyclic clause extends :ofType concept
+    @many child :ofType flag
+    @many child :ofType property
+    @many child :ofType operation
+    @many child :ofType constraint
 }
 ```
 
@@ -69,11 +72,11 @@ That single construct is used at *every* level of modeling. The language defines
 Here the *same* construct declares a UML-flavored class-modeling language, complete with acyclic inheritance, bidirectional association ends and embedded OCL-style invariants:
 
 ```crete
-@final core.concept class @extends type {
-    core.flag abstract;
-    @acyclic core.clause extends @ofType class;
-    @many @acyclic core.clause implements @ofType interface;
-    @many core.child @ofType property;
+@final core.concept class :extends type {
+    core.flag abstract
+    @acyclic core.clause extends :ofType class
+    @many @acyclic core.clause implements :ofType interface
+    @many core.child :ofType property
     ...
 }
 ```
@@ -84,18 +87,18 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 
 ```crete
 @public class Customer {
-    @public property name  @ofType String;
-    @public property email @ofType String;
+    @public property name :ofType String
+    @public property email :ofType String
 
-    @public operation placeOrder @ofType Boolean {
-        @in parameter order @ofType Order;
-        spec = "For every item, check stock, add to orders, decrement stock.";
+    @public operation placeOrder :ofType Boolean {
+        @in parameter order :ofType Order
+        spec = "For every item, check stock, add to orders, decrement stock."
     }
 }
 
 @public association hasOrders {
-    @public end customer @ofType Customer { multiplicity { lower = 1; upper = 1 } }
-    @public @composite end orders   @ofType Order   { multiplicity { lower = 0; upper = -1 } }
+    @public end customer :ofType Customer { multiplicity { lower = 1 upper = 1 } }
+    @public @composite end orders :ofType Order { multiplicity { lower = 0 upper = -1 } }
 }
 ```
 
@@ -117,6 +120,7 @@ The Langium-generated sources (`packages/language/src/generated/`) and build out
 | File | Responsibility |
 |---|---|
 | `packages/language/src/crete.langium` | Concrete syntax: `Unit`, `Import`, `Artifact`, `Flag`, `Clause`, `Attribute`, `Reference`, plus the `BOOL`/`NUMBER`/`STRING`/`SCRIPT` terminals |
+| `packages/language/src/crete-script-token.ts` | Brace-balancing scanner for `{{ … }}` scripts, installed as a Chevrotain token pattern (a regex cannot count braces) |
 | `packages/language/src/crete-scoping.ts` | Exported-symbol computation (qualified names), import resolution, and per-reference scope rules; also the shared `getSuperConcepts` / `getAllConceptChildren` / `isCompatibleConcept` helpers |
 | `packages/language/src/crete-validator.ts` | ~40 well-formedness rules plus the interpreter for user-declared `constraint` bodies (JS in `{{ … }}` against an `self` proxy) |
 | `packages/language/src/crete-tokens.ts` | Semantic highlighting (concepts, flags, clauses, properties, literals) |
@@ -169,15 +173,16 @@ npm test
 | Concern | Mechanism |
 |---|---|
 | **Structure** | `concept` declarations; containment via `child`, cross-references via `reference`, user-defined relations via `clause` |
-| **Typing** | `@ofType` selects the type of an attribute, child, reference or clause; subtyping via `extends`, checked by `isCompatibleConcept` |
+| **Typing** | `:ofType` selects the type of an attribute, child, reference or clause; subtyping via `:extends`, checked by `isCompatibleConcept` |
 | **Cardinality** | `@mandatory`, `@many`, `@unique` (the latter `@requires many`) |
 | **Identity** | `@named` / `@unnamed`, with duplicate names in a scope rejected |
-| **Inheritance** | `@acyclic clause extends`, with inherited children, flags and properties resolved transitively |
+| **Inheritance** | `@acyclic clause extends :ofType concept`, with inherited children, flags and properties resolved transitively |
 | **Stereotypes** | user-declared `flag`s with `@requires` and `@excludes` relationships |
-| **Bidirectionality** | `@oppositeOf` on clauses and references; `@reflexive` requires both directions |
+| **Bidirectionality** | `:oppositeOf` on clauses and references; `@reflexive` requires both directions |
 | **Well-formedness** | built-in rules (see `crete-validator.ts`) plus user `constraint`s with `weak` severity |
-| **Behavior** | `spec` (natural language) and `body` (`{{ … }}` JavaScript) on operations and constraints |
-| **Surface syntax** | one body, `{ … }`, for attributes, references and children alike; optional `;` separators |
+| **Behavior** | `spec` (natural language) and `body` (`{{ … }}` JavaScript) on operations and constraints; the scanner tracks brace depth, so object literals, strings and comments are safe |
+| **Values** | `x = 1` for a single value or reference, `x = [1, 2]` / `:rel [a, b]` for a list; `true` and `false` are reserved words |
+| **Surface syntax** | one body, `{ … }`, for attributes, references and children alike; no terminators anywhere, `@` for flags and `:` for clauses |
 | **Modularity** | `import X from "file.crete"`, optionally `import X.* …` for wildcard imports |
 
 ---
