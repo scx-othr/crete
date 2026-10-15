@@ -74,12 +74,16 @@ core.package crete {
         }
 
         @final @unnamed core.concept end {
+            // An end may participate with many instances. A flag, not a boolean attribute:
+            // it is only ever written when it holds, so the common case stays unmarked.
+            core.flag many
             core.reference entity :ofType crete.er.entity
-            core.attribute many :ofType core.boolean
         }
 
         @final @named core.concept attribute :extends element {
-            core.attribute key :ofType core.boolean
+            // `@key` marks the columns that identify an entity. Acceleo models this as an
+            // EBoolean that defaults to false — exactly the shape a flag is for.
+            core.flag key
             core.clause type :ofType attributeType
 
             // A non-leaf attribute (nested attributes of its own).

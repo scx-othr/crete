@@ -1,7 +1,14 @@
 export { generate, type GenerateOptions } from './generate.js';
 export { OutputSink } from './output.js';
 export { registerCoreHelpers, type FileOptions } from './helpers.js';
-export { loadTemplatesFromDir } from './templates.js';
+export {
+    loadTemplateSpecFile,
+    loadTemplates,
+    loadTemplatesFromDir,
+    parseTemplateSpec,
+    type TemplateDeclaration,
+    type Templates
+} from './templates.js';
 export { loadCreteModel, loadModel, type Builtin, type ModelLoadResult } from './model.js';
 export {
     assertValidated,

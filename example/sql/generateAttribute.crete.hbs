@@ -1,1 +1,0 @@
-{{#if (this.isNested)}}{{> generateAttributeList this prefix=(concat prefix name "_")}}{{else}}{{prefix}}{{name}} {{this.sqlType}}{{#if key}} NOT NULL{{/if}}{{/if}}

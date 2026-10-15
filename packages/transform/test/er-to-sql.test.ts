@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCreteModel, loadTemplatesFromDir, generate } from '../src/index.js';
+import { loadCreteModel, loadTemplates, generate } from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
@@ -11,7 +11,9 @@ const example = resolve(here, '../../../example');
  * `university.sql`. This is the acceptance test for the whole M2T pipeline — it exercises, end to
  * end: containment navigation (`childrenOf`), callable queries on the adapter (`this.hasKey`,
  * `this.sqlType`, `this.oppositeEntities`, …), recursive partials with a threaded `prefix`
- * argument, nested attributes, many-to-many relationship tables, and multi-file output via `{{#file}}`.
+ * argument, nested attributes, many-to-many relationship tables, multi-file output via `{{#file}}`,
+ * and a single-file template specification (`example/sql/er2sql.crete.hbs`, one `{{#template}}` block
+ * per declaration) — so the byte-for-byte assertion pins the whitespace rules of a specification too.
  */
 const EXPECTED_SQL = `CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));
 CREATE TABLE Course (name varchar(255), faculty varchar(255) NOT NULL, PRIMARY KEY(faculty), FOREIGN KEY(University_name) REFERENCES University(University_name));
@@ -26,7 +28,7 @@ describe('ER → SQL (Acceleo benchmark)', () => {
 
         expect(model.name).toBe('university');
 
-        const { entry, partials } = loadTemplatesFromDir(resolve(example, 'sql'));
+        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete.hbs'));
         const files = generate(model, { entry, partials });
 
         expect([...files.keys()]).toEqual(['university.sql']);
@@ -37,7 +39,7 @@ describe('ER → SQL (Acceleo benchmark)', () => {
         const [, model] = await loadCreteModel(
             [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
             [{ package: 'crete.core', resource: resolve(example, 'crete.crete') }]);
-        const { entry, partials } = loadTemplatesFromDir(resolve(example, 'sql'));
+        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete.hbs'));
         const sql = generate(model, { entry, partials }).get('university.sql')!;
         const lines = sql.trim().split('\n');
         expect(lines).toHaveLength(4);

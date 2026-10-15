@@ -1,0 +1,21 @@
+{{!--
+  A template specification for the loader tests.
+
+  This comment mentions the syntax literally — `{{#template name}} … {{/template}}` — which the
+  parser has to ignore. The declarations are deliberately not in alphabetical order, so a test can
+  see that names and bodies survive the split, and the layout inside `main` is deliberately not the
+  output layout, so a test can see what `~` and `{{newline}}` do.
+--}}
+
+{{#template main}}
+{{#file (concat name ".txt")~}}
+model {{name}}:
+{{#each (childrenOf this "entity")~}}
+    {{~> row this~}}
+{{/each~}}
+{{~/file}}
+{{/template}}
+
+{{#template row}}
+- {{name}}{{newline}}
+{{/template}}

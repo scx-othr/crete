@@ -1,1 +1,0 @@
-{{#if (this.hasOppositeEntities)}}, FOREIGN KEY({{#each (this.oppositeEntities)}}{{> generatePrimaryKeyList this prefix=(concat name "_")}}{{#unless @last}}, {{/unless}}{{/each}}) REFERENCES {{#each (this.oppositeEntities)}}{{name}}({{> generatePrimaryKeyList this prefix=(concat name "_")}}){{#unless @last}}, {{/unless}}{{/each}}{{/if}}

@@ -39,6 +39,12 @@ export function registerCoreHelpers(hb: any): void {
     // Equality, for `{{#if (eq a b)}}`.
     hb.registerHelper('eq', (a: unknown, b: unknown): boolean => a === b);
 
+    // An explicit newline. Handlebars trims whitespace-only lines around blocks and partials
+    // ("standalone" lines), so a line break written as template text between two block tags
+    // disappears; `{{newline}}` is a mustache, and mustaches are never trimmed. This is how a
+    // template says "one output line per item": `{{#each xs}}{{> row}}{{newline}}{{/each}}`.
+    hb.registerHelper('newline', (): string => '\n');
+
     // Truthiness for a list, for `{{#if (hasElements (childrenOf this "attribute"))}}`
     // (an empty array is truthy in Handlebars, so `{{#if (list)}}` cannot be used directly).
     hb.registerHelper('hasElements', (list: unknown): boolean => Array.isArray(list) && list.length > 0);

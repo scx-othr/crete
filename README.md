@@ -157,23 +157,35 @@ Acceleo for EMF. The model is exposed through the very same object adapter that 
 bodies, so a template navigates it directly:
 
 ```hbs
+{{#template main}}
 {{#file (concat this.name ".sql")}}
-{{#each (childrenOf this "entity")}}{{name}} → {{this.rowCount}}
-{{/each}}
+{{#each (childrenOf this "entity")}}{{> generateEntity}}{{newline}}{{/each}}
 {{/file}}
+{{/template}}
+
+{{#template generateEntity}}
+CREATE TABLE {{name}} (
+    {{~> generateAttributeList this prefix=""~}}
+    {{~> generatePrimaryKey this prefix=""~}}
+);
+{{/template}}
 ```
 
 - `{{ name }}`, `{{ concept }}`, `{{ children }}`, flags, attributes, references and clauses resolve
   exactly as they do inside a constraint's `self`.
 - **`query` operations are callable** — `{{#each (this.oppositeEntities)}}…{{/each}}`,
   `{{#if (this.hasKey)}}…` — so model logic stays in the metamodel and out of the templates.
+- **One specification, many templates** — a `*.crete.hbs` file declares its templates by name with
+  `{{#template name}} … {{/template}}` and each becomes a partial, the way an Acceleo `.mtl` module
+  reads; one template per file still works, and `loadTemplates()` takes a file or a directory.
 - **Multi-file output** comes from a `{{#file path}}…{{/file}}` block helper; `generate()` returns a
   `Map<path, content>` and never touches disk.
 
 A `crete-m2t` command-line tool drives the pipeline, and generation **requires a validated model**
 (it refuses a model with errors). The classic ER→SQL Acceleo benchmark is reproduced end to end —
 `example/er.crete` (the language), `example/university.er.crete` (the model) and
-`example/sql/*.crete.hbs` (the templates) — asserted byte-for-byte by the `crete-transform` test suite.
+`example/sql/er2sql.crete.hbs` (one template specification) — asserted byte-for-byte by the
+`crete-transform` test suite.
 See [`docs/crete-m2t.md`](docs/crete-m2t.md) for the design rationale and the CLI.
 
 ---
@@ -188,6 +200,7 @@ See [`docs/crete-m2t.md`](docs/crete-m2t.md) for the design rationale and the CL
 | **Identity** | `@named` / `@unnamed`, with duplicate names in a scope rejected |
 | **Inheritance** | `@acyclic clause extends :ofType concept`, with inherited children, flags and properties resolved transitively |
 | **Stereotypes** | user-declared `flag`s with `@requires` and `@excludes` relationships |
+| **Boolean properties** | a property that is only ever *set* or *not set* is a `flag`, not a boolean attribute: `flag key` on the concept, `@key attribute name` in the model |
 | **Bidirectionality** | `:oppositeOf` on clauses and references; `@reflexive` requires both directions |
 | **Well-formedness** | built-in rules (see `crete-validator.ts`) plus user `constraint`s with `weak` severity |
 | **Behavior** | `spec` (natural language) and `body` (`{{ … }}` JavaScript) on queries and constraints; the scanner tracks brace depth, so object literals, strings and comments are safe |

@@ -3,38 +3,38 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadModel, type Builtin } from './model.js';
-import { loadTemplatesFromDir } from './templates.js';
+import { loadTemplates } from './templates.js';
 import { generate } from './generate.js';
 import { ModelValidationError, formatDiagnostics } from './diagnostics.js';
 
 const USAGE = `crete-m2t — render a Crete model to files with a Handlebars template
 
 Usage:
-  crete-m2t <model.crete> --templates <dir> [options]
+  crete-m2t <model.crete> --templates <path> [options]
 
 Options:
-  -t, --templates <dir>   Template directory of *.crete.hbs files (required). The entry is
-                          "main.crete.hbs"; other files become partials (generateEntity.crete.hbs
-                          is invoked as {{> generateEntity}}).
-  -e, --entry <name>      Entry template basename without suffix (default: main)
+  -t, --templates <path>  Template specification (required): either a single *.crete.hbs file that
+                          declares its templates with {{#template name}}…{{/template}}, or a
+                          directory of *.crete.hbs files (one template per file). The entry is the
+                          template named "main"; every template is a partial ({{> generateEntity}}).
+  -e, --entry <name>      Name of the entry template (default: main)
   -o, --out <dir>         Output directory (default: ./generated)
   -b, --builtin pkg=path  Register a built-in package for path-less imports (repeatable).
-                          crete.core is auto-registered when the bundled kernel is found.
+                          crete.core is taken from the bundled kernel (builtins/crete.crete);
+                          if that is missing the CLI stops unless -b supplies crete.core.
       --overwrite         Allow a {{#file path}} to overwrite an earlier file with the same path
       --strict            Handlebars strict mode: throw on unknown properties
       --no-validate       Skip the "model must be validated" requirement (not recommended)
   -h, --help              Show this help
 `;
 
-/** Locate the bundled kernel (`crete.core`), falling back to the repository's example copy. */
-function resolveKernel(): string | undefined {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const candidates = [
-        join(here, '..', 'builtins', 'crete.crete'),   // bundled next to out/ at runtime
-        resolve('example/crete.crete'),
-        resolve('runtime/crete.crete'),
-    ];
-    return candidates.find(existsSync);
+/**
+ * The bundled kernel (`crete.core`) — the only kernel this CLI knows. `build:prepare` copies
+ * `example/crete.crete` next to `out/`, so an installed package carries the kernel it was built
+ * from. A model that wants a different kernel says so with `-b crete.core=<path>`.
+ */
+function bundledKernel(): string {
+    return join(dirname(fileURLToPath(import.meta.url)), '..', 'builtins', 'crete.crete');
 }
 
 function parseBuiltins(specs: string[]): Builtin[] {
@@ -76,15 +76,22 @@ export async function run(argv: string[]): Promise<number> {
 
     const modelFile = positionals[0];
     if (!values.templates) {
-        process.stderr.write('error: --templates <dir> is required\n\n' + USAGE);
+        process.stderr.write('error: --templates <path> is required\n\n' + USAGE);
         return 1;
     }
     const outDir = resolve(values.out ?? 'generated');
 
     const builtins = parseBuiltins(values.builtin ?? []);
     if (!builtins.some(b => b.package === 'crete.core')) {
-        const kernel = resolveKernel();
-        if (kernel) builtins.unshift({ package: 'crete.core', resource: kernel });
+        const kernel = bundledKernel();
+        if (!existsSync(kernel)) {
+            process.stderr.write(
+                `error: the bundled kernel crete.core was not found at ${kernel}\n` +
+                `       build the package (build:prepare copies the kernel into builtins/),\n` +
+                `       or pass --builtin crete.core=<path>\n`);
+            return 1;
+        }
+        builtins.unshift({ package: 'crete.core', resource: kernel });
     }
 
     try {
@@ -100,7 +107,7 @@ export async function run(argv: string[]): Promise<number> {
             return 1;
         }
 
-        const { entry, partials } = loadTemplatesFromDir(resolve(values.templates), values.entry ?? 'main');
+        const { entry, partials } = loadTemplates(resolve(values.templates), values.entry ?? 'main');
         const files = generate(root, {
             entry,
             partials,

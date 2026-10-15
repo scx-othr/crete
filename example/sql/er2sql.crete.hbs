@@ -1,0 +1,94 @@
+{{!--
+  ER → SQL — the Crete M2T module for the classic Acceleo benchmark, in the shape an Acceleo `.mtl`
+  file has: one specification, one `{{#template name}} … {{/template}}` declaration per template,
+  ordered the way a reader wants them (`main` first, then the two kinds of table, then the column
+  fragments, then the key helpers). Every declaration is a partial (`{{> generateEntity}}`); `main`
+  is the entry; text outside the declarations is not output.
+
+  A body is written to look like the text it produces. Handlebars is whitespace-significant, so the
+  rules for keeping the layout of the file out of the SQL are the ordinary ones:
+
+  * the line break after `{{#template name}}` and before `{{/template}}` belongs to the declaration;
+  * a block tag alone on its line (`{{#each}}`, `{{else}}`, `{{/if}}`) is dropped, line and all;
+  * a partial alone on its line loses only the break *after* it, so a continuation line carries `~`
+    on both sides — `{{~> fragment …~}}` — which eats the whitespace on that side, greedily;
+  * `~` is also what closes a block whose body ends in a value: `{{/each~}}` takes the break with it;
+  * `{{newline}}` writes a break that *is* output — a mustache is never trimmed — and is how a
+    template says "one line per item".
+
+  Nothing is computed here. `hasKey`, `keyAttributes`, `oppositeEntities`, `hasOppositeEntities`,
+  `isTableRelationship`, `isNested` and `sqlType` are `query` operations in `example/er.crete`, and
+  `key` / `many` are flags it declares: a template selects and formats, the metamodel decides.
+
+  One asymmetry to notice: `generatePrimaryKey` and `generateForeignKey` each carry their own leading
+  `", "`, because an entity may have no key and no foreign keys at all; a relationship table instead
+  guards the separator itself (`{{#if (hasElements (childrenOf this "attribute"))}}, {{/if}}`), since
+  its key columns are unconditional and its attributes may be absent.
+
+--}}
+
+{{#template main}}
+{{#file (concat this.name ".sql")}}
+{{#each (childrenOf this "entity")}}{{> generateEntity}}{{newline}}{{/each~}}
+{{#each (childrenOf this "relationship")}}{{#if (this.isTableRelationship)}}{{> generateRelationship}}{{newline}}{{/if}}{{/each~}}
+{{/file}}
+{{/template}}
+
+{{#template generateEntity}}
+CREATE TABLE {{name}} (
+    {{~> generateAttributeList this prefix=""~}}
+    {{~> generatePrimaryKey this prefix=""~}}
+    {{~> generateForeignKey this prefix=""~}}
+);
+{{/template}}
+
+{{#template generateRelationship}}
+CREATE TABLE {{name}} (
+    {{~> generateAttributeList this prefix=""}}{{#if (hasElements (childrenOf this "attribute"))}}, {{/if~}}
+    {{~> generateRelationshipForeignKeys this}}, {{> generateRelationshipPrimaryKey this~}}
+);
+{{/template}}
+
+{{#template generateAttributeList}}
+{{#each (childrenOf this "attribute")}}{{> generateAttribute this prefix=../prefix}}{{#unless @last}}, {{/unless}}{{/each}}
+{{/template}}
+
+{{#template generateAttribute}}
+{{#if (this.isNested)}}
+    {{~> generateAttributeList this prefix=(concat prefix name "_")~}}
+{{else}}
+    {{~prefix}}{{name}} {{this.sqlType}}{{#if key}} NOT NULL{{/if}}
+{{~/if}}
+{{/template}}
+
+{{#template generatePrimaryKey}}
+{{#if (this.hasKey)}}, PRIMARY KEY({{> generatePrimaryKeyList this prefix=prefix}}){{/if}}
+{{/template}}
+
+{{#template generateForeignKey}}
+{{#if (this.hasOppositeEntities)}}, FOREIGN KEY({{> generateOppositeKeyColumns this}}) REFERENCES {{> generateOppositeTables this}}{{/if}}
+{{/template}}
+
+{{#template generateOppositeKeyColumns}}
+{{#each (this.oppositeEntities)}}{{> entityKeyColumns this}}{{#unless @last}}, {{/unless}}{{/each}}
+{{/template}}
+
+{{#template generateOppositeTables}}
+{{#each (this.oppositeEntities)}}{{name}}({{> entityKeyColumns this}}){{#unless @last}}, {{/unless}}{{/each}}
+{{/template}}
+
+{{#template generateRelationshipForeignKeys}}
+{{#each (childrenOf this "end")}}FOREIGN KEY({{> entityKeyColumns entity}}) REFERENCES {{entity.name}}({{> entityKeyColumns entity}}){{#unless @last}}, {{/unless}}{{/each}}
+{{/template}}
+
+{{#template generateRelationshipPrimaryKey}}
+PRIMARY KEY({{#each (childrenOf this "end")}}{{> entityKeyColumns entity}}{{#unless @last}}, {{/unless}}{{/each}})
+{{/template}}
+
+{{#template generatePrimaryKeyList}}
+{{#each (this.keyAttributes)}}{{concat ../prefix name}}{{#unless @last}}, {{/unless}}{{/each}}
+{{/template}}
+
+{{#template entityKeyColumns}}
+{{> generatePrimaryKeyList this prefix=(concat name "_")}}
+{{/template}}

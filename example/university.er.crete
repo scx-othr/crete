@@ -1,34 +1,29 @@
 import crete.er.* from "er.crete"
 
+// The university instance of `er.crete` — the classic Acceleo benchmark model. Note how `@key`
+// and `@many` are flags: written only where they hold, absent (rather than `= false`) elsewhere.
+
 model university {
     entity University {
-        attribute name {
-            key = true
-        }
+        @key attribute name
     }
 
     entity Course {
         attribute name
-        attribute faculty {
-            key = true
-        }
+        @key attribute faculty
     }
 
     relationship Offering {
-        end {
+        @many end {
             entity = University
-            many = true
         }
         end {
             entity = Course
-            many = false
         }
     }
 
     entity Student {
-        attribute matNo :type integer {
-            key = true
-        }
+        @key attribute matNo :type integer
         attribute name
         attribute address {
             attribute street
@@ -39,13 +34,11 @@ model university {
 
     relationship Enrolment {
         attribute since
-        end {
+        @many end {
             entity = Student
-            many = true
         }
-        end {
+        @many end {
             entity = University
-            many = true
         }
     }
 }

@@ -37,8 +37,8 @@ canonical ER→SQL benchmark is reproduced byte-for-byte), small enough to hold 
 Templates navigate the model exactly as a constraint's `self` does. `artifactProxy` resolves, in order:
 
 1. Built-ins: `name`, `concept`, `children`, `parent`, `root`, plus `ast` (the raw node, an escape hatch).
-2. **Flags** — `{{ entity.abstract }}` → `true` when the flag is set.
-3. **Attributes** — `{{ attribute.key }}` → the literal value (a list when the feature is `@many`).
+2. **Flags** — `{{ entity.abstract }}` → `true` when the flag is set, absent (so falsy) when it is not.
+3. **Attributes** — `{{ parameter.lower }}` → the literal value (a list when the feature is `@many`).
 4. **Clauses** — `{{ node.extends }}` → the target (proxy / list).
 5. **References** — `{{ end.entity }}` → the cross-referenced element.
 6. **Child collections** — `{{ package.entity }}` → contained children whose type is `entity`.
@@ -81,30 +81,68 @@ The helper renders its body, sends `{ path, content }` to an `OutputSink`, and e
 `generate` returns the sink's `Map<path, content>`. Path collisions fail by default (`overwrite: true`
 allows replacement), and ordering is deterministic (insertion order).
 
-## Templates
+## Templates: one specification, declared templates
 
-- A template project is a directory of `*.crete.hbs` files. The **entry** is `main.crete.hbs`; every
-  other file becomes a **partial** under its base name (`generateEntity.crete.hbs` → `{{> generateEntity}}`).
-- Templates run with `{ noEscape: true }` (this is code, not HTML).
-- Partials take a context and hash arguments — `{{> generateAttributeList this prefix="address_"}}` —
-  which is how a value like a column-name prefix is threaded through recursive partials.
+A specification is **one file** that declares its templates by name — the shape an Acceleo `.mtl`
+module has, and the reason a transformation reads top-to-bottom:
+
+```hbs
+{{#template main}}
+{{#file (concat this.name ".sql")}}
+{{#each (childrenOf this "entity")}}{{> generateEntity}}{{newline}}{{/each}}
+{{/file}}
+{{/template}}
+
+{{#template generateEntity}}
+CREATE TABLE {{name}} (
+    {{~> generateAttributeList this prefix=""~}}
+    {{~> generatePrimaryKey this prefix=""~}}
+);
+{{/template}}
+```
+
+- Every `{{#template name}} … {{/template}}` becomes a **partial** (`{{> generateEntity}}`); the one
+  named `main` is the **entry** (`--entry` / `entryName` picks another).
+- Declarations do not nest and must balance; they are ignored inside `{{!-- … --}}` comments, so a
+  specification can explain its own syntax. Text outside declarations is not output — that is where
+  the file's header comment lives.
+- One template per file still works: a `*.crete.hbs` with no declarations is a single partial named
+  after the file, `loadTemplates` takes a file *or* a directory, and the two styles mix.
+- Templates run with `{ noEscape: true }` (this is code, not HTML). Partials take a context and hash
+  arguments — `{{> generateAttributeList this prefix="address_"}}` — which is how a value like a
+  column-name prefix is threaded through recursive partials.
+
+### Whitespace
+
+Handlebars is whitespace-significant: a body is output, and file layout is only layout where
+Handlebars says so. Four facts cover what a specification needs:
+
+| written | effect |
+|---|---|
+| `{{#template name}}` … `{{/template}}` | the line break after the opening tag and the one before the closing tag belong to the declaration, not to the body |
+| a block tag alone on its line (`{{#each}}`, `{{else}}`, `{{/if}}`) | that line is dropped |
+| `{{~> fragment …~}}` | whitespace on the side the `~` is written is eaten, greedily — a continuation line contributes nothing but the fragment (a partial alone on a line otherwise loses only the break *after* it) |
+| `{{newline}}` | a break that **is** output: a mustache is never trimmed, so this is how a template says "one line per item" |
+
+The ER→SQL test compares generated SQL byte-for-byte, so a reformatting that moves whitespace fails
+loudly rather than silently.
 
 ### Built-in, domain-free helpers
 
 `concat` (string building), `childrenOf` (containment by type), `kindOf` (an element's concept name,
 for `{{> (kindOf this)}}` dynamic dispatch), `eq`, `hasElements` (an empty array is truthy in
-Handlebars, so a length test is needed), and `file` (above).
+Handlebars, so a length test is needed), `newline` (an output line break) and `file` (above).
 
 ## The API (`crete-transform`)
 
 ```ts
-import { loadCreteModel, loadTemplatesFromDir, generate } from 'crete-transform';
+import { loadCreteModel, loadTemplates, generate } from 'crete-transform';
 
 const [model] = await loadCreteModel(['university.er.crete'], [
   { package: 'crete.core', resource: 'crete.crete' }
 ]);
 
-const { entry, partials } = loadTemplatesFromDir('./sql');
+const { entry, partials } = loadTemplates('./sql/er2sql.crete.hbs');   // or loadTemplates('./sql')
 const files = generate(model, { entry, partials });   // Map<path, content>
 ```
 
@@ -116,13 +154,15 @@ inspect problems instead of catching an exception. A deliberate `validate: false
 ## The CLI (`crete-m2t`)
 
 ```
-crete-m2t <model.crete> --templates <dir> [--entry main] [--out generated]
+crete-m2t <model.crete> --templates <spec|dir> [--entry main] [--out generated]
                         [-b crete.core=crete.crete] [--overwrite] [--strict] [--no-validate]
 ```
 
-It registers `crete.core` automatically when the bundled kernel is found, resolves the model's file
-imports transitively, **refuses to generate from a model with validation errors** (exit code 1,
-nothing written), and otherwise writes each generated file under `--out`.
+It takes `crete.core` from the **bundled kernel** and only from it (`builtins/crete.crete`, copied by
+`build:prepare`): if that file is missing it stops with an error that says to build or to pass
+`-b crete.core=<path>` — one kernel, no silent fallback. It resolves the model's file imports
+transitively, **refuses to generate from a model with validation errors** (exit code 1, nothing
+written), and otherwise writes each generated file under `--out`.
 
 ```bash
 node packages/transform/bin/crete-m2t.mjs example/university.er.crete -t example/sql -o build/sql
@@ -133,9 +173,11 @@ node packages/transform/bin/crete-m2t.mjs example/university.er.crete -t example
 The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:
 
 - `er.crete` — the entity–relationship language, with the six Acceleo `[query]`s as Crete `query`
-  operations (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, …);
-- `university.er.crete` — the university instance;
-- `sql/*.crete.hbs` — the template (recursive partials, a threaded `prefix`, multi-file output).
+  operations (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, …)
+  and with `key` / `many` as **flags** rather than boolean attributes;
+- `university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
+- `sql/er2sql.crete.hbs` — one specification: thirteen declared templates, recursive partials with a
+  threaded `prefix`, multi-file output.
 
 `packages/transform/test/er-to-sql.test.ts` asserts the generated `university.sql` **byte-for-byte**.
 It exercises, end to end: containment navigation, callable queries, recursive partials with arguments,
@@ -146,5 +188,5 @@ nested attributes, many-to-many relationship tables, and file fan-out.
 Handlebars is a *view* technology and Crete already provides the *model* and its *operations*. Joining
 them yields a generator that is easy to read (the template looks like the output), easy to test (a pure
 function over a model), and honest about where logic belongs (the metamodel). It will not replace a
-full transformation suite for very large codebases — that is not the point. As the 84-test suite shows,
+full transformation suite for very large codebases — that is not the point. As the 96-test suite shows,
 it turns a model into a project's worth of text with a few dozen lines of template.

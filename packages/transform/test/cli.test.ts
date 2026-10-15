@@ -38,8 +38,23 @@ describe('crete-m2t CLI', () => {
         expect(readFileSync(file, 'utf8').trim()).toBe(EXPECTED);
     });
 
+    it('accepts a single specification file as --templates', async () => {
+        const out = tmp();
+        const code = await run([model, '--templates', join(templates, 'er2sql.crete.hbs'), '--out', out, '--builtin', kernel]);
+        expect(code).toBe(0);
+        expect(readFileSync(join(out, 'university.sql'), 'utf8').trim()).toBe(EXPECTED);
+    });
+
     it('reports an error and exits non-zero when --templates is missing', async () => {
         expect(await run([model, '--builtin', kernel])).toBe(1);
+    });
+
+    it('registers crete.core from the bundled kernel when --builtin is not given', async () => {
+        // The bundled copy (builtins/crete.crete, produced by build:prepare) is the only kernel
+        // the CLI knows — there is no silent fallback to example/ or to the working directory.
+        const out = tmp();
+        expect(await run([model, '--templates', templates, '--out', out])).toBe(0);
+        expect(readFileSync(join(out, 'university.sql'), 'utf8').trim()).toBe(EXPECTED);
     });
 
     it('reports help and exits zero for --help', async () => {

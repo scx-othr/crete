@@ -1,1 +1,0 @@
-{{#file (concat this.name ".sql")}}{{#each (childrenOf this "entity")}}{{> generateEntity}}{{/each}}{{#each (childrenOf this "relationship")}}{{#if (this.isTableRelationship)}}{{> generateRelationship}}{{/if}}{{/each}}{{/file}}

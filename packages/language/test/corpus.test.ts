@@ -55,7 +55,9 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    it('produces the expected resolved-reference fingerprint (621)', async () => {
+    // 619: the ER language models `key` and `many` as flags rather than boolean attributes, so the
+    // two `:ofType core.boolean` clause targets that the attribute form needed are gone.
+    it('produces the expected resolved-reference fingerprint (619)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -67,6 +69,6 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(621);
+        expect(refs).toBe(619);
     });
 });

@@ -1,1 +1,0 @@
-CREATE TABLE {{name}} ({{> generateAttributeList this prefix=""}}{{#if (hasElements (childrenOf this "attribute"))}}, {{/if}}{{> generateRelationshipForeignKeys this}}, {{> generateRelationshipPrimaryKey this}});

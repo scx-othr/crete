@@ -75,11 +75,11 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
 | `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the M2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
-| `packages/transform/` | Workspace `crete-transform`: the model-to-text (M2T) engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplatesFromDir`, `OutputSink`, and a `crete-m2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Model-to-text (M2T)* and [`docs/crete-m2t.md`](docs/crete-m2t.md) |
+| `packages/transform/` | Workspace `crete-transform`: the model-to-text (M2T) engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete-m2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Model-to-text (M2T)* and [`docs/crete-m2t.md`](docs/crete-m2t.md) |
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | `crete.crete` is the kernel; the rest are metamodels + example models. **The kernel is validated by everything below it — regressions there break all examples** |
+| `example/` | `crete.crete` is the kernel; the rest are metamodels + example models; `sql/er2sql.crete.hbs` is the ER→SQL template specification. **The kernel is validated by everything below it — regressions there break all examples** |
 
 ## How to add a well-formedness rule
 
@@ -105,6 +105,15 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
   (`getAllConceptFlags`); `abstract` and `final` are read from the declaration's own flags. This
   split is deliberate (a concrete subclass of an abstract concept is legal) — decide explicitly
   which side a new flag belongs to.
+- **A boolean that defaults to false is a flag, not an attribute.** When a property of a concept can
+  only ever be "set" or "not set" — `key`, `many`, `weak`, `root` — declare `flag x` on the concept
+  instead of `attribute x :ofType core.boolean`. The model then writes `@key attribute name` where it
+  holds and says nothing where it does not, so the common case is silent and no `false` literal is
+  written or read; `artifactProxy` already reports a set flag as `true` and an unset one as absent
+  (falsy), which is why `{{#if key}}` and `self.end.some(e => e.many)` read the same either way. Keep
+  an `attribute` when the boolean is real data with a meaning of its own, or when "unset" must stay
+  distinguishable from "false". A flag is declared per concept (the kernel's `cardinality.many` does
+  not reach a concept outside that hierarchy — `er.end` declares its own).
 - **Level discipline (ontological, not linguistic).** `crete` (the kernel) → `classmodel` (a
   language / metamodel) → `shop.classmodel` (an instance / model) form an *ontological* chain — an
   instantiation hierarchy of what exists. Linguistically there is only **one** level: every one of
@@ -158,25 +167,34 @@ Handlebars. API:
 
 - `loadCreteModel(files, builtins)` → root `Artifact`s (registers `crete.core`, builds the set together
   so file imports between them resolve).
-- `loadTemplatesFromDir(dir)` → `{ entry, partials }` from `*.crete.hbs` (entry = `main.crete.hbs`;
-  a partial `generateEntity.crete.hbs` is invoked as `{{> generateEntity}}`).
+- **A template specification is one file of named templates** — the Acceleo `.mtl` shape:
+  `{{#template name}} … {{/template}}` declarations, each of which becomes a partial
+  (`{{> generateEntity}}`), with the one named `main` as the entry. `loadTemplates(path)` reads a
+  specification **file** or a **directory** of `*.crete.hbs` (`loadTemplateSpecFile` /
+  `loadTemplatesFromDir` are the two halves); a file without declarations is one partial named after
+  the file, so both styles mix. `parseTemplateSpec` is the splitter: declarations do not nest, must
+  balance, and are ignored inside `{{!-- … --}}`; the line break after an opening tag and the one
+  before a closing tag belong to the declaration, not to the body. Tests: `test/templates.test.ts`.
 - `generate(model, { entry, partials, helpers, strict, overwrite, validate })` → `Map<path, content>` —
   **pure**; writing to disk is a separate concern. `validate` defaults to **true**: `generate` throws
   `ModelValidationError` unless the model has been validated and is error-free (`src/diagnostics.ts`,
   `assertValidated`). `loadModel` returns `{ artifacts, documents, diagnostics }` and also resolves a
   file's **transitive `from`-imports** so a model builds with its metamodels; `loadCreteModel` is the
   throwing convenience wrapper.
-- **CLI** (`crete-m2t`, `src/cli.ts` + `bin/crete-m2t.mjs`): `crete-m2t model.crete -t templates -o out
-  [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. Auto-registers `crete.core` from the
-  bundled kernel (`build:prepare` copies `example/crete.crete` → `packages/transform/builtins/`,
-  gitignored), prints validation errors and exits 1 without writing, otherwise writes each file.
+- **CLI** (`crete-m2t`, `src/cli.ts` + `bin/crete-m2t.mjs`): `crete-m2t model.crete -t <spec|dir> -o out
+  [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. `crete.core` comes from the bundled
+  kernel and **only** from it (`build:prepare` copies `example/crete.crete` →
+  `packages/transform/builtins/`, gitignored): when that file is missing the CLI stops with an error
+  telling you to build or to pass `-b crete.core=<path>` — there is no silent fallback to `example/`
+  or to the working directory. Prints validation errors and exits 1 without writing, otherwise writes
+  each file.
   Tests: `test/cli.test.ts`, `test/validation.test.ts` (broken fixture under `test/fixtures/`).
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
 feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
 (`{{ x.childType }}`), and **queries as callables** (`{{ x.sqlType }}`, `{{#if (x.hasKey)}}`) all work.
 Domain logic belongs in the metamodel as `query` operations, not in helpers; the built-in helpers
-(`concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `file`) are deliberately domain-free.
+(`concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`) are deliberately domain-free.
 
 Handlebars facts this rests on (all verified; each cost a debugging cycle):
 
@@ -192,15 +210,24 @@ Handlebars facts this rests on (all verified; each cost a debugging cycle):
   the raw AST node does not own (query callables, flags) are dropped from that copy unless enumerated.
 - **`{{#each}}` has no `separator` option** — use `{{#unless @last}}, {{/unless}}` in the loop. Templates
   run with `{ noEscape: true }` (code generation, not HTML-escaping).
+- **Whitespace: a body is output, its layout is not.** Handlebars drops the line a *block* tag sits on
+  alone, but a *partial* alone on a line loses only the break after it; `~` eats whitespace greedily on
+  the side it is written, and a mustache is never trimmed — hence the `newline` helper for "one output
+  line per item". A specification therefore writes continuation lines as `{{~> fragment …~}}` and ends
+  a block whose body ends in a value with `{{/each~}}`. Verified case by case in `test/templates.test.ts`
+  and pinned byte-for-byte by the ER→SQL benchmark — do not "tidy" a template without re-running it.
 - **Templates are trusted code** (like constraint bodies): `Handlebars.compile` uses `new Function`
   internally and is not `node:vm`-sandboxed.
 
-The Acceleo ER→SQL benchmark lives in `example/er.crete` (L1, six `query` operations),
-`example/university.er.crete` (L0 instance) and `example/sql/*.crete.hbs`, asserted byte-for-byte by
-`packages/transform/test/er-to-sql.test.ts`. Two modeling notes it pins down: an Ecore enum maps to a
-concept **plus its instances** (`attributeType integer`), because a `:ofType X` clause wants an
-*instance* of `X`; and a reference sharing a concept's name (`end.entity`) shadows it in scope, so the
-clause target must be qualified (`core.reference entity :ofType crete.er.entity`).
+The Acceleo ER→SQL benchmark lives in `example/er.crete` (L1, the six Acceleo `[query]`s as `query`
+operations, `key` and `many` as **flags**), `example/university.er.crete` (L0 instance) and one specification,
+`example/sql/er2sql.crete.hbs`, asserted byte-for-byte by `packages/transform/test/er-to-sql.test.ts`.
+Three modeling notes it pins down: an Ecore enum maps to a concept **plus its instances**
+(`attributeType integer`), because a `:ofType X` clause wants an *instance* of `X`; a reference sharing
+a concept's name (`end.entity`) shadows it in scope, so the clause target must be qualified
+(`core.reference entity :ofType crete.er.entity`); and a boolean property that defaults to false is a
+`flag`, not an `attribute` — the model then writes `@key attribute name` and `@many end { … }` and says
+nothing where the flag does not hold (see *Semantic conventions*).
 
 ---
 
@@ -369,7 +396,7 @@ Still open at the lexical level:
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
 Each of these was checked against all twelve `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 621) via the vitest suite in
+warning in `abcd.modules.crete`; resolved-reference fingerprint 619) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -410,8 +437,8 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all twelve `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (621) |
-| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end M2T acceptance test) |
+| `test/corpus.test.ts` | golden corpus: builds all twelve `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (619) |
+| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end M2T acceptance test), `templates.test.ts` covers template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
