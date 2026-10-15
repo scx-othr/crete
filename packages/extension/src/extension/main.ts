@@ -1,13 +1,53 @@
-import type { LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node.js';
-import type * as vscode from 'vscode';
+import type { LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node.js';
+import { pathToFileURL } from 'node:url';
+import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 
 let client: LanguageClient;
+
+/**
+ * Wire format of the `crete/registerBuiltins` notification (kept local so the client bundle does not
+ * pull in the whole language library; the server defines the matching constant in
+ * `crete-builtin-registry.ts`).
+ */
+interface CreteBuiltinContribution {
+    package: string;
+    resource: string; // absolute file: URI string
+}
+
+const CRETE_REGISTER_BUILTINS_METHOD = 'crete/registerBuiltins';
+
+/**
+ * Collect every installed extension's `contributes.creteBuiltins` entries, resolving each `resource`
+ * to an absolute `file:` URI against that extension's install folder. This is the EMF-style registry:
+ * any extension can contribute Crete packages that become importable without a file path.
+ */
+function collectBuiltins(): CreteBuiltinContribution[] {
+    const result: CreteBuiltinContribution[] = [];
+    for (const ext of vscode.extensions.all) {
+        const contributed: unknown = ext.packageJSON?.contributes?.creteBuiltins;
+        if (!Array.isArray(contributed)) continue;
+        for (const entry of contributed) {
+            const pkg = (entry as CreteBuiltinContribution)?.package;
+            const resource = (entry as CreteBuiltinContribution)?.resource;
+            if (typeof pkg === 'string' && typeof resource === 'string') {
+                result.push({ package: pkg, resource: pathToFileURL(path.join(ext.extensionPath, resource)).toString() });
+            }
+        }
+    }
+    return result;
+}
 
 // This function is called when the extension is activated.
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     client = await startLanguageClient(context);
+    // Push the built-in registry once the server is up. (Existing documents are not force-revalidated;
+    // the kernel ships with this extension so it is registered before files typically settle.)
+    const builtins = collectBuiltins();
+    if (builtins.length > 0) {
+        client.sendNotification(CRETE_REGISTER_BUILTINS_METHOD, builtins);
+    }
 }
 
 // This function is called when the extension is deactivated.

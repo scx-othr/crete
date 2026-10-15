@@ -1,4 +1,4 @@
-import crete.core from "crete.crete"
+import crete.core
 
 core.package crete {
     core.package classmodel {

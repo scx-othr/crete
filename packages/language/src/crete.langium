@@ -7,8 +7,11 @@ entry Unit:
     (imports+=Import)*
     (artifacts+=Artifact)*;
 
+// A path is given for file imports (`import crete.core.* from "crete.crete"`). Without a path, the
+// name is resolved against the global built-in registry (`import crete.core`) contributed by the
+// hosting VS Code extension via `contributes.creteBuiltins`.
 Import:
-    'import' artifact=[Artifact:QName] wildcard?=('.*')? 'from' file=STRING;
+    'import' artifact=[Artifact:QName] wildcard?=('.*')? ('from' file=STRING)?;
 
 Artifact:
     (flags+=Flag)* concept=[Artifact:QName] (name=ID)?

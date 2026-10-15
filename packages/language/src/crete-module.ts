@@ -1,10 +1,11 @@
-import { type Module, inject } from 'langium';
+import { type Module, inject, URI } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/module.js';
 import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
 import { CreteTokenBuilder } from './crete-script-token.js';
 import { CreteSemanticTokenProvider } from './crete-tokens.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
+import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -12,6 +13,10 @@ import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 export type CreteAddedServices = {
     validation: {
         CreteValidator: CreteValidator
+    },
+    crete: {
+        /** Global registry of built-in resources available without a file path (see crete-builtin-registry.ts). */
+        builtinRegistry: CreteBuiltinRegistry
     }
 }
 
@@ -33,13 +38,19 @@ export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAd
     },
     references: {
         ScopeComputation: (services) => new CreteScopeComputation(services),
-        ScopeProvider: (services) => new CreteScopeProvider(services)
+        ScopeProvider: (services) => new CreteScopeProvider(services, services.crete.builtinRegistry)
     },
     lsp: {
         SemanticTokenProvider: (services) => new CreteSemanticTokenProvider(services)
     },
     validation: {
         CreteValidator: () => new CreteValidator()
+    },
+    crete: {
+        builtinRegistry: (services) => new CreteBuiltinRegistry(
+            services.shared.workspace.LangiumDocumentFactory,
+            services.shared.workspace.DocumentBuilder
+        )
     }
 };
 
@@ -73,7 +84,15 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
     );
     shared.ServiceRegistry.register(Crete);
     registerValidationChecks(Crete);
-    if (!context.connection) {
+    if (context.connection) {
+        // The client extension host collects `contributes.creteBuiltins` from every installed extension,
+        // resolves each resource to an absolute file URI, and pushes them here. The registry loads them
+        // once, making them importable without a file path in every project.
+        context.connection.onNotification(CRETE_REGISTER_BUILTINS_METHOD, (params: CreteBuiltinContribution[]) => {
+            const entries = (params ?? []).map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
+            void Crete.crete.builtinRegistry.register(entries);
+        });
+    } else {
         // We don't run inside a language server
         // Therefore, initialize the configuration provider instantly
         shared.workspace.ConfigurationProvider.initialized({});

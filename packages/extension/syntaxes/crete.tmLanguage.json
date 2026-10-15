@@ -19,7 +19,7 @@
     },
     {
       "name": "keyword.control.crete",
-      "match": "\\b(from|import)\\b"
+      "match": "\\b(import|from)\\b"
     },
     {
       "name": "string.quoted.double.crete",

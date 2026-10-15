@@ -22,7 +22,7 @@ core.package crete {
             @many @acyclic clause extends :ofType concept
             @many child :ofType flag
             @many child :ofType property
-            @many child :ofType operation
+            @many child :ofType query
             @many child :ofType constraint
         }
 
@@ -61,7 +61,7 @@ core.package crete {
             @mandatory clause ofType :ofType concept
         }
 
-        @final @named concept operation :extends cardinality {
+        @final @named concept query :extends cardinality {
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
             attribute specification :ofType string

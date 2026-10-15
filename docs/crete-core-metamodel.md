@@ -13,7 +13,7 @@ The same construct and the same tooling serve all three levels. Each file is an 
 ```mermaid
 flowchart TD
     subgraph L2["Level 2 — kernel"]
-        KERNEL["runtime/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>operation, parameter, constraint"]
+        KERNEL["runtime/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>query, parameter, constraint"]
     end
     subgraph L1["Level 1 — domain metamodels"]
         CM["runtime/classmodel.crete<br/><br/>defines class, interface, enum,<br/>property, association, end"]
@@ -75,7 +75,7 @@ classDiagram
     class Reference {
         <<final>>
     }
-    class Operation {
+    class Query {
         <<final, named>>
     }
     class Parameter {
@@ -95,7 +95,7 @@ classDiagram
     Type <|-- Concept
 
     Cardinality <|-- Property
-    Cardinality <|-- Operation
+    Cardinality <|-- Query
     Cardinality <|-- Parameter
 
     Property <|-- Attribute
@@ -109,16 +109,16 @@ classDiagram
     Package "1" --> "0..*" Type : child
     Concept "1" --> "0..*" Flag : child
     Concept "1" --> "0..*" Property : child
-    Concept "1" --> "0..*" Operation : child
+    Concept "1" --> "0..*" Query : child
     Concept "1" --> "0..*" Constraint : child
-    Operation "1" --> "0..*" Parameter : child
+    Query "1" --> "0..*" Parameter : child
 ```
 
 Two things to notice.
 
 **`Property` is the abstract parent of every feature**, which is what lets the cardinality flags `@mandatory`, `@many`, `@unique` apply uniformly to attributes, children, references and clauses.
 
-**`Operation` and `Parameter` inherit from `Cardinality`, not from `Property`.** They get bounds but none of the feature machinery of the `Property` subtree, and they are typed by `Type` rather than by `Concept` — so an operation may return a primitive, and a parameter may be a primitive or a concept. Parameters are ordinary `child` declarations, written in the braces: `operation findCustomer :ofType Customer { parameter email :ofType String }`.
+**`Query` and `Parameter` inherit from `Cardinality`, not from `Property`.** They get bounds but none of the feature machinery of the `Property` subtree, and they are typed by `Type` rather than by `Concept` — so a query may return a primitive, and a parameter may be a primitive or a concept. Parameters are ordinary `child` declarations, written in the braces: `query findCustomer :ofType Customer { parameter email :ofType String }`.
 
 ---
 
@@ -196,8 +196,8 @@ The distinction between `reference` and `clause` is the architecturally interest
 | `reference` | `@final` | Cross-reference typed by a `concept` | non-containment `EReference` |
 | `clause` | `@final` | Metamodel-defined relation typed by a `concept` | *(no counterpart)* |
 | `conceptTypedProperty` | `@abstract @named` | Shared parent of `clause` and `reference`; adds `@reflexive`, `@acyclic` | *(no counterpart)* |
-| `operation` | `@final @named` | Behavior: `spec` (natural language) and `body` (`{{ … }}`) | `EOperation` |
-| `parameter` | `@final @named` | Operation parameter, typed by any `type` | `EParameter` |
+| `query` | `@final @named` | Behavior: `spec` (natural language) and `body` (`{{ … }}`) | `EOperation` |
+| `parameter` | `@final @named` | Query parameter, typed by any `type` | `EParameter` |
 | `constraint` | `@final` | `errorMessage` plus a mandatory `body` script; `@weak` downgrades it to a warning | constraint in `EAnnotation`, checked by OCL |
 
 ### Flags the kernel defines for `concept`
@@ -249,6 +249,6 @@ Two levels of reading `crete.crete` are worth separating, and conflating them is
 
 **As a declaration.** Every line introduces an artifact. `@final concept concept :extends type { … }` declares an artifact *named* `concept` that instantiates the concept-of-concepts.
 
-**As a definition of a modeling language.** The children of that artifact — `flag`, `property`, `operation`, `constraint` — are the *features* that any metamodel written one level up may use.
+**As a definition of a modeling language.** The children of that artifact — `flag`, `property`, `query`, `constraint` — are the *features* that any metamodel written one level up may use.
 
 This is why the class-model example can declare `@abstract @named core.concept type`: here `core.concept` is the kernel concept being instantiated, while `type` is the *name* of the new domain-level class — a different `type` from the kernel's abstract `type`. Names are resolved relative to their level, exactly as an Ecore model can contain an `EClass` called `EClass`.

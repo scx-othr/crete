@@ -1,5 +1,5 @@
 import modules.* from "modules.crete"
-import crete.core from "crete.crete"
+import crete.core
 
 @public importantModule A :dependencies C.E { 
     description = "as"

@@ -42,7 +42,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `@unique` | `unique = true` | Crete's `@unique` additionally `:requires many` |
 | `@ordered` (absent) | `ordered = true` | Crete has no ordering notion — sets only implicitly |
 | `enum`, `literal` | `EEnum`, `EEnumLiteral` | domain-level, not kernel-level in Crete |
-| `operation`, `parameter` | `EOperation`, `EParameter` | |
+| `query`, `parameter` | `EOperation`, `EParameter` | |
 | `spec` / `body` | the `body`/`spec` `EAnnotation`s, `EOperation.eBody` | Crete: natural language vs executable JS |
 | `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
 | `extends` clause | `EClassifier.eSuperTypes` / `EGenericType` | multiple inheritance supported |
@@ -174,34 +174,4 @@ Langium gives incremental, incremental-parsing-based revalidation and a first-cl
 | **Fujaba role models** | named bidirectional relations with constraints | closest historical ancestor of `clause` + `:oppositeOf` |
 | **MetaEdit+** | metamodeling tool with metamodel-level rules | Crete's ambition, in a language-workbench style |
 | **CML / MDeCMLp (Atkinson & Kühne)** | multi-level modeling with levels *in the language* | direct conceptual kin: Crete's levels are declared, not implied |
-| **Kermeta / Golo** | imperative behavior attached to metamodels | Crete `operation.body`, but interpreted only during validation |
-
----
-
-## 8. Interop sketch: Crete as a textual front-end for EMF
-
-Because `classmodel.crete` is essentially a re-creation of Ecore plus a slice of UML, a `.ecore` exporter is plausible and would be a natural next artefact (probably a `packages/cli` command).
-
-| Crete construct | `.ecore` target |
-|---|---|
-| `package p { … }` | `EPackage` with nested packages |
-| `concept C` | `EClass`, `abstract` from `@abstract` |
-| `attribute a :ofType string` | `EAttribute` typed by `EString` |
-| `child :ofType C` | containment `EReference` to `C` |
-| `reference r :ofType C :oppositeOf s` | non-containment `EReference` with `eOpposite` |
-| `clause` | non-containment `EReference` (intent lost as an `EAnnotation`) |
-| `@many` / `@mandatory` / `@unique` | `upperBound` / `lowerBound` / `unique` |
-| `operation` / `parameter` | `EOperation` / `EParameter` |
-| `flag` | `EAnnotation` with `@interface`-style source URI |
-| `constraint` | `EAnnotation` + generated OCL `inv` (or a hand-written `EValidator` override) |
-| `@acyclic`, `@reflexive`, `@root`, `@named`, `:requires`, `:excludes` | **not expressible** — would survive only as annotations, with EMF validation silently weaker |
-
-The last row is the whole argument in miniature: the features that EMF cannot represent are exactly the features that make Crete more than a prettier syntax for Ecore.
-
----
-
-## 9. Two design tensions worth raising in a lecture
-
-**Where does the level boundary lie?** Since one syntax serves all levels, the same name can legitimately exist at two levels: `crete.crete` declares an abstract `type`, and `classmodel.crete` declares a domain class also called `type` (`@abstract @named core.concept type;`). Both are correct; resolution is relative to the declaring level. This is precisely the phenomenon an Ecore model containing an `EClass` named `EClass` exhibits — Crete merely makes it unavoidable and therefore visible.
-
-**Interpreted vs. generated semantics.** EMF's performance and static safety come from generating code per metamodel; Crete's generality and zero-per-language cost come from interpreting metamodel declarations in one validator at edit time. The trade-off is the classic one: interpret for authoring, generate for scale. A code generator emitting either TypeScript checks or `.ecore` from a Crete metamodel would recover most of EMF's advantages without giving up the single-syntax property.
+| **Kermeta / Golo** | imperative behavior attached to metamodels | Crete `query.body`, but interpreted only during validation |

@@ -1,6 +1,24 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeComputation, DefaultScopeProvider, EMPTY_SCOPE, LangiumDocument, ReferenceInfo, Scope } from "langium";
 import { Artifact, CreteAstType, Flag, Import, isArtifact, isUnit, Unit } from "./generated/ast.js";
+import { CreteBuiltinRegistry } from "./crete-builtin-registry.js";
+import type { CreteServices } from "./crete-module.js";
 import { dirname, join } from "path";
+
+/**
+ * Walk a tree of top-level artifacts and emit each named artifact under its dotted qualified name
+ * (`crete`, `crete.core`, `crete.core.concept`, …). Shared by export computation and by the built-in
+ * import scope so both agree on qualification.
+ */
+function collectQualified(artifacts: Artifact[], root: string, add: (artifact: Artifact, name: string) => void): void {
+    for (const a of artifacts) {
+        if (a.name) {
+            add(a, root + a.name);
+            if (a.children && a.children.length > 0) {
+                collectQualified(a.children, root + a.name + '.', add);
+            }
+        }
+    }
+}
 
 export class CreteScopeComputation extends DefaultScopeComputation {
     override async collectExportedSymbols(document: LangiumDocument<AstNode>): Promise<AstNodeDescription[]> {
@@ -11,18 +29,16 @@ export class CreteScopeComputation extends DefaultScopeComputation {
     }
 
     private collectArtifacts(artifacts: Artifact[], root: string, document: LangiumDocument<AstNode>, astNodeDescriptions : AstNodeDescription[]) {
-        for (const a of artifacts) {
-            if (a.name) {
-                astNodeDescriptions.push(this.descriptions.createDescription(a, root + a.name, document));
-                if (a.children && a.children.length > 0) {
-                    this.collectArtifacts(a.children, root + a.name + ".", document, astNodeDescriptions);
-                }
-            }
-        }
+        collectQualified(artifacts, root, (a, name) => astNodeDescriptions.push(this.descriptions.createDescription(a, name, document)));
     }
 }
 
 export class CreteScopeProvider extends DefaultScopeProvider {
+
+    constructor(services: CreteServices, protected readonly builtinRegistry: CreteBuiltinRegistry) {
+        super(services);
+    }
+
     override getScope(context: ReferenceInfo): Scope {
         const type = context.container.$type as keyof CreteAstType;
         const property = context.property;
@@ -52,13 +68,24 @@ export class CreteScopeProvider extends DefaultScopeProvider {
     private getExportedArtifactsFromFile(context: ReferenceInfo): Scope {
         const imp = context.container as Import;
         if (!imp.file) {
-            return EMPTY_SCOPE;
+            // Path-less import: resolve against the built-in registry, whose documents are loaded once.
+            return this.getBuiltinScope();
         }
         const document = AstUtils.getDocument(imp);
         const currentUri = document.uri;
         const currentDir = dirname(currentUri.path);
         const uri = currentUri.with({ path: join(currentDir, imp.file) }).toString();
         const astNodeDescriptions = this.indexManager.allElements('Artifact', new Set<string>([uri])).toArray();
+        return this.createScope(astNodeDescriptions);
+    }
+
+    /** Scope of a path-less `import crete.core`: everything exported by the registered built-in resources. */
+    private getBuiltinScope(): Scope {
+        const astNodeDescriptions: AstNodeDescription[] = [];
+        for (const doc of this.builtinRegistry.builtinDocuments) {
+            const unit = doc.parseResult.value as Unit;
+            collectQualified(unit.artifacts, '', (a, name) => astNodeDescriptions.push(this.descriptions.createDescription(a, name, doc)));
+        }
         return this.createScope(astNodeDescriptions);
     }
 
@@ -110,9 +137,13 @@ export class CreteScopeProvider extends DefaultScopeProvider {
     private getChildrenInScope(context: ReferenceInfo, childMetaType: string): Scope {
         const astNodeDescriptions: AstNodeDescription[] = [];
         const parentArtifact = context.container.$container as Artifact;
-        const parentConcept = parentArtifact.concept.ref as Artifact;
-        for (const child of getAllConceptChildren(parentConcept).filter(c => (c.concept.$refText === childMetaType || 
-                    c.concept.$refText === "core." + childMetaType || c.concept.$refText === "crete.core." + childMetaType))) {
+        const parentConcept = parentArtifact?.concept?.ref as Artifact;
+        if (!parentConcept) {
+            return EMPTY_SCOPE;
+        }
+        // Match on the *resolved* meta-concept name, not a textual prefix of the reference:
+        // a kernel reached through a differently-named import path keeps its features.
+        for (const child of getAllConceptChildren(parentConcept).filter(c => c.concept?.ref?.name === childMetaType)) {
             if (child.name) {
                 astNodeDescriptions.push(this.descriptions.createDescription(child, child.name));
             }
@@ -133,9 +164,12 @@ export function getAllConceptFlags(concept: Artifact): Flag[] {
     return result;
 }
 
-export function isCompatibleConcept(expectedConcept: Artifact, actualArtifact: Artifact): boolean {
+export function isCompatibleConcept(expectedConcept: Artifact | undefined, actualArtifact: Artifact | undefined): boolean {
+    // Tolerate unresolved cross-references: a broken `:ofType` target or a partially-parsed artifact
+    // must yield `false`, not a crash that collapses the whole validation pass into one error.
+    if (!expectedConcept || !actualArtifact?.concept) return false;
     const superConcepts: Artifact[] = [];
-    collectSuperConcepts(actualArtifact.concept.ref as Artifact, superConcepts);
+    collectSuperConcepts(actualArtifact.concept?.ref as Artifact, superConcepts);
     return superConcepts.includes(expectedConcept);
 }
 

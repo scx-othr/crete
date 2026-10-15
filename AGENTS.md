@@ -8,7 +8,7 @@ Guidance for automated agents and new contributors working in this repository.
 One grammar, one AST (`Artifact`), one generic validator; the modeling language is specialized
 by *declaring* concepts in `runtime/*.crete`, not by writing per-language code.
 
-See `README.md`, `docs/crete-core-metamodel.md` (kernel diagram) and `docs/emf.md` (EMF comparison).
+See `README.md`, `docs/crete-core-metamodel.md` (kernel diagram) and `docs/emf.md` (EMF terminology crosswalk).
 
 ## Build & test
 
@@ -17,7 +17,7 @@ npm install                                   # workspaces: packages/language, p
 npm run langium:generate                      # REQUIRED first step; see gotcha #1
 npm run build                                 # tsc -b tsconfig.build.json + workspace builds
 npm run watch                                 # incremental, all workspaces
-npm test                                      # vitest, packages/language only — currently fails, see Structure
+npm test                                      # vitest, packages/language — parsing, scoping, validation, multi-level, corpus
 ```
 
 `langium:generate` is a two-step pipeline: `langium generate` followed by
@@ -29,7 +29,8 @@ rules — see *TextMate grammar* under Gotcha #3.
 There are two workspaces, `language` and `extension`, and nothing else. The Langium template notes in
 `packages/language/README.md` and `packages/extension/langium-quickstart.md` are unedited boilerplate:
 they describe a richer layout and list test files (`packages/language/test/{linking,parsing,validating}.test.ts`)
-that do not exist here. Trust this file and `README.md` over them.
+that are **not** the ones here — this repo's suite is `parsing/scoping/validation/multilevel/corpus.test.ts`
+(see *Testing*). Trust this file and `README.md` over them.
 
 ### Gotchas
 
@@ -54,20 +55,26 @@ that do not exist here. Trust this file and `README.md` over them.
    rules on every run, so it is idempotent and repairs an out-of-order grammar by itself.
 4. TypeScript is `strict` **plus** `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`.
    Unused imports break the build.
-5. `package.json` pins Node 20.19.2 / npm 10.8.2 via Volta; `engines` allow Node ≥ 20.10. Other
+5. `package.json` pins Node 22.23.3 / npm 10.9.9 via Volta; `engines` allow Node ≥ 22. Langium is
+   4.4; because langium 4.4 depends on `vscode-languageserver` 10, the extension is on the LSP 10 line
+   too (`vscode-languageclient`/`vscode-languageserver` `~10.1.2`, `engines.vscode ^1.91`). LSP 10's
+   `exports` map lists `./node`, not `./node.js`, so the client/server entry points import from
+   `'vscode-languageclient/node'` / `'vscode-languageserver/node'` **without** the `.js` suffix. Other
    Node versions work but diagnostics output may differ.
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `packages/language/src/crete.langium` | The grammar. Any edit here means regenerate + re-check scoping/validation |
+| `packages/language/src/crete.langium` | The grammar. Any edit here means regenerate + re-check scoping/validation. `Import` is `'import' QName ['.*'] ['from' STRING]?` — the path is optional, so `import crete.core` is a path-less built-in import (see the built-in registry) |
 | `packages/language/src/crete-scoping.ts` | Export computation, import resolution, per-reference scopes, plus shared hierarchy helpers (`getSuperConcepts`, `getAllConceptChildren`, `isCompatibleConcept`) — import these rather than re-walking hierarchies |
-| `packages/language/src/crete-validator.ts` | All well-formedness rules + the `constraint` interpreter + the `self` proxy (`artifactProxy`) |
+| `packages/language/src/crete-validator.ts` | All well-formedness rules + the `constraint` interpreter (bodies run in `node:vm`, see *Fixed*) + the `self` proxy (`artifactProxy`). The `clause`/`reference` rules share helpers over the kernel's `conceptTypedProperty` abstraction (`checkMany`/`checkUnique`/`checkAllowedType`/`checkAcyclic`/…) |
 | `packages/language/src/crete-module.ts` | DI module; `registerValidationChecks` wires check methods to AST types |
 | `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features (keys off AST node types, so surface-syntax changes do not touch it) |
 | `packages/language/src/crete-script-token.ts` | The `{{ … }}` script scanner (brace depth, strings, comments) and the `TokenBuilder` that installs it — see *Fixed* for why a regex cannot do this and for the `LONGER_ALT` trap |
-| `packages/language/src/index.ts` | Public API. `./crete-validator.js` export is deliberately commented out |
+| `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
+| `packages/language/src/index.ts` | Public API: exports the module and `./crete-builtin-registry.js`. `./crete-validator.js` export is deliberately commented out |
+| `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
 | `runtime/` | `crete.crete` is the kernel; the rest are metamodels + example models. **The kernel is validated by everything below it — regressions there break all examples** |
@@ -110,22 +117,39 @@ that do not exist here. Trust this file and `README.md` over them.
   When a separator question comes up, the answer belongs in the grammar — as it turned out to be: the
   `:`/`@` sigil split is what made terminators unnecessary.
 
+## Built-in resources (path-less imports)
+
+A built-in is a Crete package available in **every** project the VS Code extension is deployed to, and
+importable **without a file path**: `import crete.core` (or `import crete.core.*`) rather than
+`import crete.core from "crete.crete"`.
+
+- **Grammar:** `Import` makes `from STRING` optional; without a path the name is resolved from the
+  registry rather than a relative file.
+- **Registry (`crete-builtin-registry.ts`):** `CreteBuiltinRegistry.register(entries)` loads each
+  `resource` once via `LangiumDocumentFactory` (from disk, or from `content` when supplied — used by
+  tests and embedded hosts) and builds it (validation off) so cross-references *inside* the built-in
+  set link. The loaded documents are the scope of every path-less import (`getBuiltinScope` in
+  `crete-scoping.ts`). `LangiumDocuments` is authoritative, so a built-in is loaded once, never
+  reloaded, and never re-validated against user files.
+- **Contribution point:** an extension declares `contributes.creteBuiltins:
+  [{ "package": "crete.core", "resource": "./builtins/crete.crete" }]`. The **client** extension host
+  (`packages/extension/src/extension/main.ts`) scans `vscode.extensions.all`, resolves each `resource`
+  to an absolute `file:` URI, and pushes a `crete/registerBuiltins` notification. The server registers
+  the matching handler inside `createCreteServices`, but only when a `connection` exists (tests and
+  scripts register built-ins directly on `Crete.crete.builtinRegistry` instead).
+- **The kernel ships as a built-in:** the extension contributes `crete.core` → `builtins/crete.crete`,
+  which `build:prepare` copies from `runtime/crete.crete` (gitignored, regenerated every build). The
+  whole `runtime/` corpus now uses `import crete.core` with no path.
+- **Caveats:** registration does not force-revalidate already-open documents (the kernel registers
+  during activation, before files typically settle); the built-in's own diagnostics are suppressed
+  (`validation: false`) — it is treated as trusted kernel code.
+
+---
+
 ## Findings
 
 Confirmed by reading the source or by executing against `runtime/`. Fix or document before building
 on top.
-
-### Bugs
-
-- **Wrong element named in the `final` diagnostic.** `finalConcept` reports
-  `"Final concept " + artifact?.name`, naming the *subclass* rather than the final type being
-  extended (`c.targets[0].ref?.name`).
-
-### Scoping
-
-- **`$refText`-based filtering.** `getChildrenInScope` accepts `core.<kind>` and `crete.core.<kind>`
-  as hard-coded textual prefixes instead of resolved references, so a kernel reached through a
-  differently-named import path silently loses its features.
 
 ### Why clauses use `:` and nothing is terminated
 
@@ -185,17 +209,11 @@ Still open at the lexical level:
   unnamed instances — nothing says "children belong in braces". `DocumentBuilder` reports them; a
   harness must count `parseResult.lexerErrors` as well as `parserErrors` or it will conclude the input
   was fine.
-- **Constraint bodies are `new Function`.** Arbitrary code execution inside the language-server
-  process, re-evaluated on every validation pass. An exception thrown by a body is caught by
-  Langium and surfaced as a generic `An error occurred during validation: …` error, so authoring
-  mistakes are visible; a *looping* body is not — validation is synchronous and cannot be
-  preempted, so it hangs the server (verified: the process has to be killed). Acceptable for a
-  teaching prototype; it is the first thing that would need to change for anything else.
-- **Constraints are silently skipped** when `errorMessage` is absent or `body` is not a `{{ … }}`
-  `SCRIPT` literal (`customConstraints` requires both). A metamodel author gets no feedback for a
-  malformed constraint declaration. Note the sign convention when writing or testing constraints:
-  the body must express the **rule** (`self.name[0] === self.name[0].toUpperCase()`), and the
-  constraint fires when it evaluates *falsy*.
+- **Constraint sign convention.** A constraint body must express the **rule**
+  (`self.name[0] === self.name[0].toUpperCase()`), and it fires when the body evaluates *falsy*.
+  (Execution is now sandboxed and malformed declarations are diagnosed — see *Fixed*. A looping body
+  is interrupted by the 500 ms `node:vm` timeout rather than hanging the server; note the timeout is
+  per body evaluation, so keep constraint bodies cheap.)
 
 ### Fixed
 
@@ -256,56 +274,106 @@ Still open at the lexical level:
   mention. `packages/extension/syntaxes/` still highlights embedded JS with a plain `{{ … }}` TextMate
   pair: TextMate cannot count braces either, so nested-object bodies color imperfectly there. The
   language server's semantic tokens are unaffected.
+- **Wrong element named in the `final` diagnostic (was a *Bug*).** `finalConcept` reported
+  `artifact?.name` — the *subclass* — instead of the final type being extended. It now names the final
+  super-type (`target.ref.name`) and points the diagnostic at the `extends` clause's `targets`.
+- **`$refText`-based child-kind filtering (was a *Scoping* bug).** `getChildrenInScope` matched
+  `c.concept.$refText` against hard-coded `flag`/`core.flag`/`crete.core.flag` prefixes, so a kernel
+  reached through any other import path lost its feature scope. It now matches the **resolved**
+  `c.concept.ref?.name`, consistent with how the validator keys off resolved concept names. Covered by
+  the "renamed kernel via `bk.core.` prefix" scoping test.
+- **Guarded the validator against unresolved cross-references (was a backlog item).** Every
+  `…targets[0].ref` is now `…targets[0]?.ref`, `target.ref.concept.$refText` is optional-chained, and
+  `isCompatibleConcept` returns `false` on a null concept instead of throwing. Deliberately broken
+  references now surface as individual `Could not resolve reference` diagnostics instead of collapsing
+  into one generic internal error.
+- **Constraint bodies no longer run via `new Function`.** They run in an isolated `node:vm` context
+  (`crete-validator.ts`): a wall-clock `timeout` (500 ms) interrupts a looping body instead of hanging
+  the synchronous validation pass, the sandbox has no `require`/`process`/globals, and the compiled
+  `vm.Script` is cached per source so bodies are not re-parsed every pass. The body is wrapped in an
+  IIFE because `vm.Script` compiles a *program*, where a top-level `return` (the common `{{ expr }}`
+  form) is illegal. This is a guardrail, **not** a hard security boundary (host objects that the `self`
+  proxy returns are still reachable). A body that throws or times out is now reported as
+  `Constraint "…" failed to evaluate: …` rather than Langium's generic internal error.
+- **Malformed `constraint` declarations are diagnosed (were *silently skipped*).** A new generic
+  `constraintDeclaration` check reports an **error** when a constraint has no `{{ … }}` script body and
+  a **warning** when it has no `errorMessage`, instead of `customConstraints` skipping it in silence.
+- **Built-in resources / path-less imports (new feature).** See *Built-in resources*: extensions
+  contribute packages under `contributes.creteBuiltins`; the client pushes them to the server, which
+  loads each resource once and serves it as the scope of a path-less `import crete.core`. The whole
+  `runtime/` corpus was migrated to `import crete.core` (no path).
+- **Kernel `operation` renamed to `query`.** The kernel meta-concept is now `query` (still typed by
+  `type`, still holding `parameter` children). Kernel-only: `crete.classmodel.operation` and every
+  model-level `operation` are a *different* concept and were left untouched.
+- **Triplicated rule families collapsed; test suite added.** The `clause`/`reference` copies of
+  `many`/`unique`/`allowedType`/`acyclic`/`reflexive`/`opposite` now share helpers over the kernel's
+  `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
+  vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked by running all ten `runtime/` files (0 errors, plus the one expected
-`@weak` warning in `abcd.modules.crete`) together with small fixtures, before and after the change.
-Run such a harness before touching scoping or the grammar — there is still no test suite.
+Each of these was checked against all ten `runtime/` files (0 errors, plus the one expected `@weak`
+warning in `abcd.modules.crete`; resolved-reference fingerprint 546) via the vitest suite in
+`packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
+validator.
 
 ### Structure
 
-- **Triplicated rule families.** `many`/`unique`/`allowedType`/`acyclic`/`reflexive`/`opposite`
-  exist in near-identical copies for `clause`, `reference` and
-  `attribute`. A parameterized helper over "concept-typed property" would remove ~150 lines;
-  `ConceptTypedProperty` already exists in the kernel as the shared abstraction.
-- **No tests.** `vitest` is configured (`include: ['**/*.test.ts']`) but `packages/language/test/`
-  does not exist, so `npm test` currently fails with "No test files found". The Langium test
-  utilities (`langium/test`, `parseHelper` + `validationHelper` over an in-memory `emptyFileSystem`)
-  are the standard way to start; `runtime/*.crete` are ready-made fixtures. Linking, parsing and
-  validation suites were anticipated by `packages/language/README.md` but never added.
+Both structural debts that used to live here are **closed**:
+
+- **Rule families.** The `clause`/`reference` copies of `many`/`unique`/`allowedType`/`acyclic`/
+  `reflexive`/`opposite` are now shared helpers over the kernel's `conceptTypedProperty` abstraction
+  (`checkMany`, `checkUnique`, `checkAllowedType`, `checkAcyclic`, `checkReflexiveTargets`,
+  `checkOppositeTargets`, plus the declaration-level `checkReflexiveDeclaration` /
+  `checkOppositeDefined`), keyed by a `Kind` label that reproduces every message verbatim.
+  `Attribute` keeps its own `many`/`unique`/`allowedAttributeType`: it is literal-valued and typed by a
+  `primitive`, not a concept, so it is a genuinely different shape, not a third copy.
+- **Tests.** `packages/language/test/` holds the vitest suite. See *Testing* for the layout and the
+  Langium 4.4 idioms it depends on.
 
 ### Backlog candidates
 
-- **Guard the validator against unresolved cross-references.** Several rules dereference
-  `clause.targets[0].ref` and friends without optional chaining; on a fixture full of deliberately
-  broken references the validation pass threw `Cannot read properties of undefined (reading
-  '$refText')` (and once, `…reading 'flags'`) instead of reporting diagnostics. Langium swallows the
-  throw into a generic internal-error diagnostic, so a user sees one unhelpful message for the whole
-  file. Add the guards and the unresolved-reference errors surface properly.
-- **Make the corpus dump a golden-file test.** The check that protected the sigil change — resolve all
-  ten `runtime/` files, print every reference and diagnostic, compare to a stored baseline (853 lines,
-  0 unresolved, 0 parser/lexer errors) — is ~40 lines of harness and would catch exactly the class of
-  bug that validation alone misses.
+- **Decide the fate of `@weak` diagnostics.** A constraint body that throws or times out is reported
+  as an `error` (`Constraint "…" failed to evaluate: …`) regardless of `@weak`, because there is no
+  authored message to soften — `weak` only downgrades the *rule-violation* diagnostic. Decide whether a
+  failing `@weak` body should be downgraded to a warning as well.
 
-- `.ecore` exporter (`classmodel.crete` → Ecore), which would make Crete a textual front-end for
-  EMF tooling. Mapping and expressibility limits are tabulated in `docs/emf.md` §8.
-- Move `runtime/` validation into a regression suite: every kernel feature has a declaration in
-  `modules.crete` / `abcd.modules.crete` that could serve as a fixture.
-- Decide the fate of `@weak` diagnostics (currently warning severity): a body that throws yields a
-  generic internal-error diagnostic instead of the authored message, so `weak` cannot soften it.
+(There is deliberately **no** `.ecore` exporter / EMF-interop item: Crete is not planned to become a
+front-end for EMF tooling.)
 
-### Writing a verification harness
+## Testing
 
-Until there is a test suite, ad-hoc scripts are the way to check behavior. The Langium 4 idiom that
-works (note that `DocumentBuilder.build` takes **documents**, not URIs):
+There is a vitest suite: `npm test` (root) runs `vitest run` in `packages/language`. **Extend these
+files instead of writing scratch harnesses** — they are the regression net the repo now leans on (the
+corpus test is what protects scoping/grammar changes). `test/helper.ts` encapsulates the Langium 4.4
+plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
+
+| File | Covers |
+|---|---|
+| `test/parsing.test.ts` | every grammar rule; both value forms (`x=v` / `x=[…]`, `:rel t` / `:rel [a,b]`); unbracketed `targets+=` = exactly one element; BOOL word boundary; `{{ … }}` brace balancing (parser/lexer errors + AST node shape) |
+| `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
+| `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
+| `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
+| `test/corpus.test.ts` | golden corpus: builds all ten `runtime/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (546) |
+
+When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
+reflexively.
+
+### Ad-hoc harness
+
+For a one-off check against the real `runtime/` files, `NodeFileSystem` + `fromUri` still works. The
+Langium 4.4 idiom (note that `DocumentBuilder.build` takes **documents**, not URIs):
 
 ```js
 import { createCreteServices } from './packages/language/out/index.js';
 import { NodeFileSystem } from 'langium/node';
+import { URI } from 'langium';
 
-const { shared } = createCreteServices({ ...NodeFileSystem });
-const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));
+const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
+// register the kernel as a built-in so the migrated path-less imports resolve
+await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file('runtime/crete.crete') }]);
+const uris = files.map(f => URI.file('runtime/' + f));
+const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));  // URI object, not a string
 await shared.workspace.DocumentBuilder.build(docs, { validation: true });   // documents, not URIs
-docs.forEach(d => console.log(d.uri.path(), d.diagnostics));
+docs.forEach(d => console.log(d.uri.toString(), d.diagnostics));   // URI.path is a property, not a method
 ```
 
 Run it from the repo root (so `langium` resolves) with `node script.mjs`, after `npm run build`.
@@ -314,8 +382,9 @@ Things that cost a cycle to find:
 - In-memory documents (`fromString`) are not in the workspace index, so a fixture must carry the
   files it imports **in the same build set** — pass `runtime/crete.crete` along, under a URI inside
   `runtime/` so the relative import path resolves.
-- An `Import` names exactly **one** artifact: `import crete.core.* from "crete.crete";` — comma lists
-  are not part of the grammar.
+- An `Import` names exactly **one** artifact and is **not** `;`-terminated. It may carry a path
+  (`import crete.core.* from "crete.crete"`) or none (`import crete.core`, a built-in — see *Built-in
+  resources*). Comma lists are not part of the grammar.
 - Top-level artifacts are not `;`-terminated, must be instances of a `@root` concept, and reach the
   kernel through `crete.core.*` (`crete.crete` is `core.package crete { package core { … } }`).
 - `shared` has no `dispose()`; just let the process exit.
@@ -324,8 +393,9 @@ Things that cost a cycle to find:
   inside a rule, compute it: `$cstNode.offset + 1 + node.clause.$refText.length` for the name behind an
   `@`/`:` sigil.
 - **There is no token API.** `parseResult` carries `value`, `parserErrors`, `lexerErrors` and
-  `lexerReport` (diagnostics only), and `shared` exposes no parser service — `streamAST` is not
-  exported either. Lexer questions can only be answered from the AST that comes out the other side.
+  `lexerReport` (diagnostics only), and `shared` exposes no parser service — `streamAst` is not a
+  top-level export either (use `AstUtils.streamAst`). Lexer questions can only be answered from the AST
+  that comes out the other side.
 - **A file can look fine and still not parse.** Error recovery builds a plausible AST, so when
   comparing structure across a grammar change, dump the AST *and* assert `parserErrors.length === 0`
   separately; strip the `diagnostics:` block from the dump or unrelated link noise buries the real diff.

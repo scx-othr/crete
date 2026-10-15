@@ -1,4 +1,4 @@
-import crete.core.* from "crete.crete"
+import crete.core.*
 
 package crete {
     package usecasemodel {
