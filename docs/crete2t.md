@@ -170,6 +170,35 @@ written), and otherwise writes each generated file under `--out`.
 node packages/transform/bin/crete2t.mjs example/university.er.crete -t example/sql -o build/sql
 ```
 
+`npx crete2t …` works inside the repository; `npm install -g ./packages/transform` (from a clone, after a
+build) puts `crete2t` on the `PATH` by linking the workspace package, which is also why the kernel resolves
+through `crete-language` rather than through a bundled copy. Installing from the registry would first need
+`crete-language` to be published — npm resolves workspace siblings by name and version and does not
+implement the `workspace:` protocol, so the dependency is written as a plain version on purpose.
+
+## From inside VS Code
+
+The same pipeline has a UI entry point: right-click a `*.crete2t.hbs` specification in the Explorer or in
+the editor, choose **Crete2T: Generate from this Specification…**, pick the model, name the output
+directory. Three decisions in `generate-command.ts` are worth stating because they are not the obvious
+ones:
+
+- **The engine runs in the extension host**, not as a `crete2t` child process. The host is Node, so
+  `crete-transform` is just a library: no `PATH` assumptions, no argument re-parsing, and a failed
+  validation is an object to format rather than an exit code to reconstruct.
+- **`generate` is pure**, which turns a hazard into a dialog. The output paths come from the
+  specification's `{{#file}}` blocks and are therefore known before a byte is written, so existing files
+  can be listed and confirmed *first*; declining writes nothing. A tool that wrote as it went could only
+  report damage after the fact.
+- **The output directory is typed, not picked.** A folder dialog cannot create a directory, and the
+  default — `<specification folder>/out` — is meant not to exist yet. Relative answers resolve against the
+  specification's folder, so the answer stays short (`out`, `../build/sql`) whichever OS the dialog runs on.
+
+The kernel it loads is the one this extension contributes, so the action and the language server cannot
+disagree about `crete.core`. The command registers before the server starts: a right-click works even when
+the server does not. The interaction itself has no automated test — the parts that could be tested without
+VS Code are the ones `packages/transform/test/` already pins down.
+
 ## The benchmark
 
 The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:

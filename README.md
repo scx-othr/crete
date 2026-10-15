@@ -185,6 +185,31 @@ A `crete2t` command-line tool drives the pipeline, and generation **requires a v
 `example/er.crete` (the language), `example/university.er.crete` (the model) and
 `example/sql/er2sql.crete2t.hbs` (one template specification) — asserted byte-for-byte by the
 `crete-transform` test suite.
+
+### Running a transformation
+
+```bash
+npx crete2t example/university.er.crete -t example/sql -o example/sql/out
+```
+
+`crete.core` is resolved from the `crete-language` package the tool is linked against, so the command works
+from any directory and always with the kernel that matches its parser. To put `crete2t` on your `PATH`,
+install it from a clone (after `npm run build`):
+
+```bash
+npm install -g ./packages/transform     # or: cd packages/transform && npm link
+crete2t example/university.er.crete -t example/sql -o out
+```
+
+### …or from inside VS Code
+
+Right-click a `*.crete2t.hbs` specification in the Explorer — or in the editor, where the active file is
+the specification — and choose **Crete2T: Generate from this Specification…**. Pick the input model, accept
+or edit the output directory, and a notification reports how many files landed where; **Open** jumps
+straight to the result. A model that does not validate stops the run, naming the first problem in the
+notification and listing the rest in the **Crete2T** output channel. The engine runs inside the extension
+host, so neither Node nor `crete2t` needs to be on your `PATH`.
+
 See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
 ---

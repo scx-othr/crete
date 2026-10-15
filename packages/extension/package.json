@@ -25,6 +25,29 @@
                 "meta.embedded.block.javascript": "javascript"
             }
         }],
+        "commands": [
+            {
+                "command": "crete2t.generate",
+                "title": "Generate from this Specification…",
+                "category": "Crete2T"
+            }
+        ],
+        "menus": {
+            "explorer/context": [
+                {
+                    "command": "crete2t.generate",
+                    "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
+                    "group": "navigation@1"
+                }
+            ],
+            "editor/context": [
+                {
+                    "command": "crete2t.generate",
+                    "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
+                    "group": "navigation@1"
+                }
+            ]
+        },
         "creteBuiltins": [{
             "package": "crete.core",
             "resource": "./builtins/crete.crete"
@@ -44,6 +67,7 @@
     },
     "dependencies": {
         "crete-language": "0.0.1",
+        "crete-transform": "0.0.1",
         "vscode-languageclient": "~10.1.2",
         "vscode-languageserver": "~10.1.2"
     },

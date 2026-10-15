@@ -77,6 +77,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
 | `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
 | `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, the only source of truth for `crete.core`, exported as the subpath `crete-language/builtins/crete.crete` so consumers resolve it through the dependency graph. `packages/extension` copies it into its own gitignored `builtins/` (a VSIX can only carry files from inside the extension folder, and `contributes.*` paths are declarative); nothing else copies it. It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
+| `packages/extension/` | The VS Code extension: client (`src/extension/main.ts` — starts the server, pushes built-in contributions, registers the **Crete2T action**) and server (`src/language/main.ts`). `src/extension/generate-command.ts` holds that action and depends on `crete-transform`, because the action runs the engine in process; `tsconfig.json` references `../transform/tsconfig.src.json` so `tsc -b` builds the engine before type-checking the action — which means the engine's `out/` must exist: `npm run build` at the root orders that correctly, but `tsc -b` trusts a stale `.tsbuildinfo` over missing outputs, so `npm run build -w packages/extension` alone fails after someone deletes `packages/transform/out` by hand (`npm run build:clean` in that workspace removes the tsbuildinfo too, which is why `clean` is the way to wipe it) |
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
@@ -206,6 +207,36 @@ Handlebars. API:
   or to pass `-b crete.core=<path>`. Prints validation errors and exits 1 without writing, otherwise
   writes each file.
   Tests: `test/cli.test.ts`, `test/validation.test.ts` (broken fixture under `test/fixtures/`).
+- **Installing `crete2t` globally:** `bin/crete2t.mjs` must keep its exec bit (git mode `100755`) — npm
+  sets it while installing, and committing that mode is what makes a fresh clone usable. From a clone
+  (after `npm run build`), `npm install -g ./packages/transform` links the workspace package and creates
+  the shim; dependencies then resolve through the repo, and kernel resolution through `crete-language`
+  works from any working directory. If `node_modules/.bin/crete2t` is missing for `npx crete2t`, an
+  `npm rebuild crete-transform` creates it (an install that only refreshes the lock does not). A
+  **registry** install (`npm i -g crete-transform`) cannot work until `crete-language` is published: npm
+  does not implement the `workspace:` protocol (still open as npm/cli#8845, and a newer npm does not
+  change that), so the dependency stays the plain name+version match that workspaces resolve locally.
+- **In the editor** (`packages/extension/src/extension/generate-command.ts`): right-click a
+  `*.crete2t.hbs` specification in the Explorer or in the editor (`contributes.menus` gates on
+  `resourceFilename =~ /\.crete2t\.hbs$/`), pick the input model from the workspace's `.crete` files, type
+  the output directory, and a notification reports what landed where. Choices worth knowing before
+  changing it:
+  - The engine runs **in process**, not as a `crete2t` child process — no `PATH` or Node assumptions and
+    a failed validation comes back as an object to format instead of an exit code to reconstruct. Cost: a
+    second Langium instance and ~2 MB of Langium + Handlebars in the client bundle.
+  - The output directory is an **input box, not a folder picker** — a dialog cannot create a directory, and
+    the point of the default (`<spec folder>/out`) is that it does not exist yet. A relative answer
+    resolves against the specification's folder.
+  - `generate` is pure, so the target paths are known before anything is written: existing files are
+    confirmed **modal-ly first**, and declining writes nothing. Do not move that check after the write loop.
+  - `crete.core` comes from the kernel *this extension contributes* (`context.asAbsolutePath('builtins/…')`),
+    so the action and the language server agree on the kernel by construction — the same file
+    `builtins.test.ts` asserts identical to the language's.
+  - The command registers **before** the language server starts, so a broken server does not take the
+    action down.
+  - The dialog choreography has **no automated test** (there is no `@vscode/test-electron` harness, and
+    mocking `vscode` would test the mock); the engine path it drives is the one `packages/transform/test/`
+    covers end to end. Verify interactively with F5 — see *Testing*.
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
 feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
@@ -460,6 +491,24 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
+
+### Verifying the VS Code action by hand
+
+There is no UI harness, so this is the regression check for `crete2t.generate`:
+
+1. `npm run build` (the action bundles `crete-transform`), then <kbd>F5</kbd> **Run Extension**.
+2. In the development window open `example/`, right-click `example/sql/er2sql.crete2t.hbs` →
+   **Crete2T: Generate from this Specification…** (the entry appears on `*.crete2t.hbs` only, in the
+   Explorer and in the editor's context menu; the command palette works too, taking the specification from
+   the active editor).
+3. Pick `university.er.crete`, accept the default output directory and confirm: a progress notification,
+   then *wrote 1 file to example/sql/out* with **Open** / **Show output**. `example/sql/out/` is covered by
+   the global `out/` ignore rule, so nothing pollutes the repository.
+4. Run it again — it should list `university.sql` as a collision and write nothing until **Overwrite**.
+5. Failure path: copy `example/university.er.crete` to `example/broken.er.crete`, add
+   `attribute oops :ofType nowhere` inside one entity, and generate from it — the notification names the
+   first problem, the **Crete2T** output channel lists them all, and nothing is written. Delete the copy.
+   (Both pickers list *workspace* files only, which is why the broken copy has to live in the project.)
 
 ### Ad-hoc harness
 
