@@ -1,0 +1,1 @@
+PRIMARY KEY({{#each (childrenOf this "end")}}{{> generatePrimaryKeyList entity prefix=(concat entity.name "_")}}{{#unless @last}}, {{/unless}}{{/each}})

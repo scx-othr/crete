@@ -89,8 +89,9 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 |---|---|
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration |
+| `packages/transform` | Model-to-text (M2T) engine on Handlebars: render a model of any level to files (see *Model-to-text*) |
 | `example/` | Worked examples: the kernel (`crete.crete`) plus example metamodels and models — not a runtime library |
-| `docs/` | Metamodel diagram and a terminology crosswalk |
+| `docs/` | Metamodel diagram, EMF crosswalk, and the M2T guide (`crete-m2t.md`) |
 
 The Langium-generated sources (`packages/language/src/generated/`) and build output (`out/`) are not checked in.
 
@@ -148,6 +149,35 @@ npm test
 
 ---
 
+## Model-to-text
+
+Crete models are not only *checked* — they are *generated from*. `packages/transform` renders a model
+of any ontological level to text with [Handlebars](https://handlebarsjs.com) templates, in the spirit of
+Acceleo for EMF. The model is exposed through the very same object adapter that powers `constraint`
+bodies, so a template navigates it directly:
+
+```hbs
+{{#file (concat this.name ".sql")}}
+{{#each (childrenOf this "entity")}}{{name}} → {{this.rowCount}}
+{{/each}}
+{{/file}}
+```
+
+- `{{ name }}`, `{{ concept }}`, `{{ children }}`, flags, attributes, references and clauses resolve
+  exactly as they do inside a constraint's `self`.
+- **`query` operations are callable** — `{{#each (this.oppositeEntities)}}…{{/each}}`,
+  `{{#if (this.hasKey)}}…` — so model logic stays in the metamodel and out of the templates.
+- **Multi-file output** comes from a `{{#file path}}…{{/file}}` block helper; `generate()` returns a
+  `Map<path, content>` and never touches disk.
+
+A `crete-m2t` command-line tool drives the pipeline, and generation **requires a validated model**
+(it refuses a model with errors). The classic ER→SQL Acceleo benchmark is reproduced end to end —
+`example/er.crete` (the language), `example/university.er.crete` (the model) and
+`example/sql/*.crete.hbs` (the templates) — asserted byte-for-byte by the `crete-transform` test suite.
+See [`docs/crete-m2t.md`](docs/crete-m2t.md) for the design rationale and the CLI.
+
+---
+
 ## Language features at a glance
 
 | Concern | Mechanism |
@@ -170,6 +200,7 @@ npm test
 ## Further reading
 
 - [`docs/crete-core-metamodel.md`](docs/crete-core-metamodel.md) — diagram and reference for the kernel metamodel
+- [`docs/crete-m2t.md`](docs/crete-m2t.md) — Crete M2T: minimal, pragmatic model-to-text on Handlebars
 - [`docs/emf.md`](docs/emf.md) — Crete vs. EMF/Ecore/Xcore, including a terminology crosswalk
 - [`packages/language/README.md`](packages/language/README.md) — Langium package notes
 - [Langium documentation](https://langium.org/docs/learn/workflow/write_grammar/)

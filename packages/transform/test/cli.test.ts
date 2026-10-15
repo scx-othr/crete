@@ -1,0 +1,48 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run } from '../src/cli.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const example = resolve(here, '../../../example');
+const model = resolve(example, 'university.er.crete');
+const templates = resolve(example, 'sql');
+const kernel = `crete.core=${resolve(example, 'crete.crete')}`;
+
+const EXPECTED = [
+    'CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));',
+    'CREATE TABLE Course (name varchar(255), faculty varchar(255) NOT NULL, PRIMARY KEY(faculty), FOREIGN KEY(University_name) REFERENCES University(University_name));',
+    'CREATE TABLE Student (matNo int NOT NULL, name varchar(255), address_street varchar(255), address_zip int, address_city varchar(255), PRIMARY KEY(matNo));',
+    'CREATE TABLE Enrolment (since varchar(255), FOREIGN KEY(Student_matNo) REFERENCES Student(Student_matNo), FOREIGN KEY(University_name) REFERENCES University(University_name), PRIMARY KEY(Student_matNo, University_name));'
+].join('\n');
+
+const tmps: string[] = [];
+function tmp(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'crete-m2t-'));
+    tmps.push(dir);
+    return dir;
+}
+afterEach(() => {
+    while (tmps.length) rmSync(tmps.pop()!, { recursive: true, force: true });
+});
+
+describe('crete-m2t CLI', () => {
+    it('generates university.sql from the ER benchmark', async () => {
+        const out = tmp();
+        const code = await run([model, '--templates', templates, '--out', out, '--builtin', kernel]);
+        expect(code).toBe(0);
+        const file = join(out, 'university.sql');
+        expect(existsSync(file)).toBe(true);
+        expect(readFileSync(file, 'utf8').trim()).toBe(EXPECTED);
+    });
+
+    it('reports an error and exits non-zero when --templates is missing', async () => {
+        expect(await run([model, '--builtin', kernel])).toBe(1);
+    });
+
+    it('reports help and exits zero for --help', async () => {
+        expect(await run(['--help'])).toBe(0);
+    });
+});

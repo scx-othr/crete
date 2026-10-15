@@ -1,0 +1,51 @@
+import crete.er.* from "er.crete"
+
+model university {
+    entity University {
+        attribute name {
+            key = true
+        }
+    }
+
+    entity Course {
+        attribute name
+        attribute faculty {
+            key = true
+        }
+    }
+
+    relationship Offering {
+        end {
+            entity = University
+            many = true
+        }
+        end {
+            entity = Course
+            many = false
+        }
+    }
+
+    entity Student {
+        attribute matNo :type integer {
+            key = true
+        }
+        attribute name
+        attribute address {
+            attribute street
+            attribute zip :type integer
+            attribute city
+        }
+    }
+
+    relationship Enrolment {
+        attribute since
+        end {
+            entity = Student
+            many = true
+        }
+        end {
+            entity = University
+            many = true
+        }
+    }
+}

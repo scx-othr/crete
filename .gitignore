@@ -6,6 +6,7 @@ node_modules/
 dist/
 out/
 packages/extension/builtins/
+packages/transform/builtins/
 **/src/generated
 *.tsbuildinfo
 *.vsix

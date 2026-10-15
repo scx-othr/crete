@@ -9,6 +9,12 @@
         },
         {
             "path": "./packages/extension/tsconfig.json"
+        },
+        {
+            "path": "./packages/transform/tsconfig.src.json"
+        },
+        {
+            "path": "./packages/transform/tsconfig.test.json"
         }
     ]
 }

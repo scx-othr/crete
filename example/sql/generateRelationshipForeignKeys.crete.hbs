@@ -1,0 +1,1 @@
+{{#each (childrenOf this "end")}}FOREIGN KEY({{> generatePrimaryKeyList entity prefix=(concat entity.name "_")}}) REFERENCES {{entity.name}}({{> generatePrimaryKeyList entity prefix=(concat entity.name "_")}}){{#unless @last}}, {{/unless}}{{/each}}

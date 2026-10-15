@@ -25,9 +25,9 @@ async function buildCorpus() {
 }
 
 describe('example corpus (golden regression)', () => {
-    it('has all ten example files', async () => {
+    it('has all example files', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(10);
+        expect(files).toHaveLength(12);
     });
 
     it('parses every example file with no parser or lexer errors', async () => {
@@ -55,7 +55,7 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    it('produces the expected resolved-reference fingerprint (546)', async () => {
+    it('produces the expected resolved-reference fingerprint (621)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -67,6 +67,6 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(546);
+        expect(refs).toBe(621);
     });
 });

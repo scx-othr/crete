@@ -1,8 +1,8 @@
 import type { ValidationAcceptor, ValidationChecks, Reference as CrossReference } from 'langium';
-import { Script, createContext } from 'node:vm';
 import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isArtifact, Unit, isUnit } from './generated/ast.js';
 import type { CreteServices } from './crete-module.js';
 import { getAllConceptChildren, getAllConceptFlags, getSuperConcepts, isCompatibleConcept } from './crete-scoping.js';
+import { evaluateConstraint } from './crete-proxy.js';
 
 export function registerValidationChecks(services: CreteServices) {
     const registry = services.validation.ValidationRegistry;
@@ -556,93 +556,3 @@ function checkOppositeTargets(usage: Usage, accept: ValidationAcceptor): void {
     }
 }
 
-// =================================================================================================
-// Constraint bodies run in an isolated `node:vm` context rather than via `new Function` in the
-// language-server realm. This buys three things:
-//  1. A wall-clock `timeout` interrupts a looping body instead of hanging the (synchronous)
-//     validation pass forever — previously a `while (true) {}` body had to be killed out-of-band.
-//  2. The sandbox global has no `require`, `process` or host globals in scope.
-//  3. The compiled `vm.Script` is cached per source text, so bodies are not re-parsed on every
-//     validation pass.
-// This is a guardrail, not a hard security boundary: a body that digs through the host objects the
-// `self` proxy hands back can still reach the host realm. It is a deliberate trade-off for a
-// teaching prototype, and a large step up from evaluating arbitrary code in the server realm.
-// =================================================================================================
-
-const CONSTRAINT_TIMEOUT_MS = 500;
-const scriptCache = new Map<string, Script>();
-
-function compileConstraint(script: string): Script {
-    let compiled = scriptCache.get(script);
-    if (compiled === undefined) {
-        const inner = (script.includes(";") || script.includes("return")) ? script : `return (${script});`;
-        // `vm.Script` compiles a *program*, so a top-level `return` (the common `{{ expr }}` form)
-        // would be illegal. Wrap in an IIFE: this also reproduces the implicit function-body scope the
-        // old `new Function` gave, while `self` still resolves from the context global.
-        const code = `(function () { ${inner} })();`;
-        compiled = new Script(code);
-        if (scriptCache.size > 1000) {
-            scriptCache.clear(); // constraint bodies are few; never grow the cache without bound
-        }
-        scriptCache.set(script, compiled);
-    }
-    return compiled;
-}
-
-function evaluateConstraint(script: string, artifact: Artifact): unknown {
-    const context = createContext({ self: artifactProxy(artifact) });
-    return compileConstraint(script).runInContext(context, { timeout: CONSTRAINT_TIMEOUT_MS });
-}
-
-function artifactProxy(artifact: Artifact | undefined) {
-    if (artifact === undefined) return undefined;
-    return new Proxy(artifact, {
-        get(_, prop) {
-            if (prop === "name") {
-                return artifact.name;
-            }
-            if (prop === "concept") {
-                return artifactProxy(artifact.concept.ref);
-            }
-            if (prop === "children") {
-                return artifact.children.map(c => artifactProxy(c));
-            }
-            if (prop === "parent") {
-                return isArtifact(artifact.$container) ? artifactProxy(artifact.$container) : undefined;
-            }
-            if (prop === "root") {
-                let current: Artifact = artifact;
-                let parent = current.$container;
-                while (isArtifact(parent)) {
-                    current = parent;
-                    parent = current.$container;
-                }
-                return artifactProxy(current);
-            }
-
-            if (artifact.flags.some(f => f.flag.$refText === prop)) {
-                return true;
-            }
-
-            const clause = artifact.clauses.find(c => c.clause.$refText === prop);
-            if (clause) {
-                const many = clause.clause.ref?.flags.some(f => f.flag.$refText === "many");
-                return many ? clause.targets.map(t => artifactProxy(t.ref)).filter(t => t !== undefined) : artifactProxy(clause.targets[0]?.ref);
-            }
-
-            const attribute = artifact.attributes.find(a => a.attribute.$refText === prop);
-            if (attribute) {
-                const many = attribute.attribute.ref?.flags.some(f => f.flag.$refText === "many");
-                return many ? attribute.values : attribute.values[0];
-            }
-
-            const reference = artifact.references.find(r => r.reference.$refText === prop);
-            if (reference) {
-                const many = reference.reference.ref?.flags.some(f => f.flag.$refText === "many");
-                return many ? reference.targets.map(t => artifactProxy(t.ref)).filter(t => t !== undefined) : artifactProxy(reference.targets[0]?.ref);
-            }
-
-            return undefined;
-        }
-    });
-}

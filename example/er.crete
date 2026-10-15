@@ -1,0 +1,113 @@
+import crete.core
+
+// An entity–relationship modeling language, faithful to the classic ER→SQL
+// Acceleo benchmark. The six Acceleo `[query]` operations are modeled here as
+// Crete `query` concepts (operations on their concept), with JavaScript bodies —
+// the M2T engine exposes them as callables on the object adapter.
+
+core.package crete {
+    core.package er {
+
+        @root core.concept model {
+            @many core.child :ofType rootElement
+        }
+
+        @abstract @named core.concept element {
+            @many core.child :ofType attribute
+
+            core.query hasKey :ofType core.boolean {
+                body = {{ return self.children.some(c => c.concept.name === 'attribute' && c.key); }}
+            }
+
+            core.query keyAttributes :ofType attribute {
+                body = {{ return self.children.filter(c => c.concept.name === 'attribute' && c.key); }}
+            }
+        }
+
+        @abstract core.concept rootElement :extends element
+
+        @final core.concept entity :extends rootElement {
+
+            // The relationships in which `self` participates as the "not-many" side
+            // while the opposite side is "many" — i.e. the relationships that put a
+            // foreign key on `self`. (Acceleo: relationshipsWithOppositeEntities.)
+            core.query relationshipsWithOppositeEntities :ofType relationship {
+                body = {{
+                    const root = self.root;
+                    const rels = root ? root.children.filter(c => c.concept.name === 'relationship') : [];
+                    return rels.filter(r =>
+                        r.end.some(e => e.entity && e.entity.ast === self.ast && !e.many) &&
+                        r.end.some(e => e.entity && e.entity.ast !== self.ast && e.many));
+                }}
+            }
+
+            core.query hasOppositeEntities :ofType core.boolean {
+                body = {{ return self.relationshipsWithOppositeEntities().length > 0; }}
+            }
+
+            // The "many" counterparts reached through those relationships.
+            core.query oppositeEntities :ofType entity {
+                body = {{
+                    const out = [];
+                    for (const r of self.relationshipsWithOppositeEntities()) {
+                        for (const e of r.end) {
+                            const ent = e.entity;
+                            if (ent && ent.ast !== self.ast && e.many) out.push(ent);
+                        }
+                    }
+                    return out;
+                }}
+            }
+        }
+
+        @final @named core.concept relationship :extends rootElement {
+            @many core.child :ofType end
+
+            // A relationship becomes a table of its own if it carries attributes
+            // or if all of its ends are many (a genuine many-to-many).
+            core.query isTableRelationship :ofType core.boolean {
+                body = {{
+                    const attrs = self.children.filter(c => c.concept.name === 'attribute');
+                    return attrs.length > 0 || self.end.every(e => e.many);
+                }}
+            }
+        }
+
+        @final @unnamed core.concept end {
+            core.reference entity :ofType crete.er.entity
+            core.attribute many :ofType core.boolean
+        }
+
+        @final @named core.concept attribute :extends element {
+            core.attribute key :ofType core.boolean
+            core.clause type :ofType attributeType
+
+            // A non-leaf attribute (nested attributes of its own).
+            core.query isNested :ofType core.boolean {
+                body = {{ return self.children.length > 0; }}
+            }
+
+            // The SQL column type for a (leaf) attribute. (Acceleo: attributeType.)
+            core.query sqlType :ofType core.string {
+                body = {{
+                    const t = self.type ? self.type.name : '';
+                    return t === 'integer' ? 'int'
+                        : t === 'double' ? 'double'
+                        : t === 'booleanType' ? 'bool'
+                        : 'varchar(255)';
+                }}
+            }
+        }
+
+        // The value domain of an attribute's `type` clause, standing in for the Ecore
+        // `ERAttributeType` enumeration: a concept plus its enumerated instances (the same
+        // idiom as `primitive Integer` in the class model). A `:ofType attributeType` clause
+        // wants an *instance* of the concept, not a sub-concept.
+        @final core.concept attributeType :extends core.type
+
+        attributeType varchar
+        attributeType integer
+        attributeType double
+        attributeType booleanType
+    }
+}

@@ -73,7 +73,9 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features (keys off AST node types, so surface-syntax changes do not touch it) |
 | `packages/language/src/crete-script-token.ts` | The `{{ … }}` script scanner (brace depth, strings, comments) and the `TokenBuilder` that installs it — see *Fixed* for why a regex cannot do this and for the `LONGER_ALT` trap |
 | `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
-| `packages/language/src/index.ts` | Public API: exports the module and `./crete-builtin-registry.js`. `./crete-validator.js` export is deliberately commented out |
+| `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the M2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
+| `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
+| `packages/transform/` | Workspace `crete-transform`: the model-to-text (M2T) engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplatesFromDir`, `OutputSink`, and a `crete-m2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Model-to-text (M2T)* and [`docs/crete-m2t.md`](docs/crete-m2t.md) |
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
@@ -146,6 +148,59 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
 - **Caveats:** registration does not force-revalidate already-open documents (the kernel registers
   during activation, before files typically settle); the built-in's own diagnostics are suppressed
   (`validation: false`) — it is treated as trusted kernel code.
+
+---
+
+## Model-to-text (M2T)
+
+`packages/transform` (`crete-transform`) renders a Crete model of any ontological level to text via
+Handlebars. API:
+
+- `loadCreteModel(files, builtins)` → root `Artifact`s (registers `crete.core`, builds the set together
+  so file imports between them resolve).
+- `loadTemplatesFromDir(dir)` → `{ entry, partials }` from `*.crete.hbs` (entry = `main.crete.hbs`;
+  a partial `generateEntity.crete.hbs` is invoked as `{{> generateEntity}}`).
+- `generate(model, { entry, partials, helpers, strict, overwrite, validate })` → `Map<path, content>` —
+  **pure**; writing to disk is a separate concern. `validate` defaults to **true**: `generate` throws
+  `ModelValidationError` unless the model has been validated and is error-free (`src/diagnostics.ts`,
+  `assertValidated`). `loadModel` returns `{ artifacts, documents, diagnostics }` and also resolves a
+  file's **transitive `from`-imports** so a model builds with its metamodels; `loadCreteModel` is the
+  throwing convenience wrapper.
+- **CLI** (`crete-m2t`, `src/cli.ts` + `bin/crete-m2t.mjs`): `crete-m2t model.crete -t templates -o out
+  [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. Auto-registers `crete.core` from the
+  bundled kernel (`build:prepare` copies `example/crete.crete` → `packages/transform/builtins/`,
+  gitignored), prints validation errors and exits 1 without writing, otherwise writes each file.
+  Tests: `test/cli.test.ts`, `test/validation.test.ts` (broken fixture under `test/fixtures/`).
+
+The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
+feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
+(`{{ x.childType }}`), and **queries as callables** (`{{ x.sqlType }}`, `{{#if (x.hasKey)}}`) all work.
+Domain logic belongs in the metamodel as `query` operations, not in helpers; the built-in helpers
+(`concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `file`) are deliberately domain-free.
+
+Handlebars facts this rests on (all verified; each cost a debugging cycle):
+
+- **Multi-file output is not a Handlebars concept.** `compile(t)(ctx)` returns one string, so a
+  `{{#file path}}…{{/file}}` block helper renders its body into an `OutputSink` and emits nothing
+  inline; `generate` returns the sink's map. This is the Acceleo `[file(path)]` analogue.
+- **Query calls must be a dotted path.** `{{ x.q }}` / `{{#if (x.q)}}` call the query with `x` as
+  `self` (Handlebars invokes a function found at a path). `{{ q x }}` (bare name + arg) is parsed as a
+  *helper* call and throws "Missing helper". A bare `{{#if x.q}}` is always true (the function object),
+  so reach the boolean via a subexpression `{{#if (x.q)}}`.
+- **The adapter needs `ownKeys`/`has`/`getOwnPropertyDescriptor` traps, not just `get`.** Handlebars
+  merges a partial's `key=value` hash into its context with an own-property copy; virtual properties
+  the raw AST node does not own (query callables, flags) are dropped from that copy unless enumerated.
+- **`{{#each}}` has no `separator` option** — use `{{#unless @last}}, {{/unless}}` in the loop. Templates
+  run with `{ noEscape: true }` (code generation, not HTML-escaping).
+- **Templates are trusted code** (like constraint bodies): `Handlebars.compile` uses `new Function`
+  internally and is not `node:vm`-sandboxed.
+
+The Acceleo ER→SQL benchmark lives in `example/er.crete` (L1, six `query` operations),
+`example/university.er.crete` (L0 instance) and `example/sql/*.crete.hbs`, asserted byte-for-byte by
+`packages/transform/test/er-to-sql.test.ts`. Two modeling notes it pins down: an Ecore enum maps to a
+concept **plus its instances** (`attributeType integer`), because a `:ofType X` clause wants an
+*instance* of `X`; and a reference sharing a concept's name (`end.entity`) shadows it in scope, so the
+clause target must be qualified (`core.reference entity :ofType crete.er.entity`).
 
 ---
 
@@ -313,8 +368,8 @@ Still open at the lexical level:
   `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked against all ten `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 546) via the vitest suite in
+Each of these was checked against all twelve `example/` files (0 errors, plus the one expected `@weak`
+warning in `abcd.modules.crete`; resolved-reference fingerprint 621) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -355,7 +410,8 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all ten `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (546) |
+| `test/corpus.test.ts` | golden corpus: builds all twelve `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (621) |
+| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end M2T acceptance test) |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
