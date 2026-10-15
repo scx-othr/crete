@@ -1,6 +1,6 @@
 # The Crete kernel metamodel
 
-`example/crete.crete` is the whole of Crete's built-in semantics. Everything the tool understands about concepts, properties, relationships and constraints is declared there — *in Crete itself*. This page maps that file out.
+`packages/language/builtins/crete.crete` is the whole of Crete's built-in semantics. Everything the tool understands about concepts, properties, relationships and constraints is declared there — *in Crete itself*. This page maps that file out.
 
 Conventions used below: class names are capitalized as in UML, but the DSL spells them lowercase (`concept`, `not Concept`). Stereotypes are the Crete flags attached to each declaration.
 
@@ -15,7 +15,7 @@ The hierarchy is **ontological**: `crete` declares what a language *is*, a *lang
 ```mermaid
 flowchart TD
     subgraph L2["Ontological level 2 — kernel"]
-        KERNEL["example/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>query, parameter, constraint"]
+        KERNEL["packages/language/builtins/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>query, parameter, constraint"]
     end
     subgraph L1["Ontological level 1 — languages"]
         CM["example/classmodel.crete<br/><br/>defines class, interface, enum,<br/>property, association, end"]

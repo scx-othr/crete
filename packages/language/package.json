@@ -9,7 +9,8 @@
     },
     "files": [
         "out",
-        "src"
+        "src",
+        "builtins"
     ],
     "main": "./out/index.js",
     "module": "./out/index.js",

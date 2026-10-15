@@ -4,30 +4,33 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AstUtils, URI } from 'langium';
 import { NodeFileSystem } from 'langium/node';
-import { createCreteServices, isArtifact } from '../src/index.js';
+import { createCreteServices, isArtifact, type Unit } from '../src/index.js';
+import { KERNEL_PATH } from './helper.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const exampleDir = resolve(here, '../../../example');
 
-// The golden corpus check: build every example file together, with the kernel registered as the
-// `crete.core` built-in (exactly as the deployed extension does). This is the regression net that
-// catches the class of bug validation alone misses — it asserts the whole cross-reference graph links
-// and that the one expected `@weak` warning is still the only diagnostic.
+/**
+ * The golden corpus check: build every example file together with the kernel registered as the
+ * `crete.core` built-in — exactly as the deployed extension does. The kernel is deliberately *not*
+ * one of the example files: nothing in `example/` may reach it by path, so this suite is also the
+ * regression net for the built-in mechanism itself.
+ */
 async function buildCorpus() {
     const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
     const files = readdirSync(exampleDir).filter(f => f.endsWith('.crete')).sort();
     const uris = files.map(f => URI.file(resolve(exampleDir, f)));
-    const kernelUri = uris.find(u => u.path.endsWith('crete.crete'))!;
-    await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: kernelUri }]);
+    await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file(KERNEL_PATH) }]);
     const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));
     await shared.workspace.DocumentBuilder.build(docs, { validation: true });
     return { files, docs };
 }
 
 describe('example corpus (golden regression)', () => {
-    it('has all example files', async () => {
+    it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(12);
+        expect(files).toHaveLength(11);
+        expect(files).not.toContain('crete.crete');
     });
 
     it('parses every example file with no parser or lexer errors', async () => {
@@ -55,9 +58,9 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    // 619: the ER language models `key` and `many` as flags rather than boolean attributes, so the
-    // two `:ofType core.boolean` clause targets that the attribute form needed are gone.
-    it('produces the expected resolved-reference fingerprint (619)', async () => {
+    // 530 = the eleven example files only; the kernel contributes no references here because it is
+    // registered as a built-in instead of being built as part of the set (see the kernel test below).
+    it('produces the expected resolved-reference fingerprint (530)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -69,6 +72,21 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(619);
+        expect(refs).toBe(530);
+    });
+});
+
+describe('the kernel (packages/language/builtins/crete.crete)', () => {
+    it('is self-hosting and validates on its own, without a built-in registry', async () => {
+        // The kernel imports nothing: `core.package` and friends resolve against its own declarations.
+        // As a built-in it is loaded with validation off (it is trusted kernel code), so this is where
+        // its own well-formedness is guarded.
+        const { shared } = createCreteServices({ ...NodeFileSystem });
+        const uri = URI.file(KERNEL_PATH);
+        const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(uri);
+        await shared.workspace.DocumentBuilder.build([doc], { validation: true });
+        expect(doc.parseResult.parserErrors).toHaveLength(0);
+        expect((doc.diagnostics ?? []).filter(d => d.severity === 1)).toEqual([]);
+        expect((doc.parseResult.value as unknown as Unit).artifacts[0].name).toBe('crete');
     });
 });

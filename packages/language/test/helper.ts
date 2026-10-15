@@ -10,8 +10,10 @@ import { createCreteServices, type CreteServices } from '../src/index.js';
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** The kernel source, used as the `crete.core` built-in in most fixtures. */
-export const KERNEL_TEXT = readFileSync(resolve(here, '../../../example/crete.crete'), 'utf8');
-export const KERNEL_URI = URI.file(resolve(here, '../../../example/crete.crete'));
+/** The kernel lives with the language that interprets it — it is not an example. */
+export const KERNEL_PATH = resolve(here, '../builtins/crete.crete');
+export const KERNEL_TEXT = readFileSync(KERNEL_PATH, 'utf8');
+export const KERNEL_URI = URI.file(KERNEL_PATH);
 
 export interface Ctx {
     shared: LangiumSharedServices;

@@ -1,7 +1,7 @@
 import type { OutputSink } from './output.js';
 
 /**
- * Helpers shared by every Crete M2T template. They are deliberately generic: none of them knows
+ * Helpers shared by every Crete2T template. They are deliberately generic: none of them knows
  * anything about ER diagrams, SQL, or any particular domain language — they operate on the object
  * adapter that `crete-language` produces (see `artifactProxy`), whose proxies expose `name`,
  * `concept`, `children`, `ast`, plus flags / attributes / clauses / references and callable queries.

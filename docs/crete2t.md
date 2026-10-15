@@ -1,6 +1,6 @@
-# Crete M2T — model-to-text, minimally
+# Crete2T — model-to-text, minimally
 
-**Crete M2T** is a small, pragmatic model-to-text (code-generation) facility. It is not a new
+**Crete2T** is a small, pragmatic model-to-text (code-generation) facility. It is not a new
 transformation language. It combines two things that already exist and are well understood:
 
 - **Crete** — a self-hosting meta-modeling language. A model is an `Artifact` tree; its meaning is
@@ -10,12 +10,12 @@ transformation language. It combines two things that already exist and are well 
 
 The whole approach is: *expose a Crete model as a JavaScript object, and hand it to a Handlebars
 template.* There is no OCL, no new template syntax, no proprietary module system. If you know Crete
-and you know Handlebars, you already know Crete M2T.
+and you know Handlebars, you already know Crete2T.
 
 ```
  .crete model ─┐
                ├─► artifactProxy(model) ──► Handlebars template ──► Map<path, content>
- .crete.hbs ───┘        (the adapter)          (+ partials/helpers)      (you write these to disk)
+ .crete2t.hbs ───┘        (the adapter)          (+ partials/helpers)      (you write these to disk)
 ```
 
 ## Design stance
@@ -29,7 +29,7 @@ and you know Handlebars, you already know Crete M2T.
 | **Explicit over magic** | One block helper (`{{#file}}`) stands in for the whole multi-file story; everything else is stock Handlebars. |
 
 The counter-position is Acceleo/EMF, whose `[query]` / `[file]` / `[for]` machinery is more powerful
-and much larger. Crete M2T deliberately occupies the small end: enough to render real artifacts (the
+and much larger. Crete2T deliberately occupies the small end: enough to render real artifacts (the
 canonical ER→SQL benchmark is reproduced byte-for-byte), small enough to hold in your head.
 
 ## The object adapter
@@ -68,7 +68,7 @@ and are reused by both validation and generation.
 
 ## Multi-file output
 
-Handlebars produces one string per template. Multi-file generation — the point of most real M2T — comes
+Handlebars produces one string per template. Multi-file generation — the point of most real model-to-text — comes
 from a single block helper, the analogue of Acceleo's `[file(path)]`:
 
 ```hbs
@@ -106,7 +106,7 @@ CREATE TABLE {{name}} (
 - Declarations do not nest and must balance; they are ignored inside `{{!-- … --}}` comments, so a
   specification can explain its own syntax. Text outside declarations is not output — that is where
   the file's header comment lives.
-- One template per file still works: a `*.crete.hbs` with no declarations is a single partial named
+- One template per file still works: a `*.crete2t.hbs` with no declarations is a single partial named
   after the file, `loadTemplates` takes a file *or* a directory, and the two styles mix.
 - Templates run with `{ noEscape: true }` (this is code, not HTML). Partials take a context and hash
   arguments — `{{> generateAttributeList this prefix="address_"}}` — which is how a value like a
@@ -139,10 +139,10 @@ Handlebars, so a length test is needed), `newline` (an output line break) and `f
 import { loadCreteModel, loadTemplates, generate } from 'crete-transform';
 
 const [model] = await loadCreteModel(['university.er.crete'], [
-  { package: 'crete.core', resource: 'crete.crete' }
+  { package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }
 ]);
 
-const { entry, partials } = loadTemplates('./sql/er2sql.crete.hbs');   // or loadTemplates('./sql')
+const { entry, partials } = loadTemplates('./sql/er2sql.crete2t.hbs');   // or loadTemplates('./sql')
 const files = generate(model, { entry, partials });   // Map<path, content>
 ```
 
@@ -151,11 +151,11 @@ validated and is error-free. `loadCreteModel` runs validation for you and throws
 lower-level `loadModel` returns `ModelLoadResult` (artifacts *and* diagnostics) when you want to
 inspect problems instead of catching an exception. A deliberate `validate: false` escape hatch exists.
 
-## The CLI (`crete-m2t`)
+## The CLI (`crete2t`)
 
 ```
-crete-m2t <model.crete> --templates <spec|dir> [--entry main] [--out generated]
-                        [-b crete.core=crete.crete] [--overwrite] [--strict] [--no-validate]
+crete2t <model.crete> --templates <spec|dir> [--entry main] [--out generated]
+                        [-b crete.core=<path>] [--overwrite] [--strict] [--no-validate]
 ```
 
 It takes `crete.core` from the **bundled kernel** and only from it (`builtins/crete.crete`, copied by
@@ -165,7 +165,7 @@ transitively, **refuses to generate from a model with validation errors** (exit 
 written), and otherwise writes each generated file under `--out`.
 
 ```bash
-node packages/transform/bin/crete-m2t.mjs example/university.er.crete -t example/sql -o build/sql
+node packages/transform/bin/crete2t.mjs example/university.er.crete -t example/sql -o build/sql
 ```
 
 ## The benchmark
@@ -176,7 +176,7 @@ The classic Acceleo **ER → SQL** example is the acceptance test. It lives enti
   operations (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, …)
   and with `key` / `many` as **flags** rather than boolean attributes;
 - `university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
-- `sql/er2sql.crete.hbs` — one specification: thirteen declared templates, recursive partials with a
+- `sql/er2sql.crete2t.hbs` — one specification: thirteen declared templates, recursive partials with a
   threaded `prefix`, multi-file output.
 
 `packages/transform/test/er-to-sql.test.ts` asserts the generated `university.sql` **byte-for-byte**.

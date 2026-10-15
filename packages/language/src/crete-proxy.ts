@@ -7,7 +7,7 @@ import { getAllConceptChildren, getSuperConcepts } from './crete-scoping.js';
  *
  * It backs two consumers:
  *   - the validator's `constraint` bodies (`self`), and
- *   - the M2T transformation engine (the template context), where `{{ element.name }}`
+ *   - the Crete2T transformation engine (the template context), where `{{ element.name }}`
  *     and `{{ element.query arg }}` navigate the model.
  *
  * Property resolution order (first match wins):

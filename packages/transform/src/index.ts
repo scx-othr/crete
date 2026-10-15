@@ -6,6 +6,7 @@ export {
     loadTemplates,
     loadTemplatesFromDir,
     parseTemplateSpec,
+    TEMPLATE_SUFFIX,
     type TemplateDeclaration,
     type Templates
 } from './templates.js';

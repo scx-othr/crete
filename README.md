@@ -29,7 +29,7 @@ Two different "instance-of" relations are in play, and telling them apart is the
 
 Most frameworks let the number of *grammars* track the number of *modeling levels*, minting a fresh grammar or editor for each one. Crete instead holds the linguistic level **singular** — one grammar, one AST, one editor — while the ontological hierarchy stays open. The three levels below are *ontological* levels, all written at the single linguistic level.
 
-### Ontological level 2 — the kernel (`example/crete.crete`)
+### Ontological level 2 — the kernel (`packages/language/builtins/crete.crete`)
 
 `crete.crete` is written in Crete. It introduces `concept`, `flag`, `attribute`, `child`, `reference`, `clause`, `query`, `constraint`, … as instances of themselves — exactly as Ecore is defined in Ecore.
 
@@ -87,11 +87,11 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 
 | Path | Contents |
 |---|---|
-| `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting |
-| `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration |
-| `packages/transform` | Model-to-text (M2T) engine on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: the kernel (`crete.crete`) plus example metamodels and models — not a runtime library |
-| `docs/` | Metamodel diagram, EMF crosswalk, and the M2T guide (`crete-m2t.md`) |
+| `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
+| `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
+| `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
+| `example/` | Worked examples: metamodels and models. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
+| `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
 The Langium-generated sources (`packages/language/src/generated/`) and build output (`out/`) are not checked in.
 
@@ -132,11 +132,10 @@ npm test
 
 ## Examples
 
-`example/` holds the kernel and three worked examples. Each example comes as a metamodel and a model written against it. These are sample files to read and edit, not a runtime library you link against.
+`example/` holds the worked examples. Each comes as a metamodel and a model written against it. These are sample files to read and edit, not a runtime library you link against; the kernel that types them all lives in `packages/language/builtins/crete.crete`, and every file here reaches it with a path-less `import crete.core`.
 
 | File | Ontological level | Role |
 |---|---|---|
-| `crete.crete` | 2 | **The kernel.** Defines `package`, `concept`, `flag`, `property` (`attribute` / `child` / `reference` / `clause`), `query`, `parameter`, `constraint`, `primitive` |
 | `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
 | `classmodel.types.crete` | 0 | Primitive type vocabulary for the class-model language (`Integer`, `Decimal`, `String`, `Boolean`) |
 | `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
@@ -175,18 +174,18 @@ CREATE TABLE {{name}} (
   exactly as they do inside a constraint's `self`.
 - **`query` operations are callable** — `{{#each (this.oppositeEntities)}}…{{/each}}`,
   `{{#if (this.hasKey)}}…` — so model logic stays in the metamodel and out of the templates.
-- **One specification, many templates** — a `*.crete.hbs` file declares its templates by name with
+- **One specification, many templates** — a `*.crete2t.hbs` file declares its templates by name with
   `{{#template name}} … {{/template}}` and each becomes a partial, the way an Acceleo `.mtl` module
   reads; one template per file still works, and `loadTemplates()` takes a file or a directory.
 - **Multi-file output** comes from a `{{#file path}}…{{/file}}` block helper; `generate()` returns a
   `Map<path, content>` and never touches disk.
 
-A `crete-m2t` command-line tool drives the pipeline, and generation **requires a validated model**
+A `crete2t` command-line tool drives the pipeline, and generation **requires a validated model**
 (it refuses a model with errors). The classic ER→SQL Acceleo benchmark is reproduced end to end —
 `example/er.crete` (the language), `example/university.er.crete` (the model) and
-`example/sql/er2sql.crete.hbs` (one template specification) — asserted byte-for-byte by the
+`example/sql/er2sql.crete2t.hbs` (one template specification) — asserted byte-for-byte by the
 `crete-transform` test suite.
-See [`docs/crete-m2t.md`](docs/crete-m2t.md) for the design rationale and the CLI.
+See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
 ---
 
@@ -213,7 +212,7 @@ See [`docs/crete-m2t.md`](docs/crete-m2t.md) for the design rationale and the CL
 ## Further reading
 
 - [`docs/crete-core-metamodel.md`](docs/crete-core-metamodel.md) — diagram and reference for the kernel metamodel
-- [`docs/crete-m2t.md`](docs/crete-m2t.md) — Crete M2T: minimal, pragmatic model-to-text on Handlebars
+- [`docs/crete2t.md`](docs/crete2t.md) — Crete2T: minimal, pragmatic model-to-text on Handlebars
 - [`docs/emf.md`](docs/emf.md) — Crete vs. EMF/Ecore/Xcore, including a terminology crosswalk
 - [`packages/language/README.md`](packages/language/README.md) — Langium package notes
 - [Langium documentation](https://langium.org/docs/learn/workflow/write_grammar/)

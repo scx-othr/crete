@@ -7,15 +7,15 @@ import { loadTemplates } from './templates.js';
 import { generate } from './generate.js';
 import { ModelValidationError, formatDiagnostics } from './diagnostics.js';
 
-const USAGE = `crete-m2t — render a Crete model to files with a Handlebars template
+const USAGE = `crete2t — render a Crete model to files with a Handlebars template
 
 Usage:
-  crete-m2t <model.crete> --templates <path> [options]
+  crete2t <model.crete> --templates <path> [options]
 
 Options:
-  -t, --templates <path>  Template specification (required): either a single *.crete.hbs file that
+  -t, --templates <path>  Template specification (required): either a single *.crete2t.hbs file that
                           declares its templates with {{#template name}}…{{/template}}, or a
-                          directory of *.crete.hbs files (one template per file). The entry is the
+                          directory of *.crete2t.hbs files (one template per file). The entry is the
                           template named "main"; every template is a partial ({{> generateEntity}}).
   -e, --entry <name>      Name of the entry template (default: main)
   -o, --out <dir>         Output directory (default: ./generated)
@@ -30,8 +30,8 @@ Options:
 
 /**
  * The bundled kernel (`crete.core`) — the only kernel this CLI knows. `build:prepare` copies
- * `example/crete.crete` next to `out/`, so an installed package carries the kernel it was built
- * from. A model that wants a different kernel says so with `-b crete.core=<path>`.
+ * `packages/language/builtins/crete.crete` next to `out/`, so an installed package carries the kernel
+ * it was built from. A caller that wants a different kernel says so with `-b crete.core=<path>`.
  */
 function bundledKernel(): string {
     return join(dirname(fileURLToPath(import.meta.url)), '..', 'builtins', 'crete.crete');

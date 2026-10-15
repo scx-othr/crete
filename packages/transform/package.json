@@ -1,6 +1,6 @@
 {
     "name": "crete-transform",
-    "description": "Model-to-text (M2T) transformation engine for Crete, built on Handlebars",
+    "description": "Crete2T — model-to-text for Crete, built on Handlebars",
     "version": "0.0.1",
     "type": "module",
     "engines": {
@@ -23,7 +23,7 @@
         }
     },
     "bin": {
-        "crete-m2t": "./bin/crete-m2t.mjs"
+        "crete2t": "./bin/crete2t.mjs"
     },
     "files": [
         "bin",
@@ -33,7 +33,7 @@
     ],
     "scripts": {
         "clean": "shx rm -fr *.tsbuildinfo out builtins",
-        "build:prepare": "shx mkdir -p ./builtins && shx cp -f ../../example/crete.crete ./builtins/crete.crete",
+        "build:prepare": "shx mkdir -p ./builtins && shx cp -f ../language/builtins/crete.crete ./builtins/crete.crete",
         "build": "npm run build:prepare && echo 'No further build step'",
         "build:clean": "npm run clean && npm run build",
         "test": "vitest run"

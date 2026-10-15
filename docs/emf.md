@@ -10,7 +10,7 @@ Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocab
 |---|---|---|
 | Home | Eclipse, Java | npm, TypeScript |
 | Language workbench | Xtext (+ Xcore) | Langium |
-| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `example/crete.crete`, user-editable, written in itself |
+| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `packages/language/builtins/crete.crete`, user-editable, written in itself |
 | Textual syntax for metamodels | Xcore (separate language) | the same language used everywhere |
 | Textual syntax for models | per-language grammar (Xtext) or generated/Sirius editor | free — the same syntax, at every ontological level |
 | Constraint language | none built in; OCL via OCLinEcore / EMF Validation | JavaScript in `{{ … }}`, declared inline |
@@ -73,7 +73,7 @@ Crete repeats the pattern with different materials:
 
 | | EMF | Crete |
 |---|---|---|
-| Kernel *declared* as | `Ecore.ecore` | `example/crete.crete` |
+| Kernel *declared* as | `Ecore.ecore` | `packages/language/builtins/crete.crete` |
 | Kernel *given meaning* by | hand-written Java bootstrap + `EcoreValidator` | `crete.langium` + `crete-scoping.ts` + `crete-validator.ts` |
 | Kernel *editable in itself*? | representable, not practically editable | yes — the file is an ordinary model, and the editor validates it |
 | Level above the kernel | *(none; Ecore is the top)* | `crete.crete` is itself validated as a model of itself |

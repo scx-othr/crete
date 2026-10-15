@@ -73,13 +73,14 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features (keys off AST node types, so surface-syntax changes do not touch it) |
 | `packages/language/src/crete-script-token.ts` | The `{{ … }}` script scanner (brace depth, strings, comments) and the `TokenBuilder` that installs it — see *Fixed* for why a regex cannot do this and for the `LONGER_ALT` trap |
 | `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
-| `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the M2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
+| `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the Crete2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
-| `packages/transform/` | Workspace `crete-transform`: the model-to-text (M2T) engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete-m2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Model-to-text (M2T)* and [`docs/crete-m2t.md`](docs/crete-m2t.md) |
-| `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
+| `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
+| `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, and the only source of truth for `crete.core`. `build:prepare` copies it into `packages/extension/builtins/` and `packages/transform/builtins/` (both gitignored). It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
+| `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | `crete.crete` is the kernel; the rest are metamodels + example models; `sql/er2sql.crete.hbs` is the ER→SQL template specification. **The kernel is validated by everything below it — regressions there break all examples** |
+| `example/` | Eleven metamodels and example models, all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
 
 ## How to add a well-formedness rule
 
@@ -151,16 +152,26 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
   to an absolute `file:` URI, and pushes a `crete/registerBuiltins` notification. The server registers
   the matching handler inside `createCreteServices`, but only when a `connection` exists (tests and
   scripts register built-ins directly on `Crete.crete.builtinRegistry` instead).
-- **The kernel ships as a built-in:** the extension contributes `crete.core` → `builtins/crete.crete`,
-  which `build:prepare` copies from `example/crete.crete` (gitignored, regenerated every build). The
-  whole `example/` corpus now uses `import crete.core` with no path.
-- **Caveats:** registration does not force-revalidate already-open documents (the kernel registers
-  during activation, before files typically settle); the built-in's own diagnostics are suppressed
-  (`validation: false`) — it is treated as trusted kernel code.
+- **Registration re-links what it invalidates.** The notification usually arrives *after* the initial
+  workspace build, so documents that already failed to link against an empty registry would keep their
+  red markers until the user touched the file. `relinkPathlessImports` (crete-module.ts) therefore
+  unlinks every document with a path-less import, drops its diagnostics, sends it back to
+  `ComputedScopes` and rebuilds it. `DocumentBuilder.build(…, { validation: true })` alone does **not**
+  do this: for an already-validated document it resets to `IndexedReferences`, which is *past* linking,
+  so the stale unresolved-reference diagnostic is re-validated rather than re-created.
+- **The kernel is a built-in and nothing else:** `packages/language/builtins/crete.crete` is the tracked
+  source; the extension contributes `crete.core` → its `builtins/` copy, `crete-transform` bundles the
+  same copy for `crete2t`, both produced by `build:prepare` and gitignored. The kernel is **not** in
+  `example/`, so no example can reach it by path — the corpus test building all eleven example files
+  with only the registry available is what proves the mechanism carries the whole corpus.
+- **Caveats:** the built-in's own diagnostics are suppressed (`validation: false`) — it is trusted
+  kernel code — which is why `test/corpus.test.ts` validates `packages/language/builtins/crete.crete`
+  standalone (it is self-hosting: it imports nothing); registration replaces the whole built-in set, so
+  push all contributions at once.
 
 ---
 
-## Model-to-text (M2T)
+## Crete2T (model-to-text)
 
 `packages/transform` (`crete-transform`) renders a Crete model of any ontological level to text via
 Handlebars. API:
@@ -170,9 +181,11 @@ Handlebars. API:
 - **A template specification is one file of named templates** — the Acceleo `.mtl` shape:
   `{{#template name}} … {{/template}}` declarations, each of which becomes a partial
   (`{{> generateEntity}}`), with the one named `main` as the entry. `loadTemplates(path)` reads a
-  specification **file** or a **directory** of `*.crete.hbs` (`loadTemplateSpecFile` /
+  specification **file** or a **directory** of `*.crete2t.hbs` (`loadTemplateSpecFile` /
   `loadTemplatesFromDir` are the two halves); a file without declarations is one partial named after
-  the file, so both styles mix. `parseTemplateSpec` is the splitter: declarations do not nest, must
+  the file, so both styles mix. Specifications use the **`*.crete2t.hbs`** suffix (`crete2t` is the
+  brand, the CLI is `bin/crete2t.mjs`); a directory that still holds `*.crete.hbs` files fails with a
+  rename hint rather than with "no entry template found". `parseTemplateSpec` is the splitter: declarations do not nest, must
   balance, and are ignored inside `{{!-- … --}}`; the line break after an opening tag and the one
   before a closing tag belong to the declaration, not to the body. Tests: `test/templates.test.ts`.
 - `generate(model, { entry, partials, helpers, strict, overwrite, validate })` → `Map<path, content>` —
@@ -181,9 +194,9 @@ Handlebars. API:
   `assertValidated`). `loadModel` returns `{ artifacts, documents, diagnostics }` and also resolves a
   file's **transitive `from`-imports** so a model builds with its metamodels; `loadCreteModel` is the
   throwing convenience wrapper.
-- **CLI** (`crete-m2t`, `src/cli.ts` + `bin/crete-m2t.mjs`): `crete-m2t model.crete -t <spec|dir> -o out
+- **CLI** (`crete2t`, `src/cli.ts` + `bin/crete2t.mjs`): `crete2t model.crete -t <spec|dir> -o out
   [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. `crete.core` comes from the bundled
-  kernel and **only** from it (`build:prepare` copies `example/crete.crete` →
+  kernel and **only** from it (`build:prepare` copies `packages/language/builtins/crete.crete` →
   `packages/transform/builtins/`, gitignored): when that file is missing the CLI stops with an error
   telling you to build or to pass `-b crete.core=<path>` — there is no silent fallback to `example/`
   or to the working directory. Prints validation errors and exits 1 without writing, otherwise writes
@@ -221,7 +234,7 @@ Handlebars facts this rests on (all verified; each cost a debugging cycle):
 
 The Acceleo ER→SQL benchmark lives in `example/er.crete` (L1, the six Acceleo `[query]`s as `query`
 operations, `key` and `many` as **flags**), `example/university.er.crete` (L0 instance) and one specification,
-`example/sql/er2sql.crete.hbs`, asserted byte-for-byte by `packages/transform/test/er-to-sql.test.ts`.
+`example/sql/er2sql.crete2t.hbs`, asserted byte-for-byte by `packages/transform/test/er-to-sql.test.ts`.
 Three modeling notes it pins down: an Ecore enum maps to a concept **plus its instances**
 (`attributeType integer`), because a `:ofType X` clause wants an *instance* of `X`; a reference sharing
 a concept's name (`end.entity`) shadows it in scope, so the clause target must be qualified
@@ -395,8 +408,8 @@ Still open at the lexical level:
   `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked against all twelve `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 619) via the vitest suite in
+Each of these was checked against all eleven `example/` files (0 errors, plus the one expected `@weak`
+warning in `abcd.modules.crete`; resolved-reference fingerprint 530) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -437,8 +450,9 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all twelve `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (619) |
-| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end M2T acceptance test), `templates.test.ts` covers template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
+| `test/corpus.test.ts` | golden corpus: builds all eleven `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (530), and that the kernel itself validates standalone |
+| `test/builtins.test.ts` | the built-in mechanism as deployed: a fake LSP connection receives `crete/registerBuiltins`, the kernel loads from a `file:` URI, a document linked before the notification is re-linked afterwards, and the extension manifest still contributes the kernel it copies |
+| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `templates.test.ts` covers template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
@@ -454,8 +468,8 @@ import { NodeFileSystem } from 'langium/node';
 import { URI } from 'langium';
 
 const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
-// register the kernel as a built-in so the migrated path-less imports resolve
-await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file('example/crete.crete') }]);
+// register the kernel as a built-in — it is not in example/, so this is the only way in
+await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file('packages/language/builtins/crete.crete') }]);
 const uris = files.map(f => URI.file('example/' + f));
 const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));  // URI object, not a string
 await shared.workspace.DocumentBuilder.build(docs, { validation: true });   // documents, not URIs
@@ -465,9 +479,11 @@ docs.forEach(d => console.log(d.uri.toString(), d.diagnostics));   // URI.path i
 Run it from the repo root (so `langium` resolves) with `node script.mjs`, after `npm run build`.
 Things that cost a cycle to find:
 
-- In-memory documents (`fromString`) are not in the workspace index, so a fixture must carry the
-  files it imports **in the same build set** — pass `example/crete.crete` along, under a URI inside
-  `example/` so the relative import path resolves.
+- `LangiumDocumentFactory.fromString` does **not** register the document: it is absent from
+  `LangiumDocuments.all` (which is what re-link passes and the workspace lookups iterate) even after a
+  successful build — call `shared.workspace.LangiumDocuments.addDocument(doc)` to behave like an open
+  editor file. In-memory fixtures are also not in the workspace index, so a fixture must carry the
+  files it imports **in the same build set**, under URIs that make the relative import path resolve.
 - An `Import` names exactly **one** artifact and is **not** `;`-terminated. It may carry a path
   (`import crete.core.* from "crete.crete"`) or none (`import crete.core`, a built-in — see *Built-in
   resources*). Comma lists are not part of the grammar.
