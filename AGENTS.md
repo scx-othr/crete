@@ -81,7 +81,8 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | Eleven metamodels and example models, all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `example/` | Eleven metamodels and example models, all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification) and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `agents/skills/` | Six agent skills in Agent Skills format (`<name>/SKILL.md`): `crete-metamodel-authoring`, `crete-model-authoring`, `crete2t-authoring`, `crete2t-execution`, `crete-interpreter-authoring`, `crete-interpreter-execution`. Loaded through `.pi/settings.json` (`"skills": ["../agents/skills"]` — Pi's conventional directory is `.agents/skills`, so the setting is what makes this one visible). See *Agent skills* |
 
 ## How to add a well-formedness rule
 
@@ -471,6 +472,29 @@ Both structural debts that used to live here are **closed**:
 
 (There is deliberately **no** `.ecore` exporter / EMF-interop item: Crete is not planned to become a
 front-end for EMF tooling.)
+
+## Agent skills
+
+`agents/skills/` holds the how-to layer: one skill per task, each a `SKILL.md` whose frontmatter
+(`name`, `description`) is what Pi routes on and whose body is a working recipe. AGENTS.md stays the place
+for *findings and conventions*; a skill points here for rationale instead of repeating it.
+
+| Skill | Task |
+|---|---|
+| `crete-metamodel-authoring` | declaring concepts, flags, attributes, children, clauses, references, queries, constraints |
+| `crete-model-authoring` | instantiating a language: attributes, references, clauses, flags, unnamed children, script bodies |
+| `crete2t-authoring` | a `*.crete2t.hbs` specification: declared templates, helpers, `{{#file}}`, whitespace, query calls |
+| `crete2t-execution` | running a transformation: CLI, VS Code action, API, exit codes, failure table |
+| `crete-interpreter-authoring` | the adapter contract, `runBody`, the mutable-state pattern, the semantic decisions |
+| `crete-interpreter-execution` | running an interpreter: prerequisites, arguments, output, diagnostics |
+
+**Every command and snippet in them was executed against this repository**, including the ones that look
+obvious — that discipline is what caught three wrong recipes the first time round (a dotted package name
+`core.package tmp.lang`, a metamodel and its model in one file, a `query` returning a list without
+`@many`). So when you change the CLI, the extension action, the proxy API or the example layout, re-run the
+affected skill's commands and update the text in the same commit; a stale recipe is worse than no recipe,
+because it reads like one. New recipe, new execution — paste the command, check the output, then write it
+down.
 
 ## Testing
 

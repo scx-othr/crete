@@ -90,7 +90,8 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
 | `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: metamodels and models. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
+| `example/` | Worked examples: metamodels, models, the Crete2T specification, and one runnable model interpreter. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
+| `agents/skills/` | Six agent skills (Agent Skills format, loaded via `.pi/settings.json`): authoring metamodels and models, authoring and running Crete2T transformations, writing and running model interpreters |
 | `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
 The Langium-generated sources (`packages/language/src/generated/`) and build output (`out/`) are not checked in.
@@ -141,6 +142,7 @@ npm test
 | `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
 | `statemachine.crete` | 1 | State-machine language: states, transitions with mandatory source/target clauses, triggers that may take parameter children, guards, entry/exit actions |
 | `gumball.statemachine.crete` | 0 | The classic gumball machine, including guards and actions written as `{{ … }}` scripts |
+| `gumball.interpreter.mjs` | — | A model interpreter for that machine: reads it through `artifactProxy` and supplies the dynamics `statemachine.crete` leaves open (`node example/gumball.interpreter.mjs --balls=2`) |
 | `usecasemodel.crete` | 1 | Use-case language with `includes` / `extends` / `specializes` relations and bidirectional actor↔use-case references |
 | `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
 | `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
@@ -209,6 +211,17 @@ or edit the output directory, and a notification reports how many files landed w
 straight to the result. A model that does not validate stops the run, naming the first problem in the
 notification and listing the rest in the **Crete2T** output channel. The engine runs inside the extension
 host, so neither Node nor `crete2t` needs to be on your `PATH`.
+
+### …or run it as an interpreter
+
+A template produces text; an interpreter produces *behaviour*. `example/gumball.interpreter.mjs` reads the
+gumball machine through the very same object adapter and executes it — event dispatch, guards, entry and
+exit actions, a mutable variable store — which is precisely the semantics `statemachine.crete` deliberately
+leaves open:
+
+```bash
+node example/gumball.interpreter.mjs --balls=2
+```
 
 See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
