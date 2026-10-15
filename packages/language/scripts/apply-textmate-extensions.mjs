@@ -29,7 +29,7 @@ export function apply() {
 
     // The fragment owns its patterns outright: drop any copy the generator left behind (it never
     // produces these) and re-insert the whole list in fragment order, just after the comment rules.
-    // Order matters — `#embedded-javascript` has to precede the sigil rules so that `:` and `@` inside
+    // Order matters — `#embedded-javascript` has to precede the prefix rules so that `:` and `@` inside
     // a `{{ … }}` body stay JavaScript. Re-inserting (rather than appending what is missing) keeps the
     // result stable no matter how often or in which state it is applied.
     const fragment = extensions.patterns ?? [];

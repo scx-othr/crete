@@ -6,7 +6,7 @@ Guidance for automated agents and new contributors working in this repository.
 
 **Crete** — a self-hosting meta-modeling language built with [Langium](https://langium.org).
 One grammar, one AST (`Artifact`), one generic validator; the modeling language is specialized
-by *declaring* concepts in `runtime/*.crete`, not by writing per-language code.
+by *declaring* concepts in `example/*.crete`, not by writing per-language code.
 
 See `README.md`, `docs/crete-core-metamodel.md` (kernel diagram) and `docs/emf.md` (EMF terminology crosswalk).
 
@@ -44,14 +44,14 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 3. **TextMate grammar.** `packages/extension` builds via `build:prepare`, which copies
    `packages/language/syntaxes/crete.tmLanguage.json` into the extension — so the language copy is
    the only one to look at, and neither copy is ever edited by hand. `langium generate` regenerates
-   that file and knows nothing about the JavaScript inside `{{ … }}` or about the two sigils; those
+   that file and knows nothing about the JavaScript inside `{{ … }}` or about the two prefixes; those
    rules live in `packages/language/textmate-extensions.json` and are merged back by
    `scripts/apply-textmate-extensions.mjs` (run automatically by `langium:generate` and by
    `langium:watch`). Add or change rules **in the fragment**, never in the generated file, and keep
    the embedded rule's `name` in sync with `contributes.grammars[0].embeddedLanguages` in
    `packages/extension/package.json` (`meta.embedded.block.javascript`). **Fragment order is applied
    order**: `#embedded-javascript` must stay ahead of `#clause` and `#flag`, or a `:` or `@` inside a
-   script gets highlighted as a sigil. The merge re-inserts the whole fragment list after the comment
+   script gets highlighted as a prefix. The merge re-inserts the whole fragment list after the comment
    rules on every run, so it is idempotent and repairs an out-of-order grammar by itself.
 4. TypeScript is `strict` **plus** `noUnusedLocals`, `noImplicitReturns`, `noImplicitOverride`.
    Unused imports break the build.
@@ -77,7 +77,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `runtime/` | `crete.crete` is the kernel; the rest are metamodels + example models. **The kernel is validated by everything below it — regressions there break all examples** |
+| `example/` | `crete.crete` is the kernel; the rest are metamodels + example models. **The kernel is validated by everything below it — regressions there break all examples** |
 
 ## How to add a well-formedness rule
 
@@ -95,19 +95,22 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
   `clause` are resolved by qualified name. Do not conflate them.
 - **`reference` vs. `clause`.** `reference` is language-given; `clause` is a relation kind
   *authored by a metamodel*. New relation semantics generally belong on `clause`.
-- **Two sigils, no terminators.** `@` introduces a flag, `:` introduces a clause, and nothing is
-  `;`-terminated. Keep them distinct: collapsing the sigils reintroduces the flag/clause ambiguity and
+- **Two prefixes, no terminators.** `@` introduces a flag, `:` introduces a clause, and nothing is
+  `;`-terminated. Keep them distinct: collapsing the prefixes reintroduces the flag/clause ambiguity and
   makes separators mandatory again (see *Why clauses use `:`* in Findings). `true` and `false` are
   reserved words and cannot be used as artifact names.
 - **Direct vs. inherited flags.** `root`, `named`, `unnamed` are resolved transitively
   (`getAllConceptFlags`); `abstract` and `final` are read from the declaration's own flags. This
   split is deliberate (a concrete subclass of an abstract concept is legal) — decide explicitly
   which side a new flag belongs to.
-- **Level discipline.** `crete.crete` defines the language of metamodels; `classmodel.crete`
-  defines a domain language; `shop.classmodel.crete` is a model. Names may legitimately repeat
-  across levels (`core.type` vs `classmodel.type`); resolution is level-relative.
+- **Level discipline (ontological, not linguistic).** `crete` (the kernel) → `classmodel` (a
+  language / metamodel) → `shop.classmodel` (an instance / model) form an *ontological* chain — an
+  instantiation hierarchy of what exists. Linguistically there is only **one** level: every one of
+  those files is a sentence of the same grammar `crete.langium` and yields the same `Artifact` AST.
+  Names may legitimately repeat across ontological levels (`core.type` vs `classmodel.type`);
+  resolution is level-relative.
 - **The validator must stay generic.** It may not contain domain knowledge about classes, state
-  machines or use cases; those live only in `runtime/`.
+  machines or use cases; those live only in `example/`.
 - **Syntax is the grammar's job.** If a construct should not exist, it should not parse. The validator
   is purely semantic today and should stay that way: every registered rule inspects resolved concepts,
   flags, cardinality or `{{ … }}` constraints (`nonAbstractConcept`, `allowedChildType`,
@@ -115,7 +118,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
   to police separators would only ever paper over a gap in `crete.langium`, and it cannot even be
   stated correctly, because `hidden terminal WS` erases the line layout such a rule would depend on.
   When a separator question comes up, the answer belongs in the grammar — as it turned out to be: the
-  `:`/`@` sigil split is what made terminators unnecessary.
+  `:`/`@` prefix split is what made terminators unnecessary.
 
 ## Built-in resources (path-less imports)
 
@@ -138,8 +141,8 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
   the matching handler inside `createCreteServices`, but only when a `connection` exists (tests and
   scripts register built-ins directly on `Crete.crete.builtinRegistry` instead).
 - **The kernel ships as a built-in:** the extension contributes `crete.core` → `builtins/crete.crete`,
-  which `build:prepare` copies from `runtime/crete.crete` (gitignored, regenerated every build). The
-  whole `runtime/` corpus now uses `import crete.core` with no path.
+  which `build:prepare` copies from `example/crete.crete` (gitignored, regenerated every build). The
+  whole `example/` corpus now uses `import crete.core` with no path.
 - **Caveats:** registration does not force-revalidate already-open documents (the kernel registers
   during activation, before files typically settle); the built-in's own diagnostics are suppressed
   (`validation: false`) — it is treated as trusted kernel code.
@@ -148,16 +151,16 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
 
 ## Findings
 
-Confirmed by reading the source or by executing against `runtime/`. Fix or document before building
+Confirmed by reading the source or by executing against `example/`. Fix or document before building
 on top.
 
 ### Why clauses use `:` and nothing is terminated
 
-An `Artifact` is `flags* concept name? clauses* body?`. When flags and clauses shared the `@` sigil,
+An `Artifact` is `flags* concept name? clauses* body?`. When flags and clauses shared the `@` prefix,
 `@x y` after a complete artifact was grammatically both *a clause of that artifact* and *the flags of
 the next one* — the language had exactly one ambiguity, and `;` existed to cover it. Giving clauses
-their own sigil removed the ambiguity and made every terminator redundant. The evidence, all measured
-against `runtime/` rather than inferred:
+their own prefix removed the ambiguity and made every terminator redundant. The evidence, all measured
+against `example/` rather than inferred:
 
 - **Layout carries no information.** `hidden terminal WS` erases line structure, so
   `child @ofType concept @weak constraint W` used to parse identically on one line or on three: one
@@ -173,13 +176,13 @@ against `runtime/` rather than inferred:
 - **A colon after the clause name would not have worked.** With `Clause: '@' clause [...] ':' targets …`
   the parser commits to the clause alternative on `@ identifier` and then reports
   `Expecting token of type ':'` instead of taking the flag reading. Lookahead is not the lever; the
-  sigils themselves must differ.
-- **A distinct sigil does work.** With `:` for clauses and no semicolons anywhere, the corpus parses
+  prefixes themselves must differ.
+- **A distinct prefix does work.** With `:` for clauses and no semicolons anywhere, the corpus parses
   with 0 errors and produces an AST identical to the terminated `@` syntax for all ten files,
   `crete.crete` included (verified twice: once during the change, once after the terminal fixes in
   the next section — 853 lines of resolved references and diagnostics, byte-identical).
 - **Unmigrated files are diagnosed, not parsed.** Old clause syntax `child @ofType concept` still
-  parses under the `:` sigil — as a *flag* named `ofType` — so a `.crete` file from before the change
+  parses under the `:` prefix — as a *flag* named `ofType` — so a `.crete` file from before the change
   fails with `Could not resolve reference to Artifact named 'ofType'`, not with a syntax error.
 
 The grammar now carries this as the surface convention, and the parser rules state both value forms:
@@ -225,7 +228,7 @@ Still open at the lexical level:
   artifacts themselves unqualified, their descendants under a qualified prefix, and local names
   shadowing imported ones (`StreamScope` resolves the first match, so insertion order is precedence).
   Note that this does *not* make the nesting inside a top-level `package` optional: only `@root`
-  concepts may appear at the unit root (`rootConcept`), which is why every file in `runtime/` starts
+  concepts may appear at the unit root (`rootConcept`), which is why every file in `example/` starts
   with a package.
 - **Parentheses were removed from the grammar entirely.** First the `child` alternative of the
   `( … )` group went, together with the `parenthesized` flag in the kernel and the three
@@ -234,11 +237,11 @@ Still open at the lexical level:
   misfired whenever a child's text occurred earlier in the parent or a comment contained a brace);
   then the group itself, so `Artifact` is now `flags* concept name? clauses* ('{' body '}')?`. The
   whole language has one declaration site: the brace body, which needs no separators at all (see *Why
-  clauses use `:`*). Everything in `runtime/` was rewritten accordingly — parameter lists
+  clauses use `:`*). Everything in `example/` was rewritten accordingly — parameter lists
   (`operation findCustomer :ofType Customer { parameter email :ofType String … }`,
   `trigger refill { parameter amount :ofType Integer }`), multiplicities
   (`multiplicity { lower = 1 upper = 1 }`), and `@public class Article()` became `@public class Article`.
-  Nothing in `runtime/` contains a parenthesis outside a `{{ … }}` body now.
+  Nothing in `example/` contains a parenthesis outside a `{{ … }}` body now.
 - **`langium generate` destroyed the hand-edited TextMate grammar.** Now handled by the fragment +
   merge pipeline described under Gotcha #3.
 - **`artifactProxy` / `self.root` hung the language server.** The loop tested
@@ -252,8 +255,8 @@ Still open at the lexical level:
   `import Beta from "a.crete"` resolved when a neighbouring `import Beta from "b.crete"` happened to
   be present (verified: pre-fix 0 diagnostics, post-fix the unresolved-reference error). Each import
   now resolves against its own file only.
-- **Flags and clauses shared one sigil; semicolons papered over it.** Clauses now use `:`, flags keep
-  `@`, and every terminator in the language (imports and body items) is gone. Migration of `runtime/`
+- **Flags and clauses shared one prefix; semicolons papered over it.** Clauses now use `:`, flags keep
+  `@`, and every terminator in the language (imports and body items) is gone. Migration of `example/`
   was done from CST offsets, never by regex, so `{{ … }}` bodies and string literals were left alone.
   Motivation, measurements and the failed colon-after-name variant: *Why clauses use `:`* above.
 - **`BOOL` had no word boundary.** `enabled = truex` lexed as `BOOL(true)` + `ID(x)`, and the `x`
@@ -301,7 +304,7 @@ Still open at the lexical level:
 - **Built-in resources / path-less imports (new feature).** See *Built-in resources*: extensions
   contribute packages under `contributes.creteBuiltins`; the client pushes them to the server, which
   loads each resource once and serves it as the scope of a path-less `import crete.core`. The whole
-  `runtime/` corpus was migrated to `import crete.core` (no path).
+  `example/` corpus was migrated to `import crete.core` (no path).
 - **Kernel `operation` renamed to `query`.** The kernel meta-concept is now `query` (still typed by
   `type`, still holding `parameter` children). Kernel-only: `crete.classmodel.operation` and every
   model-level `operation` are a *different* concept and were left untouched.
@@ -310,7 +313,7 @@ Still open at the lexical level:
   `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked against all ten `runtime/` files (0 errors, plus the one expected `@weak`
+Each of these was checked against all ten `example/` files (0 errors, plus the one expected `@weak`
 warning in `abcd.modules.crete`; resolved-reference fingerprint 546) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
@@ -352,14 +355,14 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all ten `runtime/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (546) |
+| `test/corpus.test.ts` | golden corpus: builds all ten `example/` files with the kernel registered as `crete.core`; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, and the resolved-reference fingerprint (546) |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
 
 ### Ad-hoc harness
 
-For a one-off check against the real `runtime/` files, `NodeFileSystem` + `fromUri` still works. The
+For a one-off check against the real `example/` files, `NodeFileSystem` + `fromUri` still works. The
 Langium 4.4 idiom (note that `DocumentBuilder.build` takes **documents**, not URIs):
 
 ```js
@@ -369,8 +372,8 @@ import { URI } from 'langium';
 
 const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
 // register the kernel as a built-in so the migrated path-less imports resolve
-await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file('runtime/crete.crete') }]);
-const uris = files.map(f => URI.file('runtime/' + f));
+await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file('example/crete.crete') }]);
+const uris = files.map(f => URI.file('example/' + f));
 const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));  // URI object, not a string
 await shared.workspace.DocumentBuilder.build(docs, { validation: true });   // documents, not URIs
 docs.forEach(d => console.log(d.uri.toString(), d.diagnostics));   // URI.path is a property, not a method
@@ -380,8 +383,8 @@ Run it from the repo root (so `langium` resolves) with `node script.mjs`, after 
 Things that cost a cycle to find:
 
 - In-memory documents (`fromString`) are not in the workspace index, so a fixture must carry the
-  files it imports **in the same build set** — pass `runtime/crete.crete` along, under a URI inside
-  `runtime/` so the relative import path resolves.
+  files it imports **in the same build set** — pass `example/crete.crete` along, under a URI inside
+  `example/` so the relative import path resolves.
 - An `Import` names exactly **one** artifact and is **not** `;`-terminated. It may carry a path
   (`import crete.core.* from "crete.crete"`) or none (`import crete.core`, a built-in — see *Built-in
   resources*). Comma lists are not part of the grammar.
@@ -391,7 +394,7 @@ Things that cost a cycle to find:
 - **Langium 4's CST is flat per rule invocation.** For an AST node, `'children' in node.$cstNode` is
   `false`, and a cross-reference (`clause.targets[0]`) has no `$cstNode` at all. To locate a token
   inside a rule, compute it: `$cstNode.offset + 1 + node.clause.$refText.length` for the name behind an
-  `@`/`:` sigil.
+  `@`/`:` prefix.
 - **There is no token API.** `parseResult` carries `value`, `parserErrors`, `lexerErrors` and
   `lexerReport` (diagnostics only), and `shared` exposes no parser service — `streamAst` is not a
   top-level export either (use `AstUtils.streamAst`). Lexer questions can only be answered from the AST

@@ -10,9 +10,9 @@ Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocab
 |---|---|---|
 | Home | Eclipse, Java | npm, TypeScript |
 | Language workbench | Xtext (+ Xcore) | Langium |
-| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `runtime/crete.crete`, user-editable, written in itself |
+| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `example/crete.crete`, user-editable, written in itself |
 | Textual syntax for metamodels | Xcore (separate language) | the same language used everywhere |
-| Textual syntax for models | per-language grammar (Xtext) or generated/Sirius editor | free — the same syntax, at every level |
+| Textual syntax for models | per-language grammar (Xtext) or generated/Sirius editor | free — the same syntax, at every ontological level |
 | Constraint language | none built in; OCL via OCLinEcore / EMF Validation | JavaScript in `{{ … }}`, declared inline |
 | Extension mechanism | `EAnnotation`, UML profiles | `flag`, `clause` as first-class concepts |
 | Well-formedness | `EcoreValidator` + hand-written or OCL constraints | generic interpreter of metamodel declarations |
@@ -73,7 +73,7 @@ Crete repeats the pattern with different materials:
 
 | | EMF | Crete |
 |---|---|---|
-| Kernel *declared* as | `Ecore.ecore` | `runtime/crete.crete` |
+| Kernel *declared* as | `Ecore.ecore` | `example/crete.crete` |
 | Kernel *given meaning* by | hand-written Java bootstrap + `EcoreValidator` | `crete.langium` + `crete-scoping.ts` + `crete-validator.ts` |
 | Kernel *editable in itself*? | representable, not practically editable | yes — the file is an ordinary model, and the editor validates it |
 | Level above the kernel | *(none; Ecore is the top)* | `crete.crete` is itself validated as a model of itself |
@@ -84,9 +84,11 @@ This is why the kernel validator must be *generic*: it cannot be generated from 
 
 ## 5. Where Crete goes beyond EMF
 
-### 5.1 One concrete syntax at every level
+### 5.1 One concrete syntax at every ontological level
 
 In EMF, textual metamodels come from Xcore, but each *model* language needs its own grammar or editor (Xtext grammar, Sirius, GMF, Treehouse). Crete's single `Artifact` syntax is level-agnostic, so a metamodel and a model of that metamodel look alike and are edited, scoped and validated by one implementation with zero per-language work.
+
+The distinction is **linguistic vs. ontological**: Crete holds the *linguistic* level singular — one grammar (`crete.langium`), so every file is a sentence of the same language — across an open-ended *ontological* hierarchy (kernel → language → instance). EMF lets the two track each other, so a new ontological level normally means a new grammar or editor.
 
 ### 5.2 Extension mechanisms promoted to language elements
 
@@ -155,7 +157,7 @@ EMF generates factories, switches, item providers, editors, and edit/validation 
 Versioning and migration (`EMFConvert`), compare/merge, delta-aware incremental update of derived state, CDO/transactional repositories.
 
 ### 6.8 Transformation and query ecosystem
-ATL, EOL/ETL (Epsilon), QVTo/QVTr, VIATRA/EMF-IncQuery, EMF Search. Crete offers none of this; the `runtime/` files are inputs to nothing yet.
+ATL, EOL/ETL (Epsilon), QVTo/QVTr, VIATRA/EMF-IncQuery, EMF Search. Crete offers none of this; the `example/` files are inputs to nothing yet.
 
 ### 6.9 Where Crete is nonetheless ahead, operationally
 Langium gives incremental, incremental-parsing-based revalidation and a first-class LSP experience out of the box; EMF validation is batch-oriented and its editor integration is Eclipse-specific.

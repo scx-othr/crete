@@ -37,7 +37,7 @@
     "scripts": {
         "clean": "shx rm -fr *.tsbuildinfo out syntaxes builtins",
         "vscode:prepublish": "npm run build",
-        "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../../runtime/crete.crete ./builtins/crete.crete",
+        "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../../example/crete.crete ./builtins/crete.crete",
         "build": "npm run build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
         "build:clean": "npm run clean && npm run build",
         "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""

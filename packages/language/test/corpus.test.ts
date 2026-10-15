@@ -7,16 +7,16 @@ import { NodeFileSystem } from 'langium/node';
 import { createCreteServices, isArtifact } from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const runtimeDir = resolve(here, '../../../runtime');
+const exampleDir = resolve(here, '../../../example');
 
-// The golden corpus check: build every runtime file together, with the kernel registered as the
+// The golden corpus check: build every example file together, with the kernel registered as the
 // `crete.core` built-in (exactly as the deployed extension does). This is the regression net that
 // catches the class of bug validation alone misses — it asserts the whole cross-reference graph links
 // and that the one expected `@weak` warning is still the only diagnostic.
 async function buildCorpus() {
     const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
-    const files = readdirSync(runtimeDir).filter(f => f.endsWith('.crete')).sort();
-    const uris = files.map(f => URI.file(resolve(runtimeDir, f)));
+    const files = readdirSync(exampleDir).filter(f => f.endsWith('.crete')).sort();
+    const uris = files.map(f => URI.file(resolve(exampleDir, f)));
     const kernelUri = uris.find(u => u.path.endsWith('crete.crete'))!;
     await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: kernelUri }]);
     const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));
@@ -24,13 +24,13 @@ async function buildCorpus() {
     return { files, docs };
 }
 
-describe('runtime corpus (golden regression)', () => {
-    it('has all ten runtime files', async () => {
+describe('example corpus (golden regression)', () => {
+    it('has all ten example files', async () => {
         const { files } = await buildCorpus();
         expect(files).toHaveLength(10);
     });
 
-    it('parses every runtime file with no parser or lexer errors', async () => {
+    it('parses every example file with no parser or lexer errors', async () => {
         const { docs } = await buildCorpus();
         for (const d of docs) {
             expect(d.parseResult.parserErrors, d.uri.toString()).toHaveLength(0);

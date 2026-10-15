@@ -1,6 +1,6 @@
 # The Crete kernel metamodel
 
-`runtime/crete.crete` is the whole of Crete's built-in semantics. Everything the tool understands about concepts, properties, relationships and constraints is declared there — *in Crete itself*. This page maps that file out.
+`example/crete.crete` is the whole of Crete's built-in semantics. Everything the tool understands about concepts, properties, relationships and constraints is declared there — *in Crete itself*. This page maps that file out.
 
 Conventions used below: class names are capitalized as in UML, but the DSL spells them lowercase (`concept`, `not Concept`). Stereotypes are the Crete flags attached to each declaration.
 
@@ -10,20 +10,22 @@ Conventions used below: class names are capitalized as in UML, but the DSL spell
 
 The same construct and the same tooling serve all three levels. Each file is an ordinary Crete model; each level is typed by the one above.
 
+The hierarchy is **ontological**: `crete` declares what a language *is*, a *language* (a metamodel) declares what a model *is*, and a model is an *instance* of its language — the kernel → language → instance chain. **Linguistically**, by contrast, all three sit at a single level: every file is a sentence of the one grammar `crete.langium` and parses to the same `Artifact` tree. Keeping the two apart is what lets one concrete syntax carry an open-ended hierarchy.
+
 ```mermaid
 flowchart TD
-    subgraph L2["Level 2 — kernel"]
-        KERNEL["runtime/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>query, parameter, constraint"]
+    subgraph L2["Ontological level 2 — kernel"]
+        KERNEL["example/crete.crete<br/><br/>defines concept, flag, property,<br/>clause, attribute, child, reference,<br/>query, parameter, constraint"]
     end
-    subgraph L1["Level 1 — domain metamodels"]
-        CM["runtime/classmodel.crete<br/><br/>defines class, interface, enum,<br/>property, association, end"]
-        SM["runtime/statemachine.crete<br/><br/>defines stateMachine, state,<br/>transition, trigger, guard"]
-        UC["runtime/usecasemodel.crete<br/><br/>defines useCaseModel, actor,<br/>useCase, extensionPoint"]
+    subgraph L1["Ontological level 1 — languages"]
+        CM["example/classmodel.crete<br/><br/>defines class, interface, enum,<br/>property, association, end"]
+        SM["example/statemachine.crete<br/><br/>defines stateMachine, state,<br/>transition, trigger, guard"]
+        UC["example/usecasemodel.crete<br/><br/>defines useCaseModel, actor,<br/>useCase, extensionPoint"]
     end
-    subgraph L0["Level 0 — models"]
-        SHOP["runtime/shop.classmodel.crete"]
-        GUM["runtime/gumball.statemachine.crete"]
-        PP["runtime/plusplus.usecasemodel.crete"]
+    subgraph L0["Ontological level 0 — instances"]
+        SHOP["example/shop.classmodel.crete"]
+        GUM["example/gumball.statemachine.crete"]
+        PP["example/plusplus.usecasemodel.crete"]
     end
 
     KERNEL -.->|"types"| CM
@@ -176,7 +178,7 @@ classDiagram
 | `reference` | `reference r :ofType C` | no — a cross-reference | qualified name | type compatibility, `@acyclic`, `@reflexive`, `:oppositeOf`, cardinality |
 | `clause` | `clause c :ofType C` | no — but **declared by the metamodel author**, not built in | qualified name | same as `reference`, plus `@mandatory` presence checks |
 
-The distinction between `reference` and `clause` is the architecturally interesting one. A `reference` is a fixed, language-given relation; a `clause` is a *user-invented relation kind* whose name, type, cardinality and constraints are supplied by the metamodel — `:extends`, `:implements`, `:includes`, `:fromState`, `:dependsOn` in the runtime examples are all clauses. In EMF there is no counterpart: at the metamodel level every such relation simply *is* an `EReference`, so its name and intent are not themselves modeled entities.
+The distinction between `reference` and `clause` is the architecturally interesting one. A `reference` is a fixed, language-given relation; a `clause` is a *user-invented relation kind* whose name, type, cardinality and constraints are supplied by the metamodel — `:extends`, `:implements`, `:includes`, `:fromState`, `:dependsOn` in the examples are all clauses. In EMF there is no counterpart: at the metamodel level every such relation simply *is* an `EReference`, so its name and intent are not themselves modeled entities.
 
 ---
 

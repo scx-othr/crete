@@ -2,7 +2,7 @@
 
 **Crete is a self-hosting meta-modeling language.** It is a DSL for declaring the *languages of models*: you use Crete to define concepts, their properties, their relationships and their consistency rules, and then you write models in the resulting language — in the very same syntax.
 
-Crete is implemented with [Langium](https://langium.org), the TypeScript language workbench that descends from Eclipse Xtext. Its distinguishing claim is a **single concrete syntax at every level of modeling**: the kernel, a metamodel written in it, and a model written in *that* are spelled identically and edited with the same tooling. See the [metamodel diagram](docs/crete-core-metamodel.md); readers coming from EMF will also find a [terminology crosswalk](docs/emf.md).
+Crete is implemented with [Langium](https://langium.org), the TypeScript language workbench that descends from Eclipse Xtext. Its distinguishing claim is a **single concrete syntax across every ontological level**: the kernel, a metamodel written in it, and a model written in *that* are spelled identically and edited with the same tooling. See the [metamodel diagram](docs/crete-core-metamodel.md); readers coming from EMF will also find a [terminology crosswalk](docs/emf.md).
 
 ---
 
@@ -20,16 +20,16 @@ Crete has exactly **one** declaration construct, `Artifact`, and **one** concret
 [@flag …] concept [name] [:clause target …] { attributes, references, children }
 ```
 
-There is exactly one place to put anything: the curly-brace body. Assignments (`lower = 1`),
-references (`initial = NoQuarter`) and children (`@many child :ofType parameter`) are all written
-there, and **nothing is terminated**. Two sigils make that work: `@` introduces a flag, `:` introduces
-a clause. Because the two differ, a new declaration can always start where the previous one is
-complete — with a single sigil (Crete used `@` for both), `@weak constraint W` after an artifact would
-be grammatically both *a clause of that artifact* and *the flags of the next one*.
+### Linguistic vs. ontological
 
-That single construct is used at *every* level of modeling. The language defines itself (`runtime/crete.crete`), the class-modeling language is defined in it (`runtime/classmodel.crete`), and an actual class model is written in *that* (`runtime/shop.classmodel.crete`). Nothing about the syntax changes as you move between levels.
+Two different "instance-of" relations are in play, and telling them apart is the whole idea.
 
-### Level 2 — the kernel (`runtime/crete.crete`)
+- **Linguistically there is one language.** The grammar `crete.langium` defines it, and every `.crete` file — kernel, metamodel or domain model — is just a *sentence of that one grammar*, parsed into the same `Artifact` tree. The syntax and the tooling never change from file to file.
+- **Ontologically there is a hierarchy.** `crete` (the kernel) declares what a language *is*; a **language** — a metamodel such as `classmodel.crete` — is an instance of `crete` and declares what a model *is*; an **instance** — a model such as `shop.classmodel.crete`, following the `instance.language` naming pattern — is an instance of that language.
+
+Most frameworks let the number of *grammars* track the number of *modeling levels*, minting a fresh grammar or editor for each one. Crete instead holds the linguistic level **singular** — one grammar, one AST, one editor — while the ontological hierarchy stays open. The three levels below are *ontological* levels, all written at the single linguistic level.
+
+### Ontological level 2 — the kernel (`example/crete.crete`)
 
 `crete.crete` is written in Crete. It introduces `concept`, `flag`, `attribute`, `child`, `reference`, `clause`, `query`, `constraint`, … as instances of themselves — exactly as Ecore is defined in Ecore.
 
@@ -46,7 +46,7 @@ That single construct is used at *every* level of modeling. The language defines
 }
 ```
 
-### Level 1 — a domain metamodel (`runtime/classmodel.crete`)
+### Ontological level 1 — a language (`example/classmodel.crete`)
 
 Here the *same* construct declares a UML-flavored class-modeling language, complete with acyclic inheritance, bidirectional association ends and embedded OCL-style invariants:
 
@@ -60,7 +60,7 @@ Here the *same* construct declares a UML-flavored class-modeling language, compl
 }
 ```
 
-### Level 0 — a model (`runtime/shop.classmodel.crete`)
+### Ontological level 0 — an instance (`example/shop.classmodel.crete`)
 
 And here is a model *in* that language — an ordinary-looking class diagram, including three nested levels of abstraction sharing one notation:
 
@@ -89,7 +89,7 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 |---|---|
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration |
-| `runtime/` | The Crete "standard library" — the kernel plus example metamodels and models |
+| `example/` | Worked examples: the kernel (`crete.crete`) plus example metamodels and models — not a runtime library |
 | `docs/` | Metamodel diagram and a terminology crosswalk |
 
 The Langium-generated sources (`packages/language/src/generated/`) and build output (`out/`) are not checked in.
@@ -119,7 +119,7 @@ npm run build              # compile language + extension
 npm run watch              # incremental compilation of all workspaces
 ```
 
-Then, in VS Code, run the **Run Extension** configuration (<kbd>F5</kbd>) to open an extension development host with Crete support, and open any file from `runtime/`. The **Attach to Language Server** configuration (port 6009) lets you debug validation and scoping directly.
+Then, in VS Code, run the **Run Extension** configuration (<kbd>F5</kbd>) to open an extension development host with Crete support, and open any file from `example/`. The **Attach to Language Server** configuration (port 6009) lets you debug validation and scoping directly.
 
 Tests run on Vitest:
 
@@ -129,11 +129,11 @@ npm test
 
 ---
 
-## The runtime library
+## Examples
 
-`runtime/` holds the kernel and three worked examples. Each example comes as a metamodel and a model written against it.
+`example/` holds the kernel and three worked examples. Each example comes as a metamodel and a model written against it. These are sample files to read and edit, not a runtime library you link against.
 
-| File | Level | Role |
+| File | Ontological level | Role |
 |---|---|---|
 | `crete.crete` | 2 | **The kernel.** Defines `package`, `concept`, `flag`, `property` (`attribute` / `child` / `reference` / `clause`), `query`, `parameter`, `constraint`, `primitive` |
 | `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
