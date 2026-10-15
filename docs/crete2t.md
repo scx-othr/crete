@@ -158,8 +158,10 @@ crete2t <model.crete> --templates <spec|dir> [--entry main] [--out generated]
                         [-b crete.core=<path>] [--overwrite] [--strict] [--no-validate]
 ```
 
-It takes `crete.core` from the **bundled kernel** and only from it (`builtins/crete.crete`, copied by
-`build:prepare`): if that file is missing it stops with an error that says to build or to pass
+It takes `crete.core` from the **kernel of the `crete-language` package it is linked against** —
+`crete-language` exports `./builtins/crete.crete` and the CLI resolves it through the dependency graph,
+so there is exactly one `crete.crete` on disk and it can never disagree with the parser next to it.
+If it cannot be resolved the CLI stops with an error that says to install or to pass
 `-b crete.core=<path>` — one kernel, no silent fallback. It resolves the model's file imports
 transitively, **refuses to generate from a model with validation errors** (exit code 1, nothing
 written), and otherwise writes each generated file under `--out`.

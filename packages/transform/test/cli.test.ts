@@ -50,8 +50,8 @@ describe('crete2t CLI', () => {
     });
 
     it('registers crete.core from the bundled kernel when --builtin is not given', async () => {
-        // The bundled copy (builtins/crete.crete, produced by build:prepare) is the only kernel
-        // the CLI knows — there is no silent fallback to example/ or to the working directory.
+        // Without --builtin, crete.core resolves through the dependency graph to the kernel that
+        // belongs to crete-language — no copied snapshot, no fallback, and not relative to the CWD.
         const out = tmp();
         expect(await run([model, '--templates', templates, '--out', out])).toBe(0);
         expect(readFileSync(join(out, 'university.sql'), 'utf8').trim()).toBe(EXPECTED);

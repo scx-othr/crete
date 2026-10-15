@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
 import { loadModel, type Builtin } from './model.js';
 import { loadTemplates } from './templates.js';
 import { generate } from './generate.js';
@@ -29,12 +29,18 @@ Options:
 `;
 
 /**
- * The bundled kernel (`crete.core`) — the only kernel this CLI knows. `build:prepare` copies
- * `packages/language/builtins/crete.crete` next to `out/`, so an installed package carries the kernel
- * it was built from. A caller that wants a different kernel says so with `-b crete.core=<path>`.
+ * The kernel this CLI uses: the one that belongs to the `crete-language` it is linked against,
+ * resolved through the dependency graph (`crete-language` exports its kernel as a subpath). No copied
+ * snapshot — so the kernel can never drift from the parser that interprets it, in the workspace or in
+ * an installed tree, and from any working directory. A caller that wants a different kernel says so
+ * with `-b crete.core=<path>`.
  */
-function bundledKernel(): string {
-    return join(dirname(fileURLToPath(import.meta.url)), '..', 'builtins', 'crete.crete');
+function bundledKernel(): string | undefined {
+    try {
+        return createRequire(import.meta.url).resolve('crete-language/builtins/crete.crete');
+    } catch {
+        return undefined;
+    }
 }
 
 function parseBuiltins(specs: string[]): Builtin[] {
@@ -84,11 +90,10 @@ export async function run(argv: string[]): Promise<number> {
     const builtins = parseBuiltins(values.builtin ?? []);
     if (!builtins.some(b => b.package === 'crete.core')) {
         const kernel = bundledKernel();
-        if (!existsSync(kernel)) {
+        if (!kernel) {
             process.stderr.write(
-                `error: the bundled kernel crete.core was not found at ${kernel}\n` +
-                `       build the package (build:prepare copies the kernel into builtins/),\n` +
-                `       or pass --builtin crete.core=<path>\n`);
+                'error: crete.core could not be resolved from the crete-language package\n' +
+                '       run "npm install", or pass --builtin crete.core=<path>\n');
             return 1;
         }
         builtins.unshift({ package: 'crete.core', resource: kernel });

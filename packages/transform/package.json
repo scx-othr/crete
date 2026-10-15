@@ -28,13 +28,11 @@
     "files": [
         "bin",
         "out",
-        "builtins",
         "src"
     ],
     "scripts": {
-        "clean": "shx rm -fr *.tsbuildinfo out builtins",
-        "build:prepare": "shx mkdir -p ./builtins && shx cp -f ../language/builtins/crete.crete ./builtins/crete.crete",
-        "build": "npm run build:prepare && echo 'No further build step'",
+        "clean": "shx rm -fr *.tsbuildinfo out",
+        "build": "echo 'No build step — crete.core is resolved from the crete-language package'",
         "build:clean": "npm run clean && npm run build",
         "test": "vitest run"
     },

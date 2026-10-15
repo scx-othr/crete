@@ -76,7 +76,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the Crete2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
 | `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
-| `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, and the only source of truth for `crete.core`. `build:prepare` copies it into `packages/extension/builtins/` and `packages/transform/builtins/` (both gitignored). It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
+| `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, the only source of truth for `crete.core`, exported as the subpath `crete-language/builtins/crete.crete` so consumers resolve it through the dependency graph. `packages/extension` copies it into its own gitignored `builtins/` (a VSIX can only carry files from inside the extension folder, and `contributes.*` paths are declarative); nothing else copies it. It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
@@ -160,10 +160,14 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
   do this: for an already-validated document it resets to `IndexedReferences`, which is *past* linking,
   so the stale unresolved-reference diagnostic is re-validated rather than re-created.
 - **The kernel is a built-in and nothing else:** `packages/language/builtins/crete.crete` is the tracked
-  source; the extension contributes `crete.core` → its `builtins/` copy, `crete-transform` bundles the
-  same copy for `crete2t`, both produced by `build:prepare` and gitignored. The kernel is **not** in
-  `example/`, so no example can reach it by path — the corpus test building all eleven example files
-  with only the registry available is what proves the mechanism carries the whole corpus.
+  source. The extension contributes `crete.core` → a copy in its own `builtins/` (`build:prepare`,
+  gitignored) because a packaged VSIX cannot reference a file outside the extension folder and the
+  contribution point is JSON, not code; `crete2t` does **not** copy it but resolves
+  `crete-language/builtins/crete.crete`, so the kernel it loads is always the one belonging to the
+  parser it is linked against. Do not add another copy — expose the path instead.
+  The kernel is **not** in `example/`, so no example can reach it by path — the corpus test building all
+  eleven example files with only the registry available is what proves the mechanism carries the whole
+  corpus.
 - **Caveats:** the built-in's own diagnostics are suppressed (`validation: false`) — it is trusted
   kernel code — which is why `test/corpus.test.ts` validates `packages/language/builtins/crete.crete`
   standalone (it is self-hosting: it imports nothing); registration replaces the whole built-in set, so
@@ -195,12 +199,12 @@ Handlebars. API:
   file's **transitive `from`-imports** so a model builds with its metamodels; `loadCreteModel` is the
   throwing convenience wrapper.
 - **CLI** (`crete2t`, `src/cli.ts` + `bin/crete2t.mjs`): `crete2t model.crete -t <spec|dir> -o out
-  [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. `crete.core` comes from the bundled
-  kernel and **only** from it (`build:prepare` copies `packages/language/builtins/crete.crete` →
-  `packages/transform/builtins/`, gitignored): when that file is missing the CLI stops with an error
-  telling you to build or to pass `-b crete.core=<path>` — there is no silent fallback to `example/`
-  or to the working directory. Prints validation errors and exits 1 without writing, otherwise writes
-  each file.
+  [-b crete.core=path] [--overwrite] [--strict] [--no-validate]`. `crete.core` comes from the kernel of
+  the `crete-language` package the CLI is linked against — `createRequire(import.meta.url)
+  .resolve('crete-language/builtins/crete.crete')`, no copied snapshot, no fallback, not relative to the
+  working directory — and when it cannot be resolved the CLI stops with an error telling you to install
+  or to pass `-b crete.core=<path>`. Prints validation errors and exits 1 without writing, otherwise
+  writes each file.
   Tests: `test/cli.test.ts`, `test/validation.test.ts` (broken fixture under `test/fixtures/`).
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,

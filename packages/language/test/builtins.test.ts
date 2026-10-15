@@ -105,6 +105,21 @@ describe('the crete extension contributes the kernel', () => {
     });
 });
 
+describe('the kernel has exactly one home', () => {
+    it('is exported by crete-language, so consumers resolve it instead of copying it', () => {
+        const manifest = JSON.parse(readFileSync(resolve(repo, 'packages/language/package.json'), 'utf8')) as {
+            exports: Record<string, unknown>;
+        };
+        expect(manifest.exports['./builtins/crete.crete']).toBe('./builtins/crete.crete');
+    });
+
+    it('is copied by the extension alone — crete-transform must not grow a second copy', () => {
+        // The extension copy is a packaging artifact (gitignored, made by build:prepare); the point
+        // here is that crete-transform has none: it resolves the kernel from its dependency.
+        expect(existsSync(resolve(repo, 'packages/transform/builtins'))).toBe(false);
+    });
+});
+
 /**
  * Parse, link and validate one document the way an open editor file arrives: `fromString` alone does
  * not register it, and the re-link pass looks documents up in `LangiumDocuments` — which is exactly

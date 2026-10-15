@@ -18,7 +18,8 @@
         ".": {
             "types": "./out/index.d.ts",
             "default": "./out/index.js"
-        }
+        },
+        "./builtins/crete.crete": "./builtins/crete.crete"
     },
     "typesVersions": {
         "*": {
