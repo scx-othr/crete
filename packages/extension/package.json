@@ -30,6 +30,11 @@
                 "command": "crete2t.generate",
                 "title": "Generate from this Specification…",
                 "category": "Crete2T"
+            },
+            {
+                "command": "crete2t.generateFromModel",
+                "title": "Generate from this Model…",
+                "category": "Crete2T"
             }
         ],
         "menus": {
@@ -38,12 +43,22 @@
                     "command": "crete2t.generate",
                     "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
                     "group": "navigation@1"
+                },
+                {
+                    "command": "crete2t.generateFromModel",
+                    "when": "resourceExtname == .crete",
+                    "group": "navigation@1"
                 }
             ],
             "editor/context": [
                 {
                     "command": "crete2t.generate",
                     "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "crete2t.generateFromModel",
+                    "when": "resourceExtname == .crete",
                     "group": "navigation@1"
                 }
             ]

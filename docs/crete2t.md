@@ -110,7 +110,24 @@ CREATE TABLE {{name}} (
   after the file, `loadTemplates` takes a file *or* a directory, and the two styles mix.
 - Templates run with `{ noEscape: true }` (this is code, not HTML). Partials take a context and hash
   arguments — `{{> generateAttributeList this prefix="address_"}}` — which is how a value like a
-  column-name prefix is threaded through recursive partials.
+  column-name prefix is threaded through recursive partials. Do not name such a parameter `parent`, `root`,
+  `ast`, `name`, `concept`, `children` or `toString`: those are adapter introspection properties and the
+  hash shadows them silently.
+
+### What a specification transforms
+
+```hbs
+{{#model featureModel}}
+```
+
+One line, no closing tag, read off the source before the templates are split, repeatable for several
+concepts. It states which models the specification is written for, and it is the only link between a model
+and its transformations: a model fits when an artifact *anywhere inside it* is typed by a declared concept
+(matched on the bare or the qualified concept name). `Templates.models` carries the declaration;
+`readSpecMeta(file)` reads it without compiling anything, and `suitableSpecs(model, files)` filters a set of
+specification files down to the ones that fit a loaded model — which is what the editor's *Generate from
+this Model…* action shows. A specification that declares nothing is offered for every model. The CLI
+applies no filter: typing the command is already the decision.
 
 ### Whitespace
 
@@ -178,10 +195,13 @@ implement the `workspace:` protocol, so the dependency is written as a plain ver
 
 ## From inside VS Code
 
-The same pipeline has a UI entry point: right-click a `*.crete2t.hbs` specification in the Explorer or in
-the editor, choose **Crete2T: Generate from this Specification…**, pick the model, name the output
-directory. Three decisions in `generate-command.ts` are worth stating because they are not the obvious
-ones:
+The same pipeline has UI entry points on **both sides** of the transformation. On a `*.crete2t.hbs` file,
+**Crete2T: Generate from this Specification…** asks which workspace model to transform; on a `*.crete` file,
+**Crete2T: Generate from this Model…** reads the model (with the metamodels it imports, because the answer
+needs resolved types) and offers only the specifications whose `{{#model}}` declaration one of its concepts
+satisfies — or, when nothing fits, a refusal naming what each specification waits for, with an escape hatch
+to the full list. Both ask for an output directory and report what landed where. Three decisions in
+`generate-command.ts` are worth stating because they are not the obvious ones:
 
 - **The engine runs in the extension host**, not as a `crete2t` child process. The host is Node, so
   `crete-transform` is just a library: no `PATH` assumptions, no argument re-parsing, and a failed
@@ -191,8 +211,8 @@ ones:
   can be listed and confirmed *first*; declining writes nothing. A tool that wrote as it went could only
   report damage after the fact.
 - **The output directory is typed, not picked.** A folder dialog cannot create a directory, and the
-  default — `<specification folder>/out` — is meant not to exist yet. Relative answers resolve against the
-  specification's folder, so the answer stays short (`out`, `../build/sql`) whichever OS the dialog runs on.
+  default — `out` next to the model, from either side — is meant not to exist yet. Relative answers resolve
+  against that folder, so the answer stays short (`out`, `../build/sql`) whichever OS the dialog runs on.
 
 The kernel it loads is the one this extension contributes, so the action and the language server cannot
 disagree about `crete.core`. The command registers before the server starts: a right-click works even when
@@ -203,8 +223,9 @@ VS Code are the ones `packages/transform/test/` already pins down.
 
 The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:
 
-- `er.crete` — the entity–relationship language, with the six Acceleo `[query]`s as Crete `query`
-  operations (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, …)
+- `er.crete` — the entity–relationship language, with the Acceleo `[query]`s as Crete `query` operations
+  (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, … — nine in
+  all, the ninth being `diagramType`, added for the Mermaid target)
   and with `key` / `many` as **flags** rather than boolean attributes;
 - `university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
 - `sql/er2sql.crete2t.hbs` — one specification: thirteen declared templates, recursive partials with a
@@ -213,6 +234,33 @@ The classic Acceleo **ER → SQL** example is the acceptance test. It lives enti
 `packages/transform/test/er-to-sql.test.ts` asserts the generated `university.sql` **byte-for-byte**.
 It exercises, end to end: containment navigation, callable queries, recursive partials with arguments,
 nested attributes, many-to-many relationship tables, and file fan-out.
+
+## Three targets, four specifications
+
+The corpus renders the same two models to three targets, and adding them changed neither the engine, the
+CLI, nor the editor action:
+
+| Specification | Target | What the projection costs |
+|---|---|---|
+| `sql/er2sql.crete2t.hbs` | DDL | nothing lost; the language was written for it |
+| `mermaid/er2mermaid.crete2t.hbs` | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
+| `mermaid/fm2treeview.crete2t.hbs` | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
+| `html/fm2html.crete2t.hbs` | a working configuration dialog | nothing lost; adds behaviour the language leaves open |
+
+The last row is the one worth the space. `example/tv.featuremodel.crete` renders to a single
+dependency-free HTML file in which fixed features are checked and locked, choosing a feature brings in what
+it `requires`, and a choice that would break an `excludes` clause is refused with the clause that refused
+it. The model's facts travel as `data-*` attributes on each generated `<li>`; the constraint propagation
+(the transitive `requires` closure, the refusal, the disabled-with-tooltip unavailability) is written once
+in the specification, because the language declares the clauses but prescribes no enforcement. Generation
+and interpretation are the two ways to fill that gap: an interpreter keeps the behaviour in the repository,
+a generated artifact ships it to whoever opens the file.
+
+To keep the generated behaviour testable, its DOM-free half sits between `/*--logic-start--*/` and
+`/*--logic-end--*/` in the template; `packages/transform/test/feature-config.test.ts` extracts those rules
+**from the generated file** and runs them in `node:vm`, so the assertions test the source the browser
+executes. The DOM wiring was checked in headless Chromium: copy the page, append a script that performs the
+clicks and writes the results into `document.title`, then dump the DOM and read the title.
 
 ## Why this is enough
 

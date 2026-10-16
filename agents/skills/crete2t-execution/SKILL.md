@@ -12,7 +12,17 @@ Requires a built workspace — `npm install && npm run langium:generate && npm r
 
 ```bash
 npx crete2t example/university.er.crete -t example/sql -o example/sql/out
+
+# the other targets in the corpus, on the same two models
+npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
+npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
+npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o example/html/out
 ```
+
+The last one produces a self-contained HTML configuration dialog — open the file in a browser; it fetches
+nothing. Which specification fits which model is declared by `{{#model <concept>}}` in the specification;
+the CLI does **not** enforce it, so you can run any specification against any model and get whatever the
+templates make of it.
 
 ```
 crete2t <model.crete> --templates <spec-file|dir> [--entry main] [--out generated]
@@ -40,14 +50,22 @@ package and creates the `crete2t` shim. A registry install needs `crete-language
 
 ## In VS Code
 
-Right-click a `*.crete2t.hbs` specification in the Explorer, or in the editor with that file open →
-**Crete2T: Generate from this Specification…** → pick the model → name the output directory (default
-`<spec folder>/out`; relative resolves against the specification's folder) → a notification reports how
-many files landed where, **Open** opens the first one.
+Two actions, one per side:
+
+- **Crete2T: Generate from this Specification…** on a `*.crete2t.hbs` file (Explorer or editor) → pick the
+  model from the workspace's `.crete` files.
+- **Crete2T: Generate from this Model…** on a `*.crete` file (Explorer or editor) → the model is read with
+  the metamodels it imports, and the picker lists the specifications that declare one of its concepts, each
+  with *transforms `<concept>`*. `tv.featuremodel.crete` offers exactly `fm2treeview` and `fm2html`. If none
+  declares a match you get a refusal naming what each specification waits for, plus **Show all
+  specifications** to run one anyway.
+
+Both then ask for the output directory (default `out` next to the model; a relative answer resolves against
+that folder) and report in a notification — **Open** opens the first generated file.
 
 Unlike the CLI it checks the disk first and lists the colliding files in a confirmation before writing.
 Problems go to the **Crete2T** output channel (full text) and the notification (first line). Manual test
-recipe: `AGENTS.md` → *Verifying the VS Code action by hand*.
+recipe: `AGENTS.md` → *Verifying the VS Code actions by hand*.
 
 ## Programmatically
 

@@ -1,0 +1,52 @@
+{{!--
+  ER → Mermaid — the diagram counterpart of `example/sql/er2sql.crete2t.hbs`, on the
+  same language (`example/er.crete`) and the same model (`example/university.er.crete`).
+
+  It exists to show what a second output target costs: one specification file here,
+  one derivation (`diagramType`) added to the language because Mermaid's attribute
+  line wants a bare word where SQL wants `varchar(255)` — and no change to the
+  engine, the CLI, or the editor action. The templates also *ignore* the query the
+  SQL target leans on most: `isTableRelationship` is a decision about relational
+  decomposition that a diagram has no use for, so a many-to-many relationship is
+  drawn as an edge instead of a junction table. Same model, same adapter, different
+  projection.
+
+  Syntax notes for `erDiagram`. An entity is a block holding one attribute per line,
+  written `type name [key]`, with `PK` marking a key; a relation is
+  `A <lhs>--<rhs> B : "label"` where each cardinality token sits adjacent to the
+  entity it describes (`||` exactly one, `o{` zero or many, `}|` many on the left).
+  Two consequences for the templates below:
+
+  * the ER language records only whether an end participates with many instances,
+    never whether it is optional, so the tokens used are `||` and `o{`; a language
+    that also declared an `optional` flag on `end` would let the template emit
+    `o|`/`o{`. A diagram cannot say more than its language holds.
+  * `{{#if …}}}` would lex as one `}}}` token, so the branch that emits `}|` opens
+    with a space — whitespace between Mermaid tokens is insignificant.
+
+  A relationship's own attributes have no place in Mermaid's ER notation; they are
+  appended to the edge label, which keeps them visible even though the target cannot
+  hold them.
+
+  Layout note: every template here is written on a single line and ends its lines
+  with the `newline` helper, because Handlebars trims a block tag alone on a line and
+  a partial alone on a line keeps the break before it — threading indentation through
+  that is possible (the SQL target does it) but harder to read than one line of
+  template per line of output.
+--}}
+
+{{#model entity}}
+
+{{#template main}}
+{{#file (concat this.name ".mmd")}}
+erDiagram{{newline}}{{#each (childrenOf this "entity")}}{{> entityBox this}}{{/each}}{{#each (childrenOf this "relationship")}}{{> relationEdge this}}{{/each}}
+{{/file}}
+{{/template}}
+
+{{#template entityBox}}{{concat "    " name " {"}}{{newline}}{{> attributeLines this indent="        " prefix=""}}    }{{newline}}{{/template}}
+
+{{#template attributeLines}}{{#each (childrenOf this "attribute")}}{{> attributeLine this indent=../indent prefix=../prefix}}{{/each}}{{/template}}
+
+{{#template attributeLine}}{{#if (this.isNested)}}{{> attributeLines this indent=indent prefix=(concat prefix name "_")}}{{else}}{{indent}}{{this.diagramType}} {{prefix}}{{name}}{{#if key}} PK{{/if}}{{newline}}{{/if}}{{/template}}
+
+{{#template relationEdge}}    {{this.end.[0].entity.name}}{{#if this.end.[0].many}} }|{{else}} ||{{/if}}--{{#if this.end.[1].many}}o{ {{else}}|| {{/if}}{{this.end.[1].entity.name}} : "{{name}}{{#if (hasElements (childrenOf this "attribute"))}} ({{#each (childrenOf this "attribute")}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}){{/if}}"{{newline}}{{/template}}

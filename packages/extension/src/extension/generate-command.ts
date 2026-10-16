@@ -1,6 +1,14 @@
 /**
- * The Crete2T action: right-click a `*.crete2t.hbs` specification (Explorer or editor), pick the input
- * model and the output directory, run the transformation, and report in a notification.
+ * The Crete2T actions: generate from either side of the transformation.
+ *
+ *  - **From a specification** (`*.crete2t.hbs`): pick a model of the ones the workspace holds.
+ *  - **From a model** (`*.crete`): pick one of the specifications that *fit* it. A specification says
+ *    what it transforms with a `{{#model <concept>}}` declaration, and a model fits when one of its
+ *    artifacts carries that concept — so the list offered is derived from the model's own types, not
+ *    from file names or a directory convention. A specification that declares nothing is offered for
+ *    every model.
+ *
+ * Both then ask for an output directory, run the engine, and report in a notification.
  *
  * The engine runs *in process* rather than as a `crete2t` child process: the extension host is Node, so
  * `crete-transform` is simply a library here — no PATH assumptions, no re-parsing of arguments, and a
@@ -21,7 +29,16 @@ import {
 } from 'vscode';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { generate, loadCreteModel, loadTemplates, TEMPLATE_SUFFIX } from 'crete-transform';
+import type { Artifact } from 'crete-language';
+import {
+    generate,
+    loadCreteModel,
+    loadTemplates,
+    readSpecMeta,
+    suitableSpecs,
+    TEMPLATE_SUFFIX,
+    unsuitableReason,
+} from 'crete-transform';
 
 const SPEC_GLOB = `**/*${TEMPLATE_SUFFIX}`;
 const MODEL_GLOB = '**/*.crete';
@@ -32,12 +49,13 @@ export function registerCrete2TCommand(context: ExtensionContext): void {
     const output = window.createOutputChannel('Crete2T', { log: true });
     context.subscriptions.push(
         output,
-        commands.registerCommand('crete2t.generate', (target?: Uri) => generateAction(output, context, target)),
+        commands.registerCommand('crete2t.generate', (target?: Uri) => fromSpecification(output, context, target)),
+        commands.registerCommand('crete2t.generateFromModel', (target?: Uri) => fromModel(output, context, target)),
     );
 }
 
-/** Runs the whole interaction; `undefined` from any step means the user stopped, which is not an error. */
-async function generateAction(
+/** Right-clicked (or open) specification → which model → where → run. */
+async function fromSpecification(
     output: OutputChannel,
     context: ExtensionContext,
     target?: Uri,
@@ -45,32 +63,126 @@ async function generateAction(
     try {
         const spec = await pickSpecification(target);
         if (!spec) return;
-        const model = await pickModel();
+        const model = await pickModel('Transform which model with ' + basename(spec.fsPath) + '?');
         if (!model) return;
-        const outDir = await askOutputDirectory(spec);
-        if (!outDir) return;
-
-        const written = await window.withProgress(
-            {
-                location: ProgressLocation.Notification,
-                title: `Crete2T: ${basename(model.fsPath)} → ${label(outDir)}`,
-            },
-            () => transform(context, spec, model, outDir),
-        );
-        if (!written) return; // declined to overwrite
-
-        const action = written.length
-            ? await window.showInformationMessage(
-                  `Crete2T: wrote ${written.length} file${written.length === 1 ? '' : 's'} to ${label(outDir)}`,
-                  'Open',
-                  'Show output',
-              )
-            : undefined;
-        if (action === 'Open' && written[0]) await window.showTextDocument(Uri.file(written[0]));
-        else if (action === 'Show output') output.show();
+        const roots = await read(model, kernelOf(context));
+        await run(context, output, spec, roots, join(dirname(model.fsPath), 'out'));
     } catch (err) {
         report(output, err);
     }
+}
+
+/**
+ * Right-clicked (or open) model → which specification fits it → where → run.
+ *
+ * The model is loaded once here, before anything is picked: its resolved types are what decides which
+ * specifications are suitable, and the same loaded artifacts go on to `generate`, so the run does not
+ * parse the model and its metamodels a second time.
+ */
+async function fromModel(
+    output: OutputChannel,
+    context: ExtensionContext,
+    target?: Uri,
+): Promise<void> {
+    try {
+        const model = await pickModelFor(target);
+        if (!model) return;
+
+        const roots = await read(model, kernelOf(context));
+        const candidates = await find(SPEC_GLOB);
+        if (candidates.length === 0) {
+            await window.showWarningMessage(
+                `Crete2T: this workspace holds no ${TEMPLATE_SUFFIX} specification to transform ${basename(model.fsPath)} with.`,
+            );
+            return;
+        }
+        const fits = suitableSpecs(roots, candidates.map(c => c.uri.fsPath));
+        const chosen = fits.length > 0
+            ? await pickFittingSpecification(fits, model)
+            : await offerAllSpecifications(candidates, model, roots);
+        if (!chosen) return;
+
+        await run(context, output, Uri.file(chosen), roots, join(dirname(model.fsPath), 'out'));
+    } catch (err) {
+        report(output, err);
+    }
+}
+
+/** The specification list, annotated with why each entry fits. */
+async function pickFittingSpecification(
+    fits: { file: string; matched?: string }[],
+    model: Uri,
+): Promise<string | undefined> {
+    const items: (QuickPickItem & { file: string })[] = fits.map(fit => ({
+        file: fit.file,
+        label: basename(fit.file),
+        description: fit.matched ? `transforms ${fit.matched}` : 'accepts any model',
+        detail: label(dirname(fit.file)),
+    }));
+    if (items.length === 1) return items[0]!.file;
+    const picked = await window.showQuickPick(items, {
+        title: `Crete2T: transform ${basename(model.fsPath)}`,
+        placeHolder: `${fits.length} specification${fits.length === 1 ? '' : 's'} fit this model`,
+    });
+    return picked?.file;
+}
+
+/**
+ * Nothing declared a match, so say so — and name what the specifications wanted, which is the one
+ * thing a user can act on (either the model is the wrong kind, or the specification never said).
+ */
+async function offerAllSpecifications(
+    candidates: Picked[],
+    model: Uri,
+    roots: Artifact[],
+): Promise<string | undefined> {
+    const wants = candidates
+        .map(c => readSpecMeta(c.uri.fsPath))
+        .filter(meta => meta.models.length > 0)
+        .map(meta => `${basename(meta.file)} ${unsuitableReason(meta)}`);
+    const choice = await window.showWarningMessage(
+        `Crete2T: no specification declares a concept this model has. `
+        + (wants.length > 0 ? `Waiting for: ${wants.join('; ')}.` : 'None of them declares one.'),
+        'Show all specifications',
+    );
+    if (choice !== 'Show all specifications') return undefined;
+    const picked = await window.showQuickPick(candidates, {
+        title: `Crete2T: transform ${basename(model.fsPath)} anyway`,
+        placeHolder: 'Run which specification?',
+        matchOnDescription: true,
+    });
+    return picked?.uri.fsPath;
+}
+
+/** Load, render, ask about collisions, write. Shared by both entry points. */
+async function run(
+    context: ExtensionContext,
+    output: OutputChannel,
+    spec: Uri,
+    roots: Artifact[],
+    defaultOutDir: string,
+): Promise<void> {
+    const outDir = await askOutputDirectory(defaultOutDir);
+    if (!outDir) return;
+
+    const written = await window.withProgress(
+        {
+            location: ProgressLocation.Notification,
+            title: `Crete2T: ${basename(spec.fsPath)} → ${label(outDir)}`,
+        },
+        () => transform(spec, roots, outDir),
+    );
+    if (!written) return; // declined to overwrite
+
+    const action = written.length
+        ? await window.showInformationMessage(
+              `Crete2T: wrote ${written.length} file${written.length === 1 ? '' : 's'} to ${label(outDir)}`,
+              'Open',
+              'Show output',
+          )
+        : undefined;
+    if (action === 'Open' && written[0]) await window.showTextDocument(Uri.file(written[0]));
+    else if (action === 'Show output') output.show();
 }
 
 /**
@@ -79,16 +191,14 @@ async function generateAction(
  * of discovering them half-written.
  */
 async function transform(
-    context: ExtensionContext,
     spec: Uri,
-    model: Uri,
+    roots: Artifact[],
     outDir: string,
 ): Promise<string[] | undefined> {
-    const kernel = context.asAbsolutePath(join('builtins', 'crete.crete'));
     // One root per run, as in the CLI: `generate` renders from a single artifact, and a Crete model file
     // has exactly one top-level artifact anyway (only `@root` concepts may appear at the unit root).
-    const [root] = await loadCreteModel([model.fsPath], [{ package: 'crete.core', resource: kernel }]);
-    if (!root) throw new Error(`${basename(model.fsPath)} contains no artifact to generate from`);
+    const [root] = roots;
+    if (!root) throw new Error('nothing to generate from: the model contains no artifact');
     const templates = loadTemplates(spec.fsPath);
 
     const rendered = generate(root, { entry: templates.entry, partials: templates.partials });
@@ -109,6 +219,11 @@ async function transform(
         writeFileSync(target, contents, 'utf8');
     }
     return targets;
+}
+
+/** The kernel this extension contributes — the same file the language server was given. */
+function kernelOf(context: ExtensionContext): string {
+    return context.asAbsolutePath(join('builtins', 'crete.crete'));
 }
 
 /** The right-clicked file, else the editor's file, else a pick from the workspace's specifications. */
@@ -133,8 +248,16 @@ async function pickSpecification(target?: Uri): Promise<Uri | undefined> {
     )?.uri;
 }
 
-/** The input model: every `.crete` file in the workspace, the kernel itself excluded. */
-async function pickModel(): Promise<Uri | undefined> {
+/** The right-clicked model, else the editor's model, else a pick — a `.crete` file, never the kernel. */
+async function pickModelFor(target?: Uri): Promise<Uri | undefined> {
+    if (isModel(target)) return target;
+    const editor = window.activeTextEditor;
+    if (isModel(editor?.document.uri)) return editor!.document.uri;
+    return pickModel('Transform which model?');
+}
+
+/** Every `.crete` file in the workspace, the kernel itself excluded. */
+async function pickModel(placeHolder: string): Promise<Uri | undefined> {
     const found = await find(MODEL_GLOB, p => !p.includes('/builtins/'));
     if (found.length === 0) {
         await window.showWarningMessage('Crete2T: no .crete model found in this workspace.');
@@ -142,7 +265,7 @@ async function pickModel(): Promise<Uri | undefined> {
     }
     return (
         await window.showQuickPick(found, {
-            placeHolder: 'Transform which model?',
+            placeHolder,
             matchOnDescription: true,
         })
     )?.uri;
@@ -150,18 +273,29 @@ async function pickModel(): Promise<Uri | undefined> {
 
 /**
  * An input box rather than a folder picker: the output directory usually does not exist yet, and a
- * dialog cannot create it. A relative answer is resolved against the specification's folder.
+ * dialog cannot create it. A relative answer is resolved against the directory the default came from —
+ * the model's folder, whichever side the action was started from.
  */
-async function askOutputDirectory(spec: Uri): Promise<string | undefined> {
-    const specDir = dirname(spec.fsPath);
+async function askOutputDirectory(defaultOutDir: string): Promise<string | undefined> {
+    const anchor = dirname(defaultOutDir);
     const answer = await window.showInputBox({
         title: 'Crete2T output directory',
-        prompt: `Generated files go here (relative to ${label(Uri.file(specDir).fsPath)})`,
-        value: label(join(specDir, 'out')),
+        prompt: `Generated files go here (relative to ${label(anchor)})`,
+        value: label(defaultOutDir),
         ignoreFocusOut: true,
     });
     if (!answer || answer.trim() === '') return undefined;
-    return isAbsolute(answer) ? answer : resolve(specDir, answer);
+    return isAbsolute(answer) ? answer : resolve(anchor, answer);
+}
+
+/** Read a model with the metamodels it imports, so both its types and its validation are available. */
+async function read(model: Uri, kernel: string): Promise<Artifact[]> {
+    const roots = await window.withProgress(
+        { location: ProgressLocation.Notification, title: `Crete2T: reading ${basename(model.fsPath)}` },
+        () => loadCreteModel([model.fsPath], [{ package: 'crete.core', resource: kernel }]),
+    );
+    if (roots.length === 0) throw new Error(`${basename(model.fsPath)} contains no artifact to generate from`);
+    return roots;
 }
 
 async function find(glob: string, keep?: (path: string) => boolean): Promise<Picked[]> {
@@ -179,6 +313,10 @@ async function find(glob: string, keep?: (path: string) => boolean): Promise<Pic
 
 function isSpecification(uri: Uri | undefined): uri is Uri {
     return uri?.scheme === 'file' && uri.path.endsWith(TEMPLATE_SUFFIX);
+}
+
+function isModel(uri: Uri | undefined): uri is Uri {
+    return uri?.scheme === 'file' && uri.path.endsWith('.crete');
 }
 
 /** Workspace-relative when possible — a full `/home/…` path in a notification is noise. */

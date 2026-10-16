@@ -90,7 +90,7 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
 | `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: metamodels, models, the Crete2T specification, and one runnable model interpreter. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
+| `example/` | Worked examples: metamodels, models, three Crete2T specifications (SQL and two Mermaid diagram targets), and one runnable model interpreter. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
 | `agents/skills/` | Six agent skills (Agent Skills format, loaded via `.pi/settings.json`): authoring metamodels and models, authoring and running Crete2T transformations, writing and running model interpreters |
 | `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
@@ -147,6 +147,13 @@ npm test
 | `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
 | `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
 | `abcd.modules.crete` | 0 | Model for `modules.crete`, including numeric-literal coverage and nested anonymous children |
+| `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
+| `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
+| `featuremodel.crete` | 1 | Feature-modelling language, authored for the tool paper: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a recursive `leaves` query, a one-root constraint |
+| `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example, and the input of all three feature-model targets |
+
+Four `*.crete2t.hbs` specifications render them: `sql/er2sql.crete2t.hbs`,
+`mermaid/er2mermaid.crete2t.hbs`, `mermaid/fm2treeview.crete2t.hbs` and `html/fm2html.crete2t.hbs`.
 
 ---
 
@@ -181,6 +188,9 @@ CREATE TABLE {{name}} (
   reads; one template per file still works, and `loadTemplates()` takes a file or a directory.
 - **Multi-file output** comes from a `{{#file path}}…{{/file}}` block helper; `generate()` returns a
   `Map<path, content>` and never touches disk.
+- **A specification says what it transforms** — `{{#model featureModel}}` declares the concept, and a model
+  fits when an artifact in it (at any depth) carries that concept. That is what the editor's
+  *Generate from this Model…* action offers the right specifications from.
 
 A `crete2t` command-line tool drives the pipeline, and generation **requires a validated model**
 (it refuses a model with errors). The classic ER→SQL Acceleo benchmark is reproduced end to end —
@@ -188,10 +198,29 @@ A `crete2t` command-line tool drives the pipeline, and generation **requires a v
 `example/sql/er2sql.crete2t.hbs` (one template specification) — asserted byte-for-byte by the
 `crete-transform` test suite.
 
+The *same* models drive two more targets, and adding them changed neither the engine, the CLI, nor the
+editor action:
+
+- **Diagrams** — `example/mermaid/er2mermaid.crete2t.hbs` renders the ER model as a Mermaid `erDiagram`,
+  `example/mermaid/fm2treeview.crete2t.hbs` the feature-modelling pair as a Mermaid `treeView-beta` tree.
+  The only code change was one extra query (`diagramType` in `er.crete`), because Mermaid's attribute line
+  wants a bare word where SQL wants `varchar(255)`.
+- **A working configuration dialog** — `example/html/fm2html.crete2t.hbs` turns
+  `example/tv.featuremodel.crete` into a single self-contained HTML file: fixed features are checked and
+  locked, choosing a feature brings in what it `requires`, and a choice that would break an `excludes`
+  clause is refused with the clause that refuses it. Nothing is fetched and nothing is served — open the
+  file and click. A target can therefore generate *behaviour*, not only text, and the page's constraint
+  rules are still model-derived: the tree, the modality and the clauses arrive as `data-*` attributes.
+
 ### Running a transformation
 
 ```bash
 npx crete2t example/university.er.crete -t example/sql -o example/sql/out
+
+# …and the other two targets, on the same models
+npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
+npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
+npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o example/html/out
 ```
 
 `crete.core` is resolved from the `crete-language` package the tool is linked against, so the command works
@@ -205,9 +234,16 @@ crete2t example/university.er.crete -t example/sql -o out
 
 ### …or from inside VS Code
 
-Right-click a `*.crete2t.hbs` specification in the Explorer — or in the editor, where the active file is
-the specification — and choose **Crete2T: Generate from this Specification…**. Pick the input model, accept
-or edit the output directory, and a notification reports how many files landed where; **Open** jumps
+Start from either side of the transformation:
+
+- Right-click a `*.crete2t.hbs` specification → **Crete2T: Generate from this Specification…**, then pick
+  the input model.
+- Right-click a `*.crete` model → **Crete2T: Generate from this Model…**: the model is read first, and the
+  picker offers only the specifications that declare one of its concepts — `tv.featuremodel.crete` offers
+  `fm2treeview` and `fm2html`, and nothing else; a model no specification claims gets a refusal that names
+  what each one was waiting for.
+
+Accept or edit the output directory, and a notification reports how many files landed where; **Open** jumps
 straight to the result. A model that does not validate stops the run, naming the first problem in the
 notification and listing the rest in the **Crete2T** output channel. The engine runs inside the extension
 host, so neither Node nor `crete2t` needs to be on your `PATH`.

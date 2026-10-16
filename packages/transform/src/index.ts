@@ -5,11 +5,21 @@ export {
     loadTemplateSpecFile,
     loadTemplates,
     loadTemplatesFromDir,
+    parseSpec,
     parseTemplateSpec,
+    readSpecMeta,
     TEMPLATE_SUFFIX,
+    type SpecMeta,
     type TemplateDeclaration,
     type Templates
 } from './templates.js';
+export {
+    conceptNames,
+    suitableSpecs,
+    suitability,
+    unsuitableReason,
+    type Suitability
+} from './suitability.js';
 export { loadCreteModel, loadModel, type Builtin, type ModelLoadResult } from './model.js';
 export {
     assertValidated,

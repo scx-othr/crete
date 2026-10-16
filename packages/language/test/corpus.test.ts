@@ -58,10 +58,12 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    // 560 = the thirteen example files (incl. the feature-modelling pair written for the tool paper);
-    // the kernel contributes no references here because it is
-    // registered as a built-in instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (560)', async () => {
+    // 562 = the thirteen example files (incl. the feature-modelling pair written for the tool paper).
+    // It was 560 before the Mermaid target: `diagramType` in `er.crete` adds one concept reference and
+    // one `:ofType core.string` clause target.
+    // The kernel contributes no references here because it is registered as a built-in instead of being
+    // built as part of the set (see the kernel test below).
+    it('produces the expected resolved-reference fingerprint (562)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -73,7 +75,7 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(560);
+        expect(refs).toBe(562);
     });
 });
 

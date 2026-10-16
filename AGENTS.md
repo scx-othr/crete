@@ -75,13 +75,13 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
 | `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the Crete2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
-| `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
+| `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `readSpecMeta`/`suitableSpecs` (which specification fits which model, see *Specifications declare what they transform*), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
 | `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, the only source of truth for `crete.core`, exported as the subpath `crete-language/builtins/crete.crete` so consumers resolve it through the dependency graph. `packages/extension` copies it into its own gitignored `builtins/` (a VSIX can only carry files from inside the extension folder, and `contributes.*` paths are declarative); nothing else copies it. It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
 | `packages/extension/` | The VS Code extension: client (`src/extension/main.ts` — starts the server, pushes built-in contributions, registers the **Crete2T action**) and server (`src/language/main.ts`). `src/extension/generate-command.ts` holds that action and depends on `crete-transform`, because the action runs the engine in process; `tsconfig.json` references `../transform/tsconfig.src.json` so `tsc -b` builds the engine before type-checking the action — which means the engine's `out/` must exist: `npm run build` at the root orders that correctly, but `tsc -b` trusts a stale `.tsbuildinfo` over missing outputs, so `npm run build -w packages/extension` alone fails after someone deletes `packages/transform/out` by hand (`npm run build:clean` in that workspace removes the tsbuildinfo too, which is why `clean` is the way to wipe it) |
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | Thirteen metamodel and model files (seven declare types, six instantiate them), all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification) and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `example/` | Thirteen metamodel and model files (seven declare types, six instantiate them), all importing `crete.core` **without a path**, plus four template specifications over three targets — `sql/er2sql.crete2t.hbs` (ER→SQL), `mermaid/er2mermaid.crete2t.hbs` + `mermaid/fm2treeview.crete2t.hbs` (the Mermaid target) and `html/fm2html.crete2t.hbs` (feature model → a self-contained HTML configuration dialog; all added for the tool paper: the same models, different projections) — and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
 | `agents/skills/` | Six agent skills in Agent Skills format (`<name>/SKILL.md`): `crete-metamodel-authoring`, `crete-model-authoring`, `crete2t-authoring`, `crete2t-execution`, `crete-interpreter-authoring`, `crete-interpreter-execution`. Loaded through `.pi/settings.json` (`"skills": ["../agents/skills"]` — Pi's conventional directory is `.agents/skills`, so the setting is what makes this one visible). See *Agent skills* |
 
 ## How to add a well-formedness rule
@@ -217,17 +217,22 @@ Handlebars. API:
   **registry** install (`npm i -g crete-transform`) cannot work until `crete-language` is published: npm
   does not implement the `workspace:` protocol (still open as npm/cli#8845, and a newer npm does not
   change that), so the dependency stays the plain name+version match that workspaces resolve locally.
-- **In the editor** (`packages/extension/src/extension/generate-command.ts`): right-click a
-  `*.crete2t.hbs` specification in the Explorer or in the editor (`contributes.menus` gates on
-  `resourceFilename =~ /\.crete2t\.hbs$/`), pick the input model from the workspace's `.crete` files, type
-  the output directory, and a notification reports what landed where. Choices worth knowing before
-  changing it:
+- **In the editor** (`packages/extension/src/extension/generate-command.ts`): two actions, one per side of
+  the transformation. **Crete2T: Generate from this Specification…** on a `*.crete2t.hbs` file
+  (`contributes.menus` gates on `resourceFilename =~ /\.crete2t\.hbs$/`) asks which workspace model to
+  transform; **Crete2T: Generate from this Model…** on a `*.crete` file (`resourceExtname == .crete`) reads
+  the model first and offers only the specifications that fit it (see *Specifications declare what they
+  transform*). Both then ask for an output directory and a notification reports what landed where. Choices
+  worth knowing before changing it:
   - The engine runs **in process**, not as a `crete2t` child process — no `PATH` or Node assumptions and
     a failed validation comes back as an object to format instead of an exit code to reconstruct. Cost: a
     second Langium instance and ~2 MB of Langium + Handlebars in the client bundle.
   - The output directory is an **input box, not a folder picker** — a dialog cannot create a directory, and
-    the point of the default (`<spec folder>/out`) is that it does not exist yet. A relative answer
-    resolves against the specification's folder.
+    the point of the default (`out` next to the model, from either side) is that it does not exist yet. A
+    relative answer resolves against that folder.
+  - The model is read **once**, before anything is picked, and the same artifacts go into `generate`: the
+    model-side action needs the resolved types to answer "which specifications fit", and re-loading for the
+    render would parse the whole metamodel chain twice.
   - `generate` is pure, so the target paths are known before anything is written: existing files are
     confirmed **modal-ly first**, and declining writes nothing. Do not move that check after the write loop.
   - `crete.core` comes from the kernel *this extension contributes* (`context.asAbsolutePath('builtins/…')`),
@@ -238,6 +243,39 @@ Handlebars. API:
   - The dialog choreography has **no automated test** (there is no `@vscode/test-electron` harness, and
     mocking `vscode` would test the mock); the engine path it drives is the one `packages/transform/test/`
     covers end to end. Verify interactively with F5 — see *Testing*.
+
+**Specifications declare what they transform.** `{{#model <concept>}}` is a *declaration*, not a block: no
+closing tag, read off the source by `parseSpec` **before** the templates are split (so it can sit between the
+header comment and the first template), repeatable, and ignored inside `{{!-- … --}}`. It reaches
+`Templates.models` and is what makes the model-side action possible: `suitability(meta, model)` (and
+`suitableSpecs(model, files)`) call `conceptNames`, which walks the loaded model and collects the bare **and**
+qualified names of every artifact's concept — a model fits when *any* artifact at any depth carries a declared
+concept, matched as `name === declared || name.endsWith('.' + declared)`. Notes that matter: `readSpecMeta`
+reads only metadata and returns `models: []` for a specification that fails to parse, so one broken file cannot
+hide the others from the picker (the failure still surfaces when that specification is loaded); a specification
+that declares **nothing** is offered for every model, which keeps pre-declaration specifications reachable; and
+the **CLI applies no filter at all** — typing `crete2t model.crete -t spec.hbs` is already a decision. Tests:
+`packages/transform/test/suitability.test.ts`, including the matrix that sorts the four corpus specifications
+over the models they were written for (`shop.classmodel.crete` and `featuremodel.crete` fit none).
+
+**A target can generate behaviour, not just text.** `example/html/fm2html.crete2t.hbs` renders a feature model
+into a dependency-free HTML configuration dialog: each feature becomes an `<li>` carrying the model's facts as
+`data-feature` / `data-parent` / `data-mandatory` / `data-requires` / `data-excludes` attributes, and the page's
+script enforces them while the user selects (transitive `requires` closure, refusal naming the clause that
+refused, unavailable features disabled with that clause as the tooltip). The pattern to copy is the *marker
+pair*: the DOM-free half of the generated script sits between `/*--logic-start--*/` and `/*--logic-end--*/`,
+which lets `packages/transform/test/feature-config.test.ts` extract those rules **from the generated file** and
+run them in `node:vm` — the assertions test the source the browser executes, not a re-typed copy. The DOM wiring
+itself was verified in headless Chromium (`chrome-headless-shell --headless --dump-dom` on a copy of the page
+with a script that performs the clicks and writes the results into `document.title`). Two facts this target
+needed: HTML's whitespace-insensitivity means the trimming rules of *Whitespace* above do not apply at all,
+and a tree node learns its place from a partial hash carried down the recursion
+(`{{> featureList this parentName=name}}`, then `{{> featureNode this parentName=../parentName}}` inside the
+`{{#each}}`) — an *ancestor* partial's hash is **not** visible under a nested `{{#each}}`, so each level
+re-passes it. Name such a parameter something the adapter does not use: `parent`, `root`, `ast`, `name`,
+`concept`, `children` and `toString` are introspection properties of `artifactProxy`, and a partial hash
+called `parent` shadows the containing artifact **silently** (the merged hash wins over the proxy), which is
+how `data-parent` first appeared to work while reading the wrong thing.
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
 feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
@@ -267,10 +305,26 @@ Handlebars facts this rests on (all verified; each cost a debugging cycle):
   and pinned byte-for-byte by the ER→SQL benchmark — do not "tidy" a template without re-running it.
 - **Templates are trusted code** (like constraint bodies): `Handlebars.compile` uses `new Function`
   internally and is not `node:vm`-sandboxed.
+- **A query must not be passed as a helper argument.** `{{concat indent this.diagramType}}` resolves the
+  path to a *value*, and a query is a function, so it stringifies as the callable's source (`(…args) => {…}`)
+  instead of running it. Reach a query as a mustache path (`{{this.diagramType}}`) or a subexpression
+  (`{{#if (this.isNested)}}`); a helper may take strings, flags and clause lists. `{{concat indent name}}`
+  silently produced `undefined` too — inside `{{#each}}` a partial's hash params are one level up, so write
+  `{{../indent}}`. Both cases are pinned by `packages/transform/test/mermaid.test.ts`.
+- **`}}` immediately followed by `}` is one token.** A branch whose text begins with a closing brace —
+  Mermaid's left-side `}|` cardinality — must open with a space (`{{#if e.many}} }|{{else}} ||{{/if}`),
+  otherwise the lexer reads `}}}` and the template fails to compile.
 
 The Acceleo ER→SQL benchmark lives in `example/er.crete` (L1, the six Acceleo `[query]`s as `query`
-operations, `key` and `many` as **flags**), `example/university.er.crete` (L0 instance) and one specification,
+operations plus `diagramType` for the diagram target, `key` and `many` as **flags**),
+`example/university.er.crete` (L0 instance) and one specification,
 `example/sql/er2sql.crete2t.hbs`, asserted byte-for-byte by `packages/transform/test/er-to-sql.test.ts`.
+The same model and language also drive `example/mermaid/er2mermaid.crete2t.hbs` (`erDiagram`, which ignores
+`isTableRelationship` because a diagram has no use for relational decomposition), and the
+feature-modelling pair drives `example/mermaid/fm2treeview.crete2t.hbs` (Mermaid's `treeView-beta`, where
+containment becomes indentation and the flags and authored clauses become `##` description text) — both
+asserted byte-for-byte by `packages/transform/test/mermaid.test.ts`. Adding that target cost two
+specification files and one metamodel query; the engine, the CLI and the editor action did not change.
 Three modeling notes it pins down: an Ecore enum maps to a concept **plus its instances**
 (`attributeType integer`), because a `:ofType X` clause wants an *instance* of `X`; a reference sharing
 a concept's name (`end.entity`) shadows it in scope, so the clause target must be qualified
@@ -445,7 +499,7 @@ Still open at the lexical level:
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
 Each of these was checked against all thirteen `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 560) via the vitest suite in
+warning in `abcd.modules.crete`; resolved-reference fingerprint 562) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -509,16 +563,17 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all thirteen `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (560), and that the kernel itself validates standalone |
+| `test/corpus.test.ts` | golden corpus: builds all thirteen `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (562), and that the kernel itself validates standalone |
 | `test/builtins.test.ts` | the built-in mechanism as deployed: a fake LSP connection receives `crete/registerBuiltins`, the kernel loads from a `file:` URI, a document linked before the notification is re-linked afterwards, and the extension manifest still contributes the kernel it copies |
-| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `templates.test.ts` covers template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
+| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `mermaid.test.ts` the two Mermaid targets, `feature-config.test.ts` the HTML dialog (projection **and** the constraint logic extracted from the generated page), `suitability.test.ts` the `{{#model}}` declarations and which specification fits which model, `templates.test.ts` template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
 
-### Verifying the VS Code action by hand
+### Verifying the VS Code actions by hand
 
-There is no UI harness, so this is the regression check for `crete2t.generate`:
+There is no UI harness, so this is the regression check for both commands (`crete2t.generate` and
+`crete2t.generateFromModel`):
 
 1. `npm run build` (the action bundles `crete-transform`), then <kbd>F5</kbd> **Run Extension**.
 2. In the development window open `example/`, right-click `example/sql/er2sql.crete2t.hbs` →
@@ -526,9 +581,15 @@ There is no UI harness, so this is the regression check for `crete2t.generate`:
    Explorer and in the editor's context menu; the command palette works too, taking the specification from
    the active editor).
 3. Pick `university.er.crete`, accept the default output directory and confirm: a progress notification,
-   then *wrote 1 file to example/sql/out* with **Open** / **Show output**. `example/sql/out/` is covered by
-   the global `out/` ignore rule, so nothing pollutes the repository.
-4. Run it again — it should list `university.sql` as a collision and write nothing until **Overwrite**.
+   then *wrote 1 file to example/out* with **Open** / **Show output**. Any directory named `out` is covered
+   by the global ignore rule, so nothing pollutes the repository.
+4. Run it again — it should list the generated file as a collision and write nothing until **Overwrite**.
+4b. From the other side: right-click `example/tv.featuremodel.crete` → **Crete2T: Generate from this
+   Model…** — after *reading* the model, the picker offers exactly `fm2treeview` and `fm2html`, each
+   described as transforming `featureModel`; right-click `example/shop.classmodel.crete` and the action
+   reports that no specification declares a concept the model has, naming what each one waits for, with
+   **Show all specifications** as the escape hatch. Right-clicking `example/featuremodel.crete` (a
+   metamodel, not an instance of itself) must show the same refusal.
 5. Failure path: copy `example/university.er.crete` to `example/broken.er.crete`, add
    `attribute oops :ofType nowhere` inside one entity, and generate from it — the notification names the
    first problem, the **Crete2T** output channel lists them all, and nothing is written. Delete the copy.

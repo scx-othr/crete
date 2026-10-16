@@ -5,9 +5,11 @@ description: Write or edit a Crete2T model-to-text specification — a *.crete2t
 
 # Authoring a Crete2T specification
 
-One file, declared templates, read top to bottom — the Acceleo `.mtl` shape. Reference implementation:
-`example/sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, asserted byte-for-byte by
-`packages/transform/test/er-to-sql.test.ts`). Rationale: `docs/crete2t.md`.
+One file, declared templates, read top to bottom — the Acceleo `.mtl` shape. Reference
+implementations, all in `example/`: `sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, byte-for-byte by
+`er-to-sql.test.ts`), `mermaid/er2mermaid.crete2t.hbs` and `mermaid/fm2treeview.crete2t.hbs` (Mermaid
+targets, `mermaid.test.ts`), and `html/fm2html.crete2t.hbs`, which generates a *working* configuration
+dialog (`feature-config.test.ts`). Rationale: `docs/crete2t.md`.
 
 ```hbs
 {{!-- Header text outside declarations is never output — explain the transformation here. --}}
@@ -28,6 +30,10 @@ CREATE TABLE {{name}} (
 
 - Suffix **`.crete2t.hbs`**. Each `{{#template name}} … {{/template}}` becomes a partial; the template
   named `main` is the entry (`entryName` / `--entry` picks another).
+- **Declare what you transform**, once per concept, outside the templates: `{{#model featureModel}}`. It has
+  no closing tag, is read before the templates are split, and is what the editor's *Generate from this
+  Model…* action filters on — a model fits when any artifact in it carries that concept. No declaration means
+  "offered for every model"; the CLI ignores declarations entirely.
 - Declarations do **not** nest, must balance, and are ignored inside `{{!-- … --}}` comments. An
   unbalanced or duplicated declaration is a load-time error, not silent truncation.
 - One template per file still works (a declaration-free file is a single partial named after the file);
@@ -62,7 +68,13 @@ call:
 {{#if (e.hasKey)}}       {{!✓ subexpression → the boolean }}
 {{#if e.hasKey}}         {{!✗ always true — the function object }}
 {{ hasKey e }}           {{!✗ Missing helper: hasKey }}
+{{concat ind e.sqlType}} {{!✗ stringifies the callable's source into the output }}
 ```
+
+The last form is the silent one: **a query passed as a helper argument is resolved to its function value, not
+run**, so the generated file contains the adapter's source. Reach a query through a mustache path or a
+subexpression, and pass only strings, flags and lists to helpers. Related: inside `{{#each}}` a partial's
+`key=value` params are one context level up, so `{{indent}}` there is `undefined` — write `{{../indent}}`.
 
 ## Multi-file output
 
@@ -86,6 +98,10 @@ Handlebars is whitespace-significant. Four facts cover a specification:
 `{{#each}}` has **no** `separator` option: `{{#unless @last}}, {{/unless}}` inside the loop.
 Templates run with `{ noEscape: true }` — no HTML escaping.
 
+For a target whose lines *are* the structure (Mermaid's indentation-based `treeView-beta`, line-per-column
+output), write one template line per output line and terminate each with `{{newline}}` instead of threading
+`~` through nested tags — see `example/mermaid/fm2treeview.crete2t.hbs`, whose whole recursion is one line.
+
 ## Traps
 
 - **A reference that shares its concept's name shadows it.** `end.entity` in scope means a clause target
@@ -94,12 +110,43 @@ Templates run with `{ noEscape: true }` — no HTML escaping.
   `:ofType X` clause wants an *instance* of `X`.
 - `hasElements`, not truthiness: an empty array is truthy in Handlebars.
 - Dynamic dispatch is `{{> (kindOf this)}}` — a subexpression naming the partial.
+- **Do not name a partial parameter `parent`, `root`, `ast`, `name`, `concept`, `children` or
+  `toString`.** Those are `artifactProxy` introspection properties, and a partial hash silently shadows
+  them. Carry a tree node's place down as `parentName`, not `parent`.
+- A partial's hash is visible in that partial's own body, **not** from inside a nested `{{#each}}` two
+  levels up: re-pass it at every level (`{{> featureNode this parentName=../parentName}}`).
+- `{{#if x}}}` is **one** `}}}` token, not `}}` + `}`. A branch whose text starts with a closing brace —
+  Mermaid's left-side `}|` cardinality — must open with a space: `{{#if e.many}} }|{{else}} ||{{/if}}`
+  (whitespace between Mermaid tokens is insignificant).
 
 ## Check it
 
 ```bash
 npx crete2t example/university.er.crete -t example/sql -o /tmp/out && cat /tmp/out/*.sql
+
+# other targets on the same models (no engine change was needed to add them)
+npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
+npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
+npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o /tmp/out
+open /tmp/out/Television.html        # the HTML target is a page you click in
 ```
+
+## Generating behaviour, not just text
+
+`example/html/fm2html.crete2t.hbs` is the pattern to copy when the target should *do* something:
+
+- Emit the model's facts as `data-*` attributes on the elements they belong to
+  (`data-feature`, `data-parent`, `data-mandatory`, `data-requires`, `data-excludes`), so the markup carries
+  the model instead of a re-drawn copy of it.
+- Write the behaviour over those attributes, not over the model: the generated page enforces the clauses
+  (transitive `requires` closure, refusal naming the clause that refused, unavailable features disabled with
+  that clause as the tooltip).
+- Keep the DOM-free half of that script between `/*--logic-start--*/` and `/*--logic-end--*/` markers, and
+  extract it in a test (`feature-config.test.ts` does exactly that, running the rules from the *generated*
+  file in `node:vm`) — that way the assertions test what the browser runs. Verify the DOM wiring separately
+  in headless Chromium: copy the page, append a script that performs the clicks and writes the results into
+  `document.title`, then `chrome-headless-shell --headless --dump-dom page.html | grep title`.
+- HTML is whitespace-insensitive, so none of the `~` rules above apply; write ordinary nested markup.
 
 The model must validate or the run stops with exit 1 and nothing written. For anything you keep, add a
 test in `packages/transform/test/` that compares the generated file byte-for-byte — that is how

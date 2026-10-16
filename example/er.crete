@@ -101,6 +101,22 @@ core.package crete {
                         : 'varchar(255)';
                 }}
             }
+
+            // The attribute label a *diagram* target prints. Mermaid's `erDiagram`
+            // attribute line is `type name [key]` and its type is a bare word, so the
+            // SQL rendering's `varchar(255)` cannot be reused. Deriving it belongs to
+            // the language like `sqlType` does, not to a template: the second output
+            // target therefore costs one query here and one specification file there,
+            // and no change to the engine.
+            core.query diagramType :ofType core.string {
+                body = {{
+                    const t = self.type ? self.type.name : '';
+                    return t === 'integer' ? 'int'
+                        : t === 'double' ? 'double'
+                        : t === 'booleanType' ? 'boolean'
+                        : 'string';
+                }}
+            }
         }
 
         // The value domain of an attribute's `type` clause, standing in for the Ecore

@@ -27,6 +27,8 @@
 
 --}}
 
+{{#model entity}}
+
 {{#template main}}
 {{#file (concat this.name ".sql")}}
 {{#each (childrenOf this "entity")}}{{> generateEntity}}{{newline}}{{/each~}}

@@ -1,0 +1,281 @@
+{{!--
+  Feature model → HTML feature-configuration dialog — the flagship output target of the
+  running example (`example/featuremodel.crete`, `example/tv.featuremodel.crete`).
+
+  Unlike the SQL and Mermaid targets, this one generates behaviour as well as text: the
+  produced `Television.html` is a self-contained, dependency-free dialog in which a user
+  picks features, mandatory ones are fixed, and the `requires` / `excludes` clauses are
+  enforced while selecting. Open it in a browser; nothing is fetched and nothing is served.
+
+  The split between model, language and specification is what the target is here to show:
+
+    * the tree, the modality of each feature and its cross-tree constraints come from the
+      model, through the adapter — they are emitted as `data-*` attributes on each `<li>`,
+      so the generated markup carries the model rather than a copy of its shape;
+    * the constraint semantics (a selection must contain the transitive closure of its
+      `requires`, no selected feature may `exclude` another, and a feature is unavailable
+      when choosing it would break either rule) is feature-model logic, so it is written
+      once in this specification as JavaScript and runs over the attributes — the language
+      declares the clauses but prescribes no enforcement, which is the gap a generated
+      artifact fills;
+    * the pure half of that logic sits between the `logic-start` / `logic-end` markers and
+      touches no DOM, which is what lets `packages/transform/test/feature-config.test.ts`
+      extract it from the generated file and run the propagation rules as a unit test.
+
+  HTML, unlike Mermaid or SQL, is whitespace-insensitive, so this specification does not
+  fight the trimming rules at all: templates are written as ordinary nested markup and the
+  only `newline` uses are where output readability matters.
+--}}
+
+{{#model featureModel}}
+
+{{#template main}}
+{{#file (concat this.name ".html")}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}} — feature configuration</title>
+<style>
+:root { --line: #d8dee6; --ink: #14181f; --muted: #61708a; --accent: #1f5eff; --bad: #c62828; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2rem 1rem; background: #eef1f5; color: var(--ink);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.dialog { max-width: 41rem; margin: 0 auto; background: #fff; border: 1px solid var(--line);
+          border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 31, .08); overflow: hidden; }
+header { padding: 1.1rem 1.4rem .9rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; }
+.hint { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; }
+.content { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.tree-pane { padding: 1.1rem 1.4rem; border-right: 1px solid var(--line); }
+.summary-pane { padding: 1.1rem 1.4rem; background: #fafbfd; }
+h2 { margin: 0 0 .6rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em;
+     color: var(--muted); font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; }
+li ul { margin-left: 1.35rem; padding-left: .65rem; border-left: 1px solid var(--line); }
+li { margin: .18rem 0; }
+label { display: flex; align-items: baseline; gap: .45rem; cursor: pointer; }
+input { margin: 0; transform: translateY(1px); accent-color: var(--accent); }
+.name { font-weight: 500; }
+.mod { color: var(--muted); font-size: .78rem; }
+li.fixed label { cursor: default; color: var(--ink); }
+li.unavailable label { color: #9aa5b5; cursor: not-allowed; }
+li.conflict > label .name { color: var(--bad); }
+li.conflict { background: #fdecec; border-radius: 4px; }
+.reason { display: block; margin-left: 1.4rem; color: var(--bad); font-size: .78rem; }
+#selected li { font-size: .88rem; padding: .12rem 0; }
+#selected li .mod { margin-left: .3rem; }
+#status { margin: .9rem 0 0; padding: .5rem .65rem; border-radius: 6px; font-size: .85rem; }
+#status.ok { background: #e8f5e9; color: #1b5e20; }
+#status.bad { background: #fdecec; color: var(--bad); }
+footer { padding: .75rem 1.4rem; border-top: 1px solid var(--line); color: var(--muted);
+         font-size: .74rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95em; }
+</style>
+</head>
+<body>
+<main class="dialog">
+<header>
+<h1>{{name}}</h1>
+<p class="hint">Choose the features this configuration should contain. Fixed features belong to every
+configuration; cross-tree constraints are enforced as you select.</p>
+</header>
+<div class="content">
+<section class="tree-pane">
+<h2>Feature tree</h2>
+<form id="config">
+{{> tree this}}
+</form>
+</section>
+<section class="summary-pane">
+<h2>Configuration</h2>
+<ul id="selected"></ul>
+<p id="status"></p>
+</section>
+</div>
+<footer>Generated by <code>fm2html.crete2t.hbs</code> from the <code>{{name}}</code> feature model.</footer>
+</main>
+<script>
+/*--logic-start--*/
+// Feature-model constraint logic. Pure: it takes the feature list and a selection and returns a new
+// selection or a refusal. No DOM here, which is what lets a node test run these rules directly.
+//   features: [{ name, parent, mandatory, requires: [], excludes: [] }]
+function fmIndex(features) {
+  return new Map(features.map(f => [f.name, f]));
+}
+function fmRequires(by, name) {
+  return (by.get(name) || {}).requires || [];
+}
+// The selection plus everything it needs, transitively.
+function fmClosure(features, selected) {
+  const by = fmIndex(features);
+  const out = new Set(selected.filter(n => by.has(n)));
+  let frontier = [...out];
+  while (frontier.length) {
+    const next = [];
+    for (const n of frontier) {
+      for (const r of fmRequires(by, n)) {
+        if (!out.has(r) && !next.includes(r)) { next.push(r); }
+      }
+    }
+    for (const r of next) { out.add(r); }
+    frontier = next;
+  }
+  return [...out];
+}
+// Everything wrong with a selection: a missing requirement, an excluded feature chosen.
+function fmConflicts(features, selected) {
+  const by = fmIndex(features);
+  const have = new Set(selected);
+  const bad = [];
+  for (const n of selected) {
+    for (const r of (by.get(n) || {}).requires || []) {
+      if (!have.has(r)) { bad.push({ feature: n, kind: 'requires', other: r }); }
+    }
+    for (const e of (by.get(n) || {}).excludes || []) {
+      if (have.has(e)) { bad.push({ feature: n, kind: 'excludes', other: e }); }
+    }
+  }
+  return bad;
+}
+function fmAncestors(features, name) {
+  const by = fmIndex(features);
+  const chain = [];
+  let p = (by.get(name) || {}).parent;
+  while (p) { chain.push(p); p = (by.get(p) || {}).parent; }
+  return chain;
+}
+// Toggle `name`. Turning on adds the transitive requirements and is refused when the result would
+// break a constraint, or when a chosen feature excludes something needed. Turning off is refused
+// while a chosen feature needs it, and otherwise takes the choices below it with it.
+function fmToggle(features, selected, name, on) {
+  const by = fmIndex(features);
+  const f = by.get(name);
+  if (!f || f.mandatory) { return { selected, refused: true, reason: name + ' is fixed' }; }
+  if (on) {
+    if (selected.includes(name)) { return { selected }; }
+    const missing = fmAncestors(features, name).find(a => !selected.includes(a));
+    if (missing) { return { selected, refused: true, reason: 'choose ' + missing + ' first' }; }
+    const wanted = fmClosure(features, [...selected, name]);
+    const bad = fmConflicts(features, wanted);
+    if (bad.length) {
+      return { selected, refused: true, reason: bad[0].feature + ' ' + bad[0].kind + ' ' + bad[0].other };
+    }
+    return { selected: wanted, refused: false };
+  }
+  const needed = selected.filter(n => n !== name && fmRequires(by, n).includes(name));
+  if (needed.length) {
+    return { selected, refused: true, reason: name + ' is required by ' + needed.join(', ') };
+  }
+  const kept = selected.filter(n => n !== name);
+  const orphaned = kept.filter(n => fmAncestors(features, n)
+    .some(a => !(by.get(a) || {}).mandatory && !kept.includes(a)));
+  if (orphaned.length) {
+    return { selected: fmClosure(features, kept.filter(n => !orphaned.includes(n))),
+             refused: false, reason: 'removed ' + orphaned.join(', ') + ' with it' };
+  }
+  return { selected: kept, refused: false };
+}
+// Why a feature cannot be chosen right now, or null when it can — the dialog shows this as the
+// disabled checkbox's tooltip and as the refusal message.
+function fmUnavailable(features, selected, name) {
+  const res = fmToggle(features, selected, name, true);
+  return res.refused ? res.reason : null;
+}
+/*--logic-end--*/
+
+const form = document.getElementById('config');
+const nodes = [...form.querySelectorAll('li[data-feature]')];
+const features = nodes.map(li => ({
+  name: li.dataset.feature,
+  parent: li.dataset.parent || null,
+  mandatory: li.hasAttribute('data-mandatory'),
+  requires: (li.dataset.requires || '').split(' ').filter(Boolean),
+  excludes: (li.dataset.excludes || '').split(' ').filter(Boolean)
+}));
+const byName = new Map(nodes.map(li => [li.dataset.feature, li]));
+let selected = features.filter(f => f.mandatory).map(f => f.name);
+selected = fmClosure(features, selected);
+
+function render(refusal) {
+  const have = new Set(selected);
+  for (const li of nodes) { li.classList.remove('conflict'); }
+  for (const f of features) {
+    const li = byName.get(f.name);
+    const box = li.querySelector('input');
+    const old = li.querySelector('.reason');
+    if (old) { old.remove(); }
+    box.checked = have.has(f.name);
+    li.classList.toggle('fixed', f.mandatory);
+    const blocked = f.mandatory ? null : fmUnavailable(features, selected, f.name);
+    li.classList.toggle('unavailable', !!blocked && !box.checked);
+    box.disabled = f.mandatory || (!!blocked && !box.checked);
+    box.title = blocked || '';
+  }
+  for (const c of fmConflicts(features, selected)) {
+    byName.get(c.feature).classList.add('conflict');
+  }
+  const list = document.getElementById('selected');
+  list.innerHTML = '';
+  for (const f of features.filter(f => have.has(f.name))) {
+    const li = document.createElement('li');
+    li.textContent = f.name;
+    if (f.mandatory) {
+      const tag = document.createElement('span');
+      tag.className = 'mod';
+      tag.textContent = 'mandatory';
+      li.appendChild(tag);
+    }
+    list.appendChild(li);
+  }
+  const bad = fmConflicts(features, selected);
+  const status = document.getElementById('status');
+  // A refusal is bad news even when the selection itself is consistent — the user asked, and the
+  // model said no.
+  status.className = bad.length || refusal ? 'bad' : 'ok';
+  status.textContent = refusal
+    ? refusal
+    : bad.length
+      ? bad.length + ' unsatisfied constraint' + (bad.length > 1 ? 's' : '')
+      : selected.length + ' features selected — configuration is consistent';
+}
+
+form.addEventListener('change', ev => {
+  const li = ev.target.closest('li[data-feature]');
+  if (!li) { return; }
+  const res = fmToggle(features, selected, li.dataset.feature, ev.target.checked);
+  if (res.refused) {
+    ev.target.checked = !ev.target.checked;
+    render(res.reason);
+    return;
+  }
+  selected = res.selected;
+  render(res.reason);
+});
+
+render();
+</script>
+</body>
+</html>
+{{/file}}
+{{/template}}
+
+{{#template tree}}<ul>
+{{> featureList this}}
+</ul>{{/template}}
+
+{{!-- parentName arrives through the partial hash of whoever recursed into this feature, so a feature
+      never has to look up its own place in the tree; the root call leaves it empty. The name is not
+      `parent`: the adapter exposes `parent` as the containing artifact, and a partial hash would shadow
+      it silently. --}}
+{{#template featureNode}}<li data-feature="{{name}}"{{#if parentName}} data-parent="{{parentName}}"{{/if}}{{#if mandatory}} data-mandatory{{/if}}{{#if (hasElements requires)}} data-requires="{{#each requires}}{{this.name}}{{#unless @last}} {{/unless}}{{/each}}"{{/if}}{{#if (hasElements excludes)}} data-excludes="{{#each excludes}}{{this.name}}{{#unless @last}} {{/unless}}{{/each}}"{{/if}}>
+<label><input type="checkbox"{{#if mandatory}} checked disabled{{/if}}> <span class="name">{{name}}</span> <span class="mod">{{#if mandatory}}fixed{{else}}optional{{/if}}</span></label>
+{{#if (hasElements feature)}}
+<ul>
+{{> featureList this parentName=name}}
+</ul>
+{{/if}}
+</li>
+{{/template}}
+
+{{#template featureList}}{{#each (childrenOf this "feature")}}{{> featureNode this parentName=../parentName}}{{/each}}{{/template}}

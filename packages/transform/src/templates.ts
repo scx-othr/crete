@@ -33,11 +33,26 @@ export interface TemplateDeclaration {
     body: string;
 }
 
+/** What a specification says about itself, beside its templates. */
+export interface SpecMeta {
+    /** The specification file these declarations were read from. */
+    file: string;
+    /**
+     * Concept names this specification consumes, from `{{#model X}}` declarations. A model is
+     * *suitable* for the specification if any artifact in it is typed by one of these concepts
+     * (see `suitability.ts`). An empty list means the specification does not say, and every model
+     * is offered — specifications written before declarations existed keep working.
+     */
+    models: string[];
+}
+
 export interface Templates {
     /** The entry template source; its top-level context is the model artifact. */
     entry: string;
     /** Every declared (or file-named) template, reachable as `{{> name}}`. */
     partials: Record<string, string>;
+    /** The concept names declared with `{{#model X}}` — what this specification transforms. */
+    models: string[];
 }
 
 /**
@@ -53,13 +68,29 @@ export interface Templates {
  * the usual whitespace rules (standalone lines, `~`) apply *inside* a body.
  */
 export function parseTemplateSpec(source: string, fileName = '<template>'): TemplateDeclaration[] {
+    return parseSpec(source, fileName).declarations;
+}
+
+/**
+ * Split a specification into its template declarations and its `{{#model X}}` metadata.
+ *
+ * A `{{#model X}}` line is a *declaration*, not a block: it has no closing tag, it is removed from the
+ * source before any body is cut, and it may appear anywhere outside a template body — conventionally
+ * between the header comment and the first template. Repeating it declares several suitable concepts.
+ */
+export function parseSpec(source: string, fileName = '<template>'): { declarations: TemplateDeclaration[]; models: string[] } {
+    const models: string[] = [];
+    // Metadata first: it is stripped so a `{{#model}}` line can sit between the header comment and
+    // the templates without becoming content of either.
+    const stripped = source.replace(/\{\{!--[\s\S]*?--\}\}|\{\{#model\s+([A-Za-z_][\w.]*)\s*\}\}[ \t]*\r?\n?/g,
+        (whole, name: string | undefined) => (name ? (models.push(name), '') : whole));
     // One linear scan: comment | opening declaration | closing declaration.
     const token = /\{\{!--[\s\S]*?--\}\}|\{\{#template\s+([A-Za-z_][\w-]*)\s*\}\}|\{\{[\/]template\s*\}\}/g;
     const declarations: TemplateDeclaration[] = [];
     let name = '';
     let bodyStart = -1;
     let match: RegExpExecArray | null;
-    while ((match = token.exec(source)) !== null) {
+    while ((match = token.exec(stripped)) !== null) {
         if (match[0].startsWith('{{!--')) continue;
         if (match[1]) {
             if (bodyStart >= 0) throw new Error(`${fileName}: template "${name}" is missing its {{/template}}`);
@@ -68,7 +99,7 @@ export function parseTemplateSpec(source: string, fileName = '<template>'): Temp
         } else if (bodyStart < 0) {
             throw new Error(`${fileName}: {{/template}} without a matching {{#template name}}`);
         } else {
-            declarations.push({ name, body: trimDeclarationEdges(source.slice(bodyStart, match.index)) });
+            declarations.push({ name, body: trimDeclarationEdges(stripped.slice(bodyStart, match.index)) });
             bodyStart = -1;
         }
     }
@@ -77,7 +108,7 @@ export function parseTemplateSpec(source: string, fileName = '<template>'): Temp
     if (duplicated.length > 0) {
         throw new Error(`${fileName}: duplicate template declaration "${duplicated[0].name}"`);
     }
-    return declarations;
+    return { declarations, models: [...new Set(models)] };
 }
 
 /** Drop the line break right after `{{#template x}}` and the (possibly indented) line break before `{{/template}}`. */
@@ -92,7 +123,7 @@ function trimDeclarationEdges(body: string): string {
 export function loadTemplateSpecFile(file: string, entryName = 'main'): Templates {
     assertNotLegacy(file);
     const source = readFileSync(file, 'utf8');
-    const declarations = parseTemplateSpec(source, file);
+    const { declarations, models } = parseSpec(source, file);
     const partials: Record<string, string> = {};
     if (declarations.length === 0) {
         // A plain single-template file: the file's base name is the template name.
@@ -100,7 +131,7 @@ export function loadTemplateSpecFile(file: string, entryName = 'main'): Template
     } else {
         for (const d of declarations) partials[d.name] = d.body;
     }
-    return selectEntry(partials, entryName, file);
+    return { ...selectEntry(partials, entryName, file), models };
 }
 
 /**
@@ -110,20 +141,22 @@ export function loadTemplateSpecFile(file: string, entryName = 'main'): Template
  */
 export function loadTemplatesFromDir(dir: string, entryName = 'main'): Templates {
     const partials: Record<string, string> = {};
+    const models: string[] = [];
     const entries = readdirSync(dir);
     for (const file of entries.filter(f => f.endsWith(TEMPLATE_SUFFIX))) {
         const source = readFileSync(join(dir, file), 'utf8');
-        const declarations = parseTemplateSpec(source, file);
-        if (declarations.length === 0) {
+        const spec = parseSpec(source, file);
+        models.push(...spec.models);
+        if (spec.declarations.length === 0) {
             partials[templateName(file)] = source;
         } else {
-            for (const d of declarations) partials[d.name] = d.body;
+            for (const d of spec.declarations) partials[d.name] = d.body;
         }
     }
     if (Object.keys(partials).length === 0) {
         for (const legacy of entries.filter(f => f.endsWith(LEGACY_SUFFIX))) assertNotLegacy(join(dir, legacy));
     }
-    return selectEntry(partials, entryName, dir);
+    return { ...selectEntry(partials, entryName, dir), models: [...new Set(models)] };
 }
 
 /** Load templates from a specification file *or* a directory of them. */
@@ -131,6 +164,28 @@ export function loadTemplates(path: string, entryName = 'main'): Templates {
     return statSync(path).isDirectory()
         ? loadTemplatesFromDir(path, entryName)
         : loadTemplateSpecFile(path, entryName);
+}
+
+/**
+ * Read only what a specification says about itself — its `{{#model X}}` declarations — without
+ * requiring an entry template. The editor uses this to offer a model the transformations that fit it
+ * before any of them is compiled, so one broken specification cannot hide the others.
+ */
+export function readSpecMeta(file: string): SpecMeta {
+    assertNotLegacy(file);
+    let source = '';
+    try {
+        source = readFileSync(file, 'utf8');
+    } catch {
+        return { file, models: [] };
+    }
+    // Metadata only: a specification that fails to parse is reported as "says nothing" here, and the
+    // failure surfaces when it is actually loaded.
+    try {
+        return { file, models: parseSpec(source, file).models };
+    } catch {
+        return { file, models: [] };
+    }
 }
 
 /** The template name a plain template file contributes: its base name without the suffix. */
@@ -149,7 +204,7 @@ function assertNotLegacy(file: string): void {
         + `${LEGACY_SUFFIX}: rename it to ${basename(file).slice(0, -LEGACY_SUFFIX.length)}${TEMPLATE_SUFFIX}`);
 }
 
-function selectEntry(partials: Record<string, string>, entryName: string, where: string): Templates {
+function selectEntry(partials: Record<string, string>, entryName: string, where: string): Omit<Templates, 'models'> {
     const entry = partials[entryName];
     if (entry === undefined) {
         throw new Error(`No entry template "${entryName}" found in ${where} (declared: ${Object.keys(partials).join(', ') || 'none'})`);
