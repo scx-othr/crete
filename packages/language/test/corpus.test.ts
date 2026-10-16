@@ -29,7 +29,7 @@ async function buildCorpus() {
 describe('example corpus (golden regression)', () => {
     it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(11);
+        expect(files).toHaveLength(13);
         expect(files).not.toContain('crete.crete');
     });
 
@@ -58,9 +58,10 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    // 530 = the eleven example files only; the kernel contributes no references here because it is
+    // 560 = the thirteen example files (incl. the feature-modelling pair written for the tool paper);
+    // the kernel contributes no references here because it is
     // registered as a built-in instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (530)', async () => {
+    it('produces the expected resolved-reference fingerprint (560)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -72,7 +73,7 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(530);
+        expect(refs).toBe(560);
     });
 });
 

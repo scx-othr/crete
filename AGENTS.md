@@ -81,7 +81,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | Eleven metamodels and example models, all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification) and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `example/` | Thirteen metamodel and model files (seven declare types, six instantiate them), all importing `crete.core` **without a path**, plus `sql/er2sql.crete2t.hbs` (the ER→SQL template specification) and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
 | `agents/skills/` | Six agent skills in Agent Skills format (`<name>/SKILL.md`): `crete-metamodel-authoring`, `crete-model-authoring`, `crete2t-authoring`, `crete2t-execution`, `crete-interpreter-authoring`, `crete-interpreter-execution`. Loaded through `.pi/settings.json` (`"skills": ["../agents/skills"]` — Pi's conventional directory is `.agents/skills`, so the setting is what makes this one visible). See *Agent skills* |
 
 ## How to add a well-formedness rule
@@ -168,7 +168,7 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
   `crete-language/builtins/crete.crete`, so the kernel it loads is always the one belonging to the
   parser it is linked against. Do not add another copy — expose the path instead.
   The kernel is **not** in `example/`, so no example can reach it by path — the corpus test building all
-  eleven example files with only the registry available is what proves the mechanism carries the whole
+  thirteen example files with only the registry available is what proves the mechanism carries the whole
   corpus.
 - **Caveats:** the built-in's own diagnostics are suppressed (`validation: false`) — it is trusted
   kernel code — which is why `test/corpus.test.ts` validates `packages/language/builtins/crete.crete`
@@ -444,8 +444,8 @@ Still open at the lexical level:
   `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked against all eleven `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 530) via the vitest suite in
+Each of these was checked against all thirteen `example/` files (0 errors, plus the one expected `@weak`
+warning in `abcd.modules.crete`; resolved-reference fingerprint 560) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -509,7 +509,7 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all eleven `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (530), and that the kernel itself validates standalone |
+| `test/corpus.test.ts` | golden corpus: builds all thirteen `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (560), and that the kernel itself validates standalone |
 | `test/builtins.test.ts` | the built-in mechanism as deployed: a fake LSP connection receives `crete/registerBuiltins`, the kernel loads from a `file:` URI, a document linked before the notification is re-linked afterwards, and the extension manifest still contributes the kernel it copies |
 | `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `templates.test.ts` covers template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
 
