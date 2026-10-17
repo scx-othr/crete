@@ -10,7 +10,7 @@ Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocab
 |---|---|---|
 | Home | Eclipse, Java | npm, TypeScript |
 | Language workbench | Xtext (+ Xcore) | Langium |
-| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `example/crete.crete`, user-editable, written in itself |
+| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `packages/language/builtins/crete.crete`, user-editable, written in itself |
 | Textual syntax for metamodels | Xcore (separate language) | the same language used everywhere |
 | Textual syntax for models | per-language grammar (Xtext) or generated/Sirius editor | free — the same syntax, at every ontological level |
 | Constraint language | none built in; OCL via OCLinEcore / EMF Validation | JavaScript in `{{ … }}`, declared inline |
@@ -73,7 +73,7 @@ Crete repeats the pattern with different materials:
 
 | | EMF | Crete |
 |---|---|---|
-| Kernel *declared* as | `Ecore.ecore` | `example/crete.crete` |
+| Kernel *declared* as | `Ecore.ecore` | `packages/language/builtins/crete.crete` |
 | Kernel *given meaning* by | hand-written Java bootstrap + `EcoreValidator` | `crete.langium` + `crete-scoping.ts` + `crete-validator.ts` |
 | Kernel *editable in itself*? | representable, not practically editable | yes — the file is an ordinary model, and the editor validates it |
 | Level above the kernel | *(none; Ecore is the top)* | `crete.crete` is itself validated as a model of itself |
@@ -129,7 +129,7 @@ That single line yields a named relation, its type restriction, its cardinality 
 
 ### 5.5 Constraints co-located with the constrained feature
 
-OCLinEcore is the real comparison point here, and it is close: invariants, pre/post conditions and derived-feature bodies can be written textually next to the feature and evaluated without Java code. Crete's difference is one of emphasis: constraints are children of the concept (or of the property, at domain level), with a `errorMessage` and an executable `body`, and `@weak` selects warning vs error severity. The trade-off is in §6.5.
+OCLinEcore is the real comparison point here, and it is close: invariants, pre/post conditions and derived-feature bodies can be written textually next to the feature and evaluated without Java code. Crete's difference is one of emphasis: constraints are children of the concept (or of the property, at domain level), with a `message` and an executable `body`, and `@weak` selects warning vs error severity. The trade-off is in §6.5.
 
 ---
 
@@ -146,6 +146,8 @@ OCLinEcore is the real comparison point here, and it is close: invariants, pre/p
 
 ### 6.4 Feature kinds
 `derived`, `transient`, `volatile`, `unsettable`, `derivedUnion`, `resolveProxies`, `changeable`, `ordered`, plus `EStringToStringMap` and wildcard types. Crete has cardinality and containment, nothing else.
+
+**`derived` is the one kind with a direct answer, through `query`.** An EMF derived feature stores nothing; its value is computed from other state by a generated getter or an OCLinEcore body. Crete covers the same ground with a `query` on the concept — `spec` in words, `body` in JavaScript — a named, stateless computation callable from validation and from Crete2T templates just as a derived getter is invoked, and inherited by subconcepts. What Crete does *not* reproduce is the machinery around EMF derived features: `eGet` notification and change tracking, and the `transient`/`volatile`/`unsettable` flags, which only mean something against the reflective runtime object layer it deliberately omits (§6.1).
 
 ### 6.5 A real constraint language
 JavaScript in `{{ … }}` is dynamically typed, has no static analysis, can throw, and is evaluated by `new Function` inside the language-server process — i.e. arbitrary code execution with no sandbox. OCL is typed, side-effect-free, tool-checked and standardized (OMG), and OCLinEcore integrates it with an actual optimizer/evaluator. For a teaching prototype the JS choice buys immediacy; it would not survive contact with untrusted models.

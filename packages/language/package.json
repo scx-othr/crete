@@ -9,7 +9,8 @@
     },
     "files": [
         "out",
-        "src"
+        "src",
+        "builtins"
     ],
     "main": "./out/index.js",
     "module": "./out/index.js",
@@ -17,7 +18,8 @@
         ".": {
             "types": "./out/index.d.ts",
             "default": "./out/index.js"
-        }
+        },
+        "./builtins/crete.crete": "./builtins/crete.crete"
     },
     "typesVersions": {
         "*": {

@@ -5,14 +5,17 @@ import { loadCreteModel, loadTemplates, generate } from '../src/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
+// The kernel lives with the language that interprets it, not among the examples.
+const kernelPath = resolve(here, '../../language/builtins/crete.crete');
+
 
 /**
  * The canonical Acceleo ER→SQL benchmark: an entity–relationship model rendered to a single
- * `university.sql`. This is the acceptance test for the whole M2T pipeline — it exercises, end to
+ * `university.sql`. This is the acceptance test for the whole Crete2T pipeline — it exercises, end to
  * end: containment navigation (`childrenOf`), callable queries on the adapter (`this.hasKey`,
  * `this.sqlType`, `this.oppositeEntities`, …), recursive partials with a threaded `prefix`
  * argument, nested attributes, many-to-many relationship tables, multi-file output via `{{#file}}`,
- * and a single-file template specification (`example/sql/er2sql.crete.hbs`, one `{{#template}}` block
+ * and a single-file template specification (`example/sql/er2sql.crete2t.hbs`, one `{{#template}}` block
  * per declaration) — so the byte-for-byte assertion pins the whitespace rules of a specification too.
  */
 const EXPECTED_SQL = `CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));
@@ -24,11 +27,11 @@ describe('ER → SQL (Acceleo benchmark)', () => {
     it('emits exactly the expected university.sql', async () => {
         const [, model] = await loadCreteModel(
             [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
-            [{ package: 'crete.core', resource: resolve(example, 'crete.crete') }]);
+            [{ package: 'crete.core', resource: kernelPath }]);
 
         expect(model.name).toBe('university');
 
-        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete.hbs'));
+        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs'));
         const files = generate(model, { entry, partials });
 
         expect([...files.keys()]).toEqual(['university.sql']);
@@ -38,8 +41,8 @@ describe('ER → SQL (Acceleo benchmark)', () => {
     it('renders every table on its own line', async () => {
         const [, model] = await loadCreteModel(
             [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
-            [{ package: 'crete.core', resource: resolve(example, 'crete.crete') }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete.hbs'));
+            [{ package: 'crete.core', resource: kernelPath }]);
+        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs'));
         const sql = generate(model, { entry, partials }).get('university.sql')!;
         const lines = sql.trim().split('\n');
         expect(lines).toHaveLength(4);

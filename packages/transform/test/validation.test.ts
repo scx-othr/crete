@@ -6,9 +6,11 @@ import { loadCreteModel, loadModel, generate, ModelValidationError } from '../sr
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
 const fixture = resolve(here, 'fixtures/broken.er.crete');
-const kernel = { package: 'crete.core', resource: resolve(example, 'crete.crete') };
+// The kernel lives with the language that interprets it, not among the examples.
+const kernel = { package: 'crete.core', resource: resolve(here, '../../language/builtins/crete.crete') };
 
-describe('M2T validation gate', () => {
+
+describe('Crete2T validation gate', () => {
     it('loadCreteModel accepts a valid model', async () => {
         const artifacts = await loadCreteModel(
             [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')], [kernel]);

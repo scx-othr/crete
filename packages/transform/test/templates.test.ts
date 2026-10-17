@@ -8,8 +8,10 @@ import { generate, loadCreteModel, loadTemplateSpecFile, loadTemplates, loadTemp
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
 const fixtures = resolve(here, 'fixtures');
-const spec = resolve(fixtures, 'spec', 'spec.crete.hbs');
-const kernel = { package: 'crete.core', resource: resolve(example, 'crete.crete') };
+const spec = resolve(fixtures, 'spec', 'spec.crete2t.hbs');
+// The kernel lives with the language that interprets it, not among the examples.
+const kernel = { package: 'crete.core', resource: resolve(here, '../../language/builtins/crete.crete') };
+
 const SPEC_SOURCE = readFileSync(spec, 'utf8');
 
 /** The university model, ready to render (validated, so `generate` accepts it). */
@@ -69,8 +71,16 @@ describe('loading templates', () => {
         expect(loadTemplatesFromDir(dir).entry.trim()).toBe('MODEL {{name}}');
     });
 
+    it('explains the rename when a specification still uses the pre-Crete2T suffix', () => {
+        const legacy = resolve(fixtures, 'legacy');
+        expect(() => loadTemplates(legacy))
+            .toThrowError(/Crete2T specifications use the \.crete2t\.hbs suffix — er2sql\.crete\.hbs/);
+        expect(() => loadTemplateSpecFile(resolve(legacy, 'er2sql.crete.hbs')))
+            .toThrowError(/rename .*er2sql\.crete2t\.hbs/);
+    });
+
     it('lets a plain file be the entry, and names what was declared when the entry is missing', () => {
-        expect(loadTemplateSpecFile(resolve(fixtures, 'templates', 'main.crete.hbs')).entry.trim()).toBe('MODEL {{name}}');
+        expect(loadTemplateSpecFile(resolve(fixtures, 'templates', 'main.crete2t.hbs')).entry.trim()).toBe('MODEL {{name}}');
         expect(() => loadTemplates(spec, 'nope')).toThrowError(/declared: main, row/);
     });
 });

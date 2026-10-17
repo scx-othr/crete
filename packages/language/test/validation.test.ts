@@ -140,32 +140,32 @@ describe('validation: reflexive & opposite', () => {
 
 describe('validation: custom constraints', () => {
     it('fires an error with the authored message when the body is falsy', async () => {
-        await fires('package p { concept C :extends type { constraint { errorMessage = "uppercase please"\n body = {{ self.name[0] === self.name[0].toUpperCase() }} } }\n C lowerName }', 'uppercase please');
+        await fires('package p { concept C :extends type { constraint { message = "uppercase please"\n body = {{ self.name[0] === self.name[0].toUpperCase() }} } }\n C lowerName }', 'uppercase please');
     });
     it('stays silent when the body holds', async () => {
-        await silent('package p { concept C :extends type { constraint { errorMessage = "uppercase please"\n body = {{ self.name[0] === self.name[0].toUpperCase() }} } }\n C Upper }');
+        await silent('package p { concept C :extends type { constraint { message = "uppercase please"\n body = {{ self.name[0] === self.name[0].toUpperCase() }} } }\n C Upper }');
     });
     it('downgrades a @weak constraint to a warning', async () => {
-        const d = await validateWithKernel('package p { concept C :extends type { @weak constraint { errorMessage = "weak msg"\n body = {{ false }} } }\n C x }');
+        const d = await validateWithKernel('package p { concept C :extends type { @weak constraint { message = "weak msg"\n body = {{ false }} } }\n C x }');
         expect(warnings(d)).toContainEqual(expect.stringContaining('weak msg'));
         expect(errors(d).filter(m => m.includes('weak msg'))).toHaveLength(0);
     });
     it('reports a throwing body as an evaluation failure, not a crash', async () => {
-        await fires('package p { concept C :extends type { constraint { errorMessage = "boom"\n body = {{ self.nope.deep }} } }\n C x }', 'failed to evaluate');
+        await fires('package p { concept C :extends type { constraint { message = "boom"\n body = {{ self.nope.deep }} } }\n C x }', 'failed to evaluate');
     });
     it('interrupts a looping body via the timeout instead of hanging', async () => {
-        await fires('package p { concept C :extends type { constraint { errorMessage = "loop"\n body = {{ var i = 0; while (true) { i = i + 1; } }} } }\n C x }', 'timed out');
+        await fires('package p { concept C :extends type { constraint { message = "loop"\n body = {{ var i = 0; while (true) { i = i + 1; } }} } }\n C x }', 'timed out');
     });
 });
 
 describe('validation: malformed constraint declarations (item 4)', () => {
     it('errors when the body is missing', async () => {
-        const d = await validateWithKernel('package p { concept C :extends type { constraint { errorMessage = "no body" } } }');
+        const d = await validateWithKernel('package p { concept C :extends type { constraint { message = "no body" } } }');
         expect(errors(d)).toContainEqual(expect.stringContaining('must declare a body'));
     });
-    it('warns when the errorMessage is missing', async () => {
+    it('warns when the message is missing', async () => {
         const d = await validateWithKernel('package p { concept C :extends type { constraint { body = {{ true }} } } }');
-        expect(warnings(d)).toContainEqual(expect.stringContaining('no errorMessage'));
+        expect(warnings(d)).toContainEqual(expect.stringContaining('no message'));
     });
 });
 
@@ -178,5 +178,37 @@ describe('validation: broken cross-references surface, not crash (item 7)', () =
         expect(msgs.some(m => m.includes('Could not resolve reference'))).toBe(true);
         // No generic internal-error diagnostic should be present.
         expect(msgs.some(m => m.includes('An error occurred during validation'))).toBe(false);
+    });
+});
+
+describe('validation: reserved feature names (shadowed by the object adapter)', () => {
+    it('forbids a flag named after an adapter built-in', async () => {
+        await fires('package p { concept K { flag children } }', 'reserved name');
+    });
+    it('forbids an attribute named "name"', async () => {
+        await fires('package p { concept K { attribute name :ofType string } }', '"name" is a reserved name');
+    });
+    it('forbids a clause named "root"', async () => {
+        await fires('package p { concept T :extends type\n concept K { clause root :ofType T } }', '"root" is a reserved name');
+    });
+    it('forbids a reference named "parent"', async () => {
+        await fires('package p { concept T :extends type\n concept K { reference parent :ofType T } }', '"parent" is a reserved name');
+    });
+    it('allows an ordinary feature name', async () => {
+        await silent('package p { concept K { attribute label :ofType string\n flag public } }');
+    });
+});
+
+describe('object adapter: parent and root navigation', () => {
+    it('resolves self.parent to the containing artifact', async () => {
+        await silent('package p { @named concept C :extends type { constraint { message = "wrong parent"\n body = {{ self.parent.name === "p" }} } }\n C child }');
+    });
+    it('returns undefined for the parent of the root artifact', async () => {
+        // Reached from a nested artifact: the root is the enclosing package, which has no parent.
+        await silent('package p { @named concept C :extends type { constraint { message = "root has no parent"\n body = {{ self.root.parent === undefined }} } }\n C child }');
+    });
+    it('exposes self.root as the root artifact (the built-in shadows the @root flag)', async () => {
+        // `.root` resolves to the root artifact, not the `@root` flag: `self.root.name` is the package name.
+        await silent('package p { @named concept C :extends type { constraint { message = "self.root is the root artifact"\n body = {{ self.root.name === "p" }} } }\n C child }');
     });
 });

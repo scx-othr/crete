@@ -11,7 +11,7 @@ core.package crete {
 
         @root @named core.concept package :extends visibility {
             @weak core.constraint {
-                errorMessage = "Package names should be lowercase"
+                message = "Package names should be lowercase"
                 body = {{ self.name[0] === self.name[0].toLowerCase() }}
             }
             @many core.child :ofType package
@@ -22,7 +22,7 @@ core.package crete {
         @abstract @named core.concept type :extends visibility {
             core.attribute spec :ofType core.string
             @weak core.constraint {
-                errorMessage = "Type names should be uppercase"
+                message = "Type names should be uppercase"
                 body = {{ self.name[0] === self.name[0].toUpperCase() }}
             }
         }
@@ -35,14 +35,14 @@ core.package crete {
 
         @final @named core.concept literal {
             @weak core.constraint {
-                errorMessage = "Literals should be all-uppercase"
+                message = "Literals should be all-uppercase"
                 body = {{ self.name === self.name.toUpperCase() }}
             }
         }
 
         @abstract core.concept typed {
             @weak core.constraint {
-                errorMessage = "Names of typed elements should be lowercase"
+                message = "Names of typed elements should be lowercase"
                 body = {{ self.name[0] === self.name[0].toLowerCase() }}
             }
             core.child :ofType multiplicity
@@ -52,16 +52,16 @@ core.package crete {
         @final core.concept multiplicity {
             core.attribute lower :ofType core.number
             core.constraint {
-                errorMessage = "Lower bound must be zero or positive."
+                message = "Lower bound must be zero or positive."
                 body = {{ self.lower >= 0 }}
             }
             core.attribute upper :ofType core.number
             core.constraint {
-                errorMessage = "Upper bound must be zero, positive, or -1 (unbounded)."
+                message = "Upper bound must be zero, positive, or -1 (unbounded)."
                 body = {{ self.upper >= 0 || self.upper == -1 }}
             }
             core.constraint {
-                errorMessage = "Upper bound must be greater or equal lower bound."
+                message = "Upper bound must be greater or equal lower bound."
                 body = {{ self.upper >= self.lower || self.upper == -1 }}
             }
         } 
@@ -72,15 +72,15 @@ core.package crete {
             core.attribute spec :ofType core.string
             core.attribute body :ofType core.script
             core.constraint {
-                errorMessage = "interface properties must not be static."
+                message = "interface properties must not be static."
                 body = {{ self.parent.concept.name === "interface" ? !self.static : true }}
             }
             core.constraint {
-                errorMessage = "derived properties must not be static."
+                message = "derived properties must not be static."
                 body = {{ !self.derived ? !self.static : true }}
             }
             core.constraint {
-                errorMessage = "non-derived properties must not have a body."
+                message = "non-derived properties must not have a body."
                 body = {{ !self.derived ? !self.body : true }}
             }
         }
@@ -104,8 +104,8 @@ core.package crete {
         @final @named core.concept association :extends visibility {
             @many core.child :ofType end
             core.constraint {
-                errorMessage = "An association must contain exactly two ends."
-                body = {{ self.children.length === 2 }}
+                message = "An association must contain exactly two ends."
+                body = {{ self.children['end'].length === 2 }}
             }
         }
 
@@ -126,19 +126,19 @@ core.package crete {
             core.flag abstract
             core.flag static
             core.constraint {
-                errorMessage = "interface operations must be abstract."
+                message = "interface operations must be abstract."
                 body = {{ self.parent.concept.name === "interface" ? self.abstract : true }}
             }
             core.constraint {
-                errorMessage = "abstract operations must not have a spec or body."
+                message = "abstract operations must not have a spec or body."
                 body = {{ self.abstract ? !(self.body || self.spec) : true }}
             }
             core.constraint {
-                errorMessage = "non-abstract operations must not have a spec body."
+                message = "non-abstract operations must not have a spec body."
                 body = {{ (!self.abstract) ? (self.body || self.spec) : true }}
             }
             core.constraint {
-                errorMessage = "interface operations must not be static."
+                message = "interface operations must not be static."
                 body = {{ self.parent.concept.name === "interface" ? !self.static : true }}
             }
         }

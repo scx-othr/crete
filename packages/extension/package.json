@@ -25,6 +25,44 @@
                 "meta.embedded.block.javascript": "javascript"
             }
         }],
+        "commands": [
+            {
+                "command": "crete2t.generate",
+                "title": "Generate from this Specification…",
+                "category": "Crete2T"
+            },
+            {
+                "command": "crete2t.generateFromModel",
+                "title": "Generate from this Model…",
+                "category": "Crete2T"
+            }
+        ],
+        "menus": {
+            "explorer/context": [
+                {
+                    "command": "crete2t.generate",
+                    "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "crete2t.generateFromModel",
+                    "when": "resourceExtname == .crete",
+                    "group": "navigation@1"
+                }
+            ],
+            "editor/context": [
+                {
+                    "command": "crete2t.generate",
+                    "when": "resourceFilename =~ /\\.crete2t\\.hbs$/",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "crete2t.generateFromModel",
+                    "when": "resourceExtname == .crete",
+                    "group": "navigation@1"
+                }
+            ]
+        },
         "creteBuiltins": [{
             "package": "crete.core",
             "resource": "./builtins/crete.crete"
@@ -37,13 +75,14 @@
     "scripts": {
         "clean": "shx rm -fr *.tsbuildinfo out syntaxes builtins",
         "vscode:prepublish": "npm run build",
-        "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../../example/crete.crete ./builtins/crete.crete",
+        "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../language/builtins/crete.crete ./builtins/crete.crete",
         "build": "npm run build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
         "build:clean": "npm run clean && npm run build",
         "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
     },
     "dependencies": {
         "crete-language": "0.0.1",
+        "crete-transform": "0.0.1",
         "vscode-languageclient": "~10.1.2",
         "vscode-languageserver": "~10.1.2"
     },

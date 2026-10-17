@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { registerCrete2TCommand } from './generate-command.js';
 
 let client: LanguageClient;
 
@@ -41,6 +42,9 @@ function collectBuiltins(): CreteBuiltinContribution[] {
 
 // This function is called when the extension is activated.
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    // Register the transformation action first: it needs no language server, and doing it before the
+    // server starts means a right-click answers even while (or if) the server is having a bad day.
+    registerCrete2TCommand(context);
     client = await startLanguageClient(context);
     // Push the built-in registry once the server is up. (Existing documents are not force-revalidated;
     // the kernel ships with this extension so it is registered before files typically settle.)

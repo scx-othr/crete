@@ -2,7 +2,7 @@ import type { ValidationAcceptor, ValidationChecks, Reference as CrossReference 
 import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isArtifact, Unit, isUnit } from './generated/ast.js';
 import type { CreteServices } from './crete-module.js';
 import { getAllConceptChildren, getAllConceptFlags, getSuperConcepts, isCompatibleConcept } from './crete-scoping.js';
-import { evaluateConstraint } from './crete-proxy.js';
+import { evaluateConstraint, RESERVED_FEATURE_NAMES } from './crete-proxy.js';
 
 export function registerValidationChecks(services: CreteServices) {
     const registry = services.validation.ValidationRegistry;
@@ -13,7 +13,7 @@ export function registerValidationChecks(services: CreteServices) {
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope,
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
             validator.reflexiveClauseSameType, validator.oppositeClauseDefined, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined,
-            validator.constraintDeclaration, validator.customConstraints ],
+            validator.reservedFeatureName, validator.constraintDeclaration, validator.customConstraints ],
         Clause: [ validator.acyclicClause, validator.allowedClauseType, validator.manyClause,
             validator.uniqueClauseTargets, validator.reflexiveClauseTargets, validator.oppositeClauseTargets ],
         Attribute: [ validator.allowedAttributeType, validator.manyAttribute, validator.uniqueAttributeValues ],
@@ -119,6 +119,28 @@ export class CreteValidator {
         const concept = artifact.concept.ref;
         if (concept && artifact.name && getAllConceptFlags(concept).some(f => f.flag.ref?.name === "unnamed")) {
             accept('error', "Instance " + artifact.name + " of unnamed concept " + concept.name + " must not have a name.", { node: artifact, property: "name" });
+        }
+    }
+
+    reservedFeatureName(artifact: Artifact, accept: ValidationAcceptor): void {
+        // The built-in kernel is exempt: it is trusted, normally loaded without validation, and defines the
+        // `@root` stereotype whose name the built-in `a.root` shadows *by design* (checked only in the
+        // self-hosting corpus test). Identified by its top-level `crete` package.
+        let top: Artifact | Unit = artifact;
+        while (!isUnit(top) && top.$container) top = top.$container as Artifact | Unit;
+        if (isUnit(top) && top.artifacts[0]?.name === 'crete') return;
+        // Only *metamodel feature declarations*: a flag/attribute/clause/reference that is a child of a
+        // `concept`. Model instances are exempt --- an ER `attribute name` inside an `entity` is a domain
+        // element whose identifier happens to be "name", not a custom feature that would be shadowed.
+        const container = artifact.$container;
+        if (!isArtifact(container) || container.concept?.ref?.name !== "concept") return;
+        const concept = artifact.concept.ref;
+        if (!concept || !["attribute", "flag", "clause", "reference"].includes(concept.name ?? "")) return;
+        const featureName = artifact.name;
+        if (featureName && RESERVED_FEATURE_NAMES.includes(featureName)) {
+            accept('error',
+                `"${featureName}" is a reserved name: every artifact already exposes "${featureName}" through the object adapter, which shadows a feature of the same name. Choose another name for this ${concept.name}.`,
+                { node: artifact, property: 'name' });
         }
     }
 
@@ -301,14 +323,14 @@ export class CreteValidator {
         if (!concept || !getSuperConcepts(concept).some(c => c.name === "constraint")) {
             return;
         }
-        const errorMessage = artifact.attributes.find(a => a.attribute.$refText === "errorMessage")?.values[0];
+        const message = artifact.attributes.find(a => a.attribute.$refText === "message")?.values[0];
         const body = artifact.attributes.find(a => a.attribute.$refText === "body")?.values[0];
         const hasScriptBody = typeof body === "string" && body.trim().startsWith("{{") && body.trim().endsWith("}}");
         if (!hasScriptBody) {
             accept('error', "Constraint must declare a body as a {{ … }} script.", { node: artifact });
         }
-        if (!errorMessage) {
-            accept('warning', "Constraint declares no errorMessage; it cannot report itself when violated.", { node: artifact });
+        if (!message) {
+            accept('warning', "Constraint declares no message; it cannot report itself when violated.", { node: artifact });
         }
     }
 
@@ -318,19 +340,19 @@ export class CreteValidator {
             for (const child of getAllConceptChildren(concept)) {
                 if (child.concept.ref?.name === "constraint") {
                     const body = child.attributes.find(a => a.attribute.$refText === "body")?.values[0];
-                    const errorMessage = child.attributes.find(a => a.attribute.$refText === "errorMessage")?.values[0];
+                    const message = child.attributes.find(a => a.attribute.$refText === "message")?.values[0];
                     const weak = child.flags.some(f => f.flag.$refText === "weak");
-                    if (errorMessage && body && (body as string).trim().startsWith("{{") && (body as string).trim().endsWith("}}")) {
+                    if (message && body && (body as string).trim().startsWith("{{") && (body as string).trim().endsWith("}}")) {
                         const script = (body as string).trim().substring(2, (body as string).length - 2).trim();
                         try {
                             const result = evaluateConstraint(script, artifact);
                             if (!result) {
-                                accept(weak ? 'warning' : 'error', errorMessage as string, { node: artifact, property: 'name' });
+                                accept(weak ? 'warning' : 'error', message as string, { node: artifact, property: 'name' });
                             }
                         } catch (e) {
                             // Surface authoring mistakes (and timeouts) as a real diagnostic instead of
                             // letting them collapse into Langium's generic internal-error message.
-                            accept('error', `Constraint "${errorMessage}" failed to evaluate: ${(e as Error).message}`, { node: artifact, property: 'name' });
+                            accept('error', `Constraint "${message}" failed to evaluate: ${(e as Error).message}`, { node: artifact, property: 'name' });
                         }
                     }
                 }

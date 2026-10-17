@@ -27,7 +27,8 @@ export interface GenerateOptions {
  * Run a model-to-text transformation.
  *
  * The model artifact is exposed to the template through the shared object adapter
- * (`artifactProxy`): `{{ name }}`, `{{ children }}`, `{{#each (childrenOf this "entity")}}`,
+ * (`artifactProxy`): `{{ name }}`, `{{ children }}` (a map of child-concept name to child list, so
+ * `{{ children.entity }}` or `{{#each (childrenOf this "entity")}}`),
  * `{{#if (hasKey this)}}` (a Crete `query`), etc. A template fans out to many output files via the
  * `{{#file path}}…{{/file}}` block helper. Returns the generated `path → content` map; nothing is
  * written to disk.

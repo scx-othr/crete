@@ -3,7 +3,7 @@ import crete.core
 // An entity–relationship modeling language, faithful to the classic ER→SQL
 // Acceleo benchmark. The six Acceleo `[query]` operations are modeled here as
 // Crete `query` concepts (operations on their concept), with JavaScript bodies —
-// the M2T engine exposes them as callables on the object adapter.
+// the Crete2T engine exposes them as callables on the object adapter.
 
 core.package crete {
     core.package er {
@@ -16,11 +16,11 @@ core.package crete {
             @many core.child :ofType attribute
 
             core.query hasKey :ofType core.boolean {
-                body = {{ return self.children.some(c => c.concept.name === 'attribute' && c.key); }}
+                body = {{ return self.children['attribute'].some(a => a.key); }}
             }
 
             core.query keyAttributes :ofType attribute {
-                body = {{ return self.children.filter(c => c.concept.name === 'attribute' && c.key); }}
+                body = {{ return self.children['attribute'].filter(a => a.key); }}
             }
         }
 
@@ -34,10 +34,10 @@ core.package crete {
             core.query relationshipsWithOppositeEntities :ofType relationship {
                 body = {{
                     const root = self.root;
-                    const rels = root ? root.children.filter(c => c.concept.name === 'relationship') : [];
+                    const rels = root ? (root.children['relationship'] ?? []) : [];
                     return rels.filter(r =>
-                        r.end.some(e => e.entity && e.entity.ast === self.ast && !e.many) &&
-                        r.end.some(e => e.entity && e.entity.ast !== self.ast && e.many));
+                        r.children['end'].some(e => e.entity && e.entity.ast === self.ast && !e.many) &&
+                        r.children['end'].some(e => e.entity && e.entity.ast !== self.ast && e.many));
                 }}
             }
 
@@ -50,7 +50,7 @@ core.package crete {
                 body = {{
                     const out = [];
                     for (const r of self.relationshipsWithOppositeEntities()) {
-                        for (const e of r.end) {
+                        for (const e of r.children['end']) {
                             const ent = e.entity;
                             if (ent && ent.ast !== self.ast && e.many) out.push(ent);
                         }
@@ -67,8 +67,8 @@ core.package crete {
             // or if all of its ends are many (a genuine many-to-many).
             core.query isTableRelationship :ofType core.boolean {
                 body = {{
-                    const attrs = self.children.filter(c => c.concept.name === 'attribute');
-                    return attrs.length > 0 || self.end.every(e => e.many);
+                    const attrs = self.children['attribute'];
+                    return attrs.length > 0 || self.children['end'].every(e => e.many);
                 }}
             }
         }
@@ -88,7 +88,7 @@ core.package crete {
 
             // A non-leaf attribute (nested attributes of its own).
             core.query isNested :ofType core.boolean {
-                body = {{ return self.children.length > 0; }}
+                body = {{ return Object.values(self.children).some(a => a.length > 0); }}
             }
 
             // The SQL column type for a (leaf) attribute. (Acceleo: attributeType.)
@@ -99,6 +99,22 @@ core.package crete {
                         : t === 'double' ? 'double'
                         : t === 'booleanType' ? 'bool'
                         : 'varchar(255)';
+                }}
+            }
+
+            // The attribute label a *diagram* target prints. Mermaid's `erDiagram`
+            // attribute line is `type name [key]` and its type is a bare word, so the
+            // SQL rendering's `varchar(255)` cannot be reused. Deriving it belongs to
+            // the language like `sqlType` does, not to a template: the second output
+            // target therefore costs one query here and one specification file there,
+            // and no change to the engine.
+            core.query diagramType :ofType core.string {
+                body = {{
+                    const t = self.type ? self.type.name : '';
+                    return t === 'integer' ? 'int'
+                        : t === 'double' ? 'double'
+                        : t === 'booleanType' ? 'boolean'
+                        : 'string';
                 }}
             }
         }

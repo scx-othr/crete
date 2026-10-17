@@ -1,4 +1,4 @@
-import { type Module, inject, URI } from 'langium';
+import { DocumentState, type LangiumDocument, type Module, inject, URI } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/module.js';
 import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
@@ -6,6 +6,7 @@ import { CreteTokenBuilder } from './crete-script-token.js';
 import { CreteSemanticTokenProvider } from './crete-tokens.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
+import { isUnit } from './generated/ast.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -88,9 +89,15 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
         // The client extension host collects `contributes.creteBuiltins` from every installed extension,
         // resolves each resource to an absolute file URI, and pushes them here. The registry loads them
         // once, making them importable without a file path in every project.
-        context.connection.onNotification(CRETE_REGISTER_BUILTINS_METHOD, (params: CreteBuiltinContribution[]) => {
+        //
+        // The notification is handled asynchronously — and typically arrives *after* the initial workspace
+        // build, so documents that were already linked against an empty registry must be sent back through
+        // linking, or their "Could not resolve reference to Artifact named 'crete.core'" markers would stay
+        // red until the user touched the file.
+        context.connection.onNotification(CRETE_REGISTER_BUILTINS_METHOD, async (params: CreteBuiltinContribution[]) => {
             const entries = (params ?? []).map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
-            void Crete.crete.builtinRegistry.register(entries);
+            await Crete.crete.builtinRegistry.register(entries);
+            await relinkPathlessImports(shared, Crete);
         });
     } else {
         // We don't run inside a language server
@@ -98,4 +105,35 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
         shared.workspace.ConfigurationProvider.initialized({});
     }
     return { shared, Crete };
+}
+
+/**
+ * Re-link and re-validate every document that imports a built-in without a path (`import crete.core`).
+ *
+ * `DocumentBuilder.build(…, { validation: true })` alone is not enough: it resets a validated document
+ * to `IndexedReferences`, which is *past* linking, so the stale unresolved-reference diagnostic is
+ * re-validated rather than re-created. Each document is therefore unlinked and returned to
+ * `ComputedScopes` — the state linking starts from — which also drops its diagnostics. Both the
+ * language server and an embedded host end up with the same result: a path-less import resolves without
+ * the kernel being part of the workspace, and without the user editing anything.
+ */
+async function relinkPathlessImports(shared: LangiumSharedServices, services: CreteServices): Promise<void> {
+    const affected = shared.workspace.LangiumDocuments.all
+        .filter(doc => usesPathlessImport(doc))
+        .toArray();
+    if (affected.length === 0) return;
+    for (const doc of affected) {
+        services.references.Linker.unlink(doc);
+        doc.diagnostics = undefined;
+        if (doc.state > DocumentState.ComputedScopes) {
+            doc.state = DocumentState.ComputedScopes;
+        }
+    }
+    await shared.workspace.DocumentBuilder.build(affected, { validation: true });
+}
+
+/** True when the document contains at least one import without a `from` path. */
+function usesPathlessImport(doc: LangiumDocument): boolean {
+    const unit = doc.parseResult?.value;
+    return isUnit(unit) && unit.imports.some(i => !i.file);
 }

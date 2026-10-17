@@ -1,0 +1,30 @@
+import crete.core.*
+
+core.package crete {
+    package featuremodel {
+        @root @named concept featureModel {
+            @mandatory child :ofType feature
+            constraint {
+                message = "A feature model must declare exactly one root feature."
+                body = {{ self.children['feature'].length === 1 }}
+            }
+        }
+
+        @named concept feature {
+            flag optional :excludes mandatory
+            flag mandatory :excludes optional
+            attribute comment :ofType string
+            @many child :ofType feature
+            @many clause requires :ofType feature
+            @many clause excludes :ofType feature
+            query leaves :ofType feature {
+                spec = "features below this one that have no children"
+                body = {{
+                    self.children['feature'].length === 0
+                        ? [self]
+                        : self.children['feature'].flatMap(f => f.leaves())
+                }}
+            }
+        }
+    }
+}

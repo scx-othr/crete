@@ -1,27 +1,37 @@
 import { Script, createContext } from 'node:vm';
 import { type Artifact, isArtifact } from './generated/ast.js';
-import { getAllConceptChildren, getSuperConcepts } from './crete-scoping.js';
+import { getAllConceptChildren } from './crete-scoping.js';
 
 /**
  * The object adapter that exposes a Crete {@link Artifact} as an ordinary JavaScript object.
  *
  * It backs two consumers:
  *   - the validator's `constraint` bodies (`self`), and
- *   - the M2T transformation engine (the template context), where `{{ element.name }}`
+ *   - the Crete2T transformation engine (the template context), where `{{ element.name }}`
  *     and `{{ element.query arg }}` navigate the model.
  *
  * Property resolution order (first match wins):
- *   1. built-in introspection: `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`
+ *   1. built-in introspection: `ast`, `name`, `concept`, `children` (a map of child concept name to child proxies), `parent`, `root`, `toString`
  *   2. flags   (→ `true` when set)
  *   3. attributes (→ literal value, or array when the feature is `@many`)
  *   4. clauses  (→ target proxy / list)
  *   5. references (→ target proxy / list)
- *   6. child collections by their declared `:ofType` concept name (→ child proxies, subtypes included)
- *   7. queries  (→ a callable that runs the query body with `self` bound to this element)
+ *   6. queries  (→ a callable that runs the query body with `self` bound to this element)
  *
  * Feature names are matched on the **resolved** reference name (`ref?.name`), not on the textual
  * `$refText`, so a feature written with a namespace qualifier in source is still reachable.
  */
+/**
+ * Built-in adapter property names. Each **shadows** any feature of the same name, because built-ins are
+ * resolved before flags, attributes, clauses, references and queries (see the resolution order above).
+ * A domain metamodel must therefore not declare a `flag`/`attribute`/`clause`/`reference` carrying one of
+ * these names --- it would be unreachable through the adapter --- and `crete-validator.ts` enforces this.
+ * Keep this list in sync with the `switch` and `virtualKeys` below (notably `a.root` shadows the `@root`
+ * flag, and `a.name` shadows any attribute named `name`).
+ */
+export const RESERVED_FEATURE_NAMES: readonly string[] =
+    ['ast', 'name', 'concept', 'children', 'parent', 'root', 'toString'];
+
 export function artifactProxy(artifact: Artifact | undefined): unknown {
     if (artifact === undefined) return undefined;
     const wrap = (a: Artifact | undefined) => artifactProxy(a);
@@ -36,7 +46,7 @@ export function artifactProxy(artifact: Artifact | undefined): unknown {
             case 'ast': return { found: true, value: artifact };
             case 'name': return { found: true, value: artifact.name };
             case 'concept': return { found: true, value: wrap(artifact.concept?.ref) };
-            case 'children': return { found: true, value: artifact.children.map(wrap) };
+            case 'children': return { found: true, value: childMap(artifact) };
             case 'parent': return { found: true, value: isArtifact(artifact.$container) ? wrap(artifact.$container) : undefined };
             case 'root': return { found: true, value: wrap(rootOf(artifact)) };
             case 'toString': return { found: true, value: () => artifact.name ?? '' };
@@ -67,12 +77,7 @@ export function artifactProxy(artifact: Artifact | undefined): unknown {
                 : wrap(reference.targets[0]?.ref) };
         }
 
-        // 6. child collections keyed by a declared child feature's `:ofType` concept name
-        if (declaredChildType(artifact, prop)) {
-            return { found: true, value: artifact.children.filter(child => conceptHasName(child, prop)).map(wrap) };
-        }
-
-        // 7. queries — operations declared on the element's concept, exposed as callables
+        // 6. queries — operations declared on the element's concept, exposed as callables
         const query = declaredQuery(artifact, prop);
         if (query) return { found: true, value: makeQueryFn(artifact, query) };
 
@@ -112,12 +117,7 @@ function virtualKeys(artifact: Artifact): string[] {
     const concept = artifact.concept?.ref;
     if (concept) {
         for (const feature of getAllConceptChildren(concept)) {
-            if (feature.concept?.ref?.name === 'child') {
-                const type = feature.clauses.find(c => c.clause?.ref?.name === 'ofType')?.targets[0]?.ref?.name;
-                if (type) keys.add(type);
-            } else if (feature.concept?.ref?.name === 'query' && feature.name) {
-                keys.add(feature.name);
-            }
+            if (feature.concept?.ref?.name === 'query' && feature.name) keys.add(feature.name);
         }
     }
     return [...keys];
@@ -139,24 +139,30 @@ function isMany(propertyConcept: Artifact | undefined): boolean {
     return propertyConcept?.flags.some(f => f.flag?.ref?.name === 'many') ?? false;
 }
 
-/** The child feature declared on `artifact`'s concept whose `:ofType` target is named `name`. */
-function declaredChildType(artifact: Artifact, name: string): Artifact | undefined {
+/**
+ * The child collections of `artifact` as a plain object mapping a child concept name to the list of
+ * child proxies. Every `:ofType` name the concept declares is present as a key even when no child is
+ * currently set, so `self.children['feature']` is always an array (never `undefined`). Children are
+ * grouped under the exact name of their own concept; to reach *all* children regardless of type, use
+ * `Object.values(self.children).flat()`.
+ */
+function childMap(artifact: Artifact): Record<string, unknown[]> {
+    const map: Record<string, unknown[]> = {};
     const concept = artifact.concept?.ref;
-    if (!concept) return undefined;
-    for (const feature of getAllConceptChildren(concept)) {
-        if (feature.concept?.ref?.name !== 'child') continue;
-        const type = feature.clauses.find(c => c.clause?.ref?.name === 'ofType')?.targets[0]?.ref;
-        if (type?.name === name) return type;
+    if (concept) {
+        for (const feature of getAllConceptChildren(concept)) {
+            if (feature.concept?.ref?.name === 'child') {
+                const type = feature.clauses.find(c => c.clause?.ref?.name === 'ofType')?.targets[0]?.ref?.name;
+                if (type && !(type in map)) map[type] = [];
+            }
+        }
     }
-    return undefined;
-}
-
-/** True when `artifact`'s concept is `name` or descends from a concept named `name`. */
-function conceptHasName(artifact: Artifact, name: string): boolean {
-    const concept = artifact.concept?.ref;
-    if (!concept) return false;
-    if (concept.name === name) return true;
-    return getSuperConcepts(concept).some(c => c.name === name);
+    for (const child of artifact.children) {
+        const name = child.concept?.ref?.name;
+        if (!name) continue;
+        (map[name] ??= []).push(artifactProxy(child));
+    }
+    return map;
 }
 
 function declaredQuery(artifact: Artifact, name: string): Artifact | undefined {

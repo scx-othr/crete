@@ -1,0 +1,18 @@
+erDiagram
+    University {
+        string name PK
+    }
+    Course {
+        string name
+        string faculty PK
+    }
+    Student {
+        int matNo PK
+        string name
+        string address_street
+        int address_zip
+        string address_city
+    }
+    University }|--|| Course : "Offering"
+    Student }|--o{ University : "Enrolment (since)"
+

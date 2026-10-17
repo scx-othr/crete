@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
 const model = resolve(example, 'university.er.crete');
 const templates = resolve(example, 'sql');
-const kernel = `crete.core=${resolve(example, 'crete.crete')}`;
+const kernel = `crete.core=${resolve(here, '../../language/builtins/crete.crete')}`;
 
 const EXPECTED = [
     'CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));',
@@ -20,7 +20,7 @@ const EXPECTED = [
 
 const tmps: string[] = [];
 function tmp(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'crete-m2t-'));
+    const dir = mkdtempSync(join(tmpdir(), 'crete2t-'));
     tmps.push(dir);
     return dir;
 }
@@ -28,7 +28,7 @@ afterEach(() => {
     while (tmps.length) rmSync(tmps.pop()!, { recursive: true, force: true });
 });
 
-describe('crete-m2t CLI', () => {
+describe('crete2t CLI', () => {
     it('generates university.sql from the ER benchmark', async () => {
         const out = tmp();
         const code = await run([model, '--templates', templates, '--out', out, '--builtin', kernel]);
@@ -40,7 +40,7 @@ describe('crete-m2t CLI', () => {
 
     it('accepts a single specification file as --templates', async () => {
         const out = tmp();
-        const code = await run([model, '--templates', join(templates, 'er2sql.crete.hbs'), '--out', out, '--builtin', kernel]);
+        const code = await run([model, '--templates', join(templates, 'er2sql.crete2t.hbs'), '--out', out, '--builtin', kernel]);
         expect(code).toBe(0);
         expect(readFileSync(join(out, 'university.sql'), 'utf8').trim()).toBe(EXPECTED);
     });
@@ -50,8 +50,8 @@ describe('crete-m2t CLI', () => {
     });
 
     it('registers crete.core from the bundled kernel when --builtin is not given', async () => {
-        // The bundled copy (builtins/crete.crete, produced by build:prepare) is the only kernel
-        // the CLI knows — there is no silent fallback to example/ or to the working directory.
+        // Without --builtin, crete.core resolves through the dependency graph to the kernel that
+        // belongs to crete-language — no copied snapshot, no fallback, and not relative to the CWD.
         const out = tmp();
         expect(await run([model, '--templates', templates, '--out', out])).toBe(0);
         expect(readFileSync(join(out, 'university.sql'), 'utf8').trim()).toBe(EXPECTED);

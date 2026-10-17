@@ -1,0 +1,35 @@
+{{!--
+  Feature model → Mermaid TreeView — the second output target for the running example
+  of the tool paper (`example/featuremodel.crete`, `example/tv.featuremodel.crete`).
+
+  Mermaid's `treeView-beta` diagram (v11.14.0+) is pure indentation: one label per
+  line, four spaces per level, `## ` for an inline description (`:::class` and
+  `icon()` are available too). Nothing in the notation carries a feature's modality
+  or its cross-tree constraints, so the specification writes them as description text.
+  That is the lossy part of the projection, and it is the only part: containment
+  becomes indentation, `@mandatory`/`@optional` and the authored `requires`/`excludes`
+  clauses become annotation text. A diagram of a model the language did not author
+  those clauses for would show a bare tree — the projection cannot say more than the
+  language holds.
+
+  Everything here is selection and formatting: the tree is walked with an `indent`
+  parameter carried down the recursion (the idiom the SQL target uses to flatten
+  nested attributes into `address_zip`), and the root node is the model artifact, so a
+  model that declares one root feature renders as a named folder containing it.
+  Composite features could additionally carry a trailing `/`, which Mermaid renders
+  bold; it is left out because the indentation already shows which features have
+  children, and because a trailing `/` plus a `##` description on one line is a
+  combination the notation does not document.
+
+  As in `er2mermaid.crete2t.hbs`, each template is one line and ends its output line
+  with the `newline` helper.
+--}}
+
+{{#model featureModel}}
+
+{{#template main}}
+{{#file (concat this.name ".mmd")}}
+treeView-beta{{newline}}{{name}}{{newline}}{{> featureTree this indent="    "}}{{/file}}
+{{/template}}
+
+{{#template featureTree}}{{#each (childrenOf this "feature")}}{{../indent}}{{this.name}}{{#if this.mandatory}} ## mandatory{{/if}}{{#if this.optional}} ## optional{{/if}}{{#if (hasElements this.requires)}}; requires {{#each this.requires}}{{this.name}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}{{#if (hasElements this.excludes)}}; excludes {{#each this.excludes}}{{this.name}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}{{newline}}{{> featureTree this indent=(concat ../indent "    ")}}{{/each}}{{/template}}
