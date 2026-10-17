@@ -2,6 +2,14 @@
 
 Guidance for automated agents and new contributors working in this repository.
 
+## Working agreements
+
+- **References are Felix' call.** Never add, remove, edit or "fix" bibliographic references
+  — the companion paper's `latex/references.bib` and any `\cite{...}` / bibliography changes —
+  without Felix' explicit confirmation. Propose the exact entry and the reason, then wait for
+  approval. This holds even when a reference looks wrong, missing, or fabricated: surface it,
+  do not change it unilaterally.
+
 ## What this repo is
 
 **Crete** — a self-hosting meta-modeling language built with [Langium](https://langium.org).
