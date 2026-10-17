@@ -9,7 +9,7 @@ package crete {
             @many child :ofType transition
             @mandatory reference initial :ofType state
             constraint {
-                errorMessage = "At least one state must be final."
+                message = "At least one state must be final."
                 body = {{ Object.values(self.children).flat().some(c => c.final) }}
             }
         }

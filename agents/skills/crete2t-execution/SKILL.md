@@ -95,6 +95,7 @@ const { artifacts, diagnostics } = await loadModel(files, builtins);   // {uri, 
 | `Duplicate output file: <path>` | two `{{#file}}` blocks render the same name (usually a loop bug); `--overwrite` makes the last one win |
 | `warning: no output files produced` | the specification has no `{{#file}}` in the entry path — check the entry template name |
 | `Could not resolve reference to Artifact named 'ofType'` | pre-`:` syntax in the model or metamodel — clauses use `:ofType` |
+| `"name" is a reserved name` (validation error, generation refused) | the metamodel declares a `flag`/`attribute`/`clause`/`reference` named `ast`/`name`/`concept`/`children`/`parent`/`root`/`toString` — the object adapter reserves these; rename the feature |
 | `Cannot find module 'crete-transform'` / `'crete-language'` | `npm run build` first; run from a directory where the workspace's `node_modules` resolves |
 | `Missing helper: <name>` | a query was called as `{{ q x }}` — write `{{ x.q }}` |
 

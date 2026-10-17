@@ -21,6 +21,17 @@ import { getAllConceptChildren } from './crete-scoping.js';
  * Feature names are matched on the **resolved** reference name (`ref?.name`), not on the textual
  * `$refText`, so a feature written with a namespace qualifier in source is still reachable.
  */
+/**
+ * Built-in adapter property names. Each **shadows** any feature of the same name, because built-ins are
+ * resolved before flags, attributes, clauses, references and queries (see the resolution order above).
+ * A domain metamodel must therefore not declare a `flag`/`attribute`/`clause`/`reference` carrying one of
+ * these names --- it would be unreachable through the adapter --- and `crete-validator.ts` enforces this.
+ * Keep this list in sync with the `switch` and `virtualKeys` below (notably `a.root` shadows the `@root`
+ * flag, and `a.name` shadows any attribute named `name`).
+ */
+export const RESERVED_FEATURE_NAMES: readonly string[] =
+    ['ast', 'name', 'concept', 'children', 'parent', 'root', 'toString'];
+
 export function artifactProxy(artifact: Artifact | undefined): unknown {
     if (artifact === undefined) return undefined;
     const wrap = (a: Artifact | undefined) => artifactProxy(a);

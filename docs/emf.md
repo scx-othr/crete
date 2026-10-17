@@ -129,7 +129,7 @@ That single line yields a named relation, its type restriction, its cardinality 
 
 ### 5.5 Constraints co-located with the constrained feature
 
-OCLinEcore is the real comparison point here, and it is close: invariants, pre/post conditions and derived-feature bodies can be written textually next to the feature and evaluated without Java code. Crete's difference is one of emphasis: constraints are children of the concept (or of the property, at domain level), with a `errorMessage` and an executable `body`, and `@weak` selects warning vs error severity. The trade-off is in §6.5.
+OCLinEcore is the real comparison point here, and it is close: invariants, pre/post conditions and derived-feature bodies can be written textually next to the feature and evaluated without Java code. Crete's difference is one of emphasis: constraints are children of the concept (or of the property, at domain level), with a `message` and an executable `body`, and `@weak` selects warning vs error severity. The trade-off is in §6.5.
 
 ---
 
@@ -146,6 +146,8 @@ OCLinEcore is the real comparison point here, and it is close: invariants, pre/p
 
 ### 6.4 Feature kinds
 `derived`, `transient`, `volatile`, `unsettable`, `derivedUnion`, `resolveProxies`, `changeable`, `ordered`, plus `EStringToStringMap` and wildcard types. Crete has cardinality and containment, nothing else.
+
+**`derived` is the one kind with a direct answer, through `query`.** An EMF derived feature stores nothing; its value is computed from other state by a generated getter or an OCLinEcore body. Crete covers the same ground with a `query` on the concept — `spec` in words, `body` in JavaScript — a named, stateless computation callable from validation and from Crete2T templates just as a derived getter is invoked, and inherited by subconcepts. What Crete does *not* reproduce is the machinery around EMF derived features: `eGet` notification and change tracking, and the `transient`/`volatile`/`unsettable` flags, which only mean something against the reflective runtime object layer it deliberately omits (§6.1).
 
 ### 6.5 A real constraint language
 JavaScript in `{{ … }}` is dynamically typed, has no static analysis, can throw, and is evaluated by `new Function` inside the language-server process — i.e. arbitrary code execution with no sandbox. OCL is typed, side-effect-free, tool-checked and standardized (OMG), and OCLinEcore integrates it with an actual optimizer/evaluator. For a teaching prototype the JS choice buys immediacy; it would not survive contact with untrusted models.

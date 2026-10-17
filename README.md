@@ -287,6 +287,8 @@ See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
 - [`docs/crete-core-metamodel.md`](docs/crete-core-metamodel.md) — diagram and reference for the kernel metamodel
 - [`docs/crete2t.md`](docs/crete2t.md) — Crete2T: minimal, pragmatic model-to-text on Handlebars
+- [`docs/examples.md`](docs/examples.md) — worked examples and the tracked output artifacts in `example/generated/`
 - [`docs/emf.md`](docs/emf.md) — Crete vs. EMF/Ecore/Xcore, including a terminology crosswalk
 - [`packages/language/README.md`](packages/language/README.md) — Langium package notes
 - [Langium documentation](https://langium.org/docs/learn/workflow/write_grammar/)
+- [Handlebars documentation](https://handlebarsjs.com/guide/)

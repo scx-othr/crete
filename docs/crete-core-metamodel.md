@@ -200,7 +200,7 @@ The distinction between `reference` and `clause` is the architecturally interest
 | `conceptTypedProperty` | `@abstract @named` | Shared parent of `clause` and `reference`; adds `@reflexive`, `@acyclic` | *(no counterpart)* |
 | `query` | `@final @named` | Behavior: `spec` (natural language) and `body` (`{{ … }}`) | `EOperation` |
 | `parameter` | `@final @named` | Query parameter, typed by any `type` | `EParameter` |
-| `constraint` | `@final` | `errorMessage` plus a mandatory `body` script; `@weak` downgrades it to a warning | constraint in `EAnnotation`, checked by OCL |
+| `constraint` | `@final` | `message` plus a mandatory `body` script; `@weak` downgrades it to a warning | constraint in `EAnnotation`, checked by OCL |
 
 ### Flags the kernel defines for `concept`
 
@@ -220,13 +220,13 @@ The distinction between `reference` and `clause` is the architecturally interest
 
 ## 5. Constraints and `self`
 
-A metamodel may attach `constraint` children to any concept. Their `body` is JavaScript evaluated against a proxy of the annotated artifact; a falsy result reports `errorMessage`, as an error, or as a warning when the constraint is `@weak`.
+A metamodel may attach `constraint` children to any concept. Their `body` is JavaScript evaluated against a proxy of the annotated artifact; a falsy result reports `message`, as an error, or as a warning when the constraint is `@weak`.
 
 ```crete
 @final core.concept multiplicity {
     core.attribute lower :ofType core.number
     core.constraint {
-        errorMessage = "Upper bound must be greater or equal lower bound."
+        message = "Upper bound must be greater or equal lower bound."
         body = {{ self.upper >= self.lower || self.upper == -1 }}
     }
 }

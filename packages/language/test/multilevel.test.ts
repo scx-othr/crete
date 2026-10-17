@@ -11,7 +11,7 @@ package sm {
         @many child :ofType state
         @many child :ofType transition
         constraint {
-            errorMessage = "At least one state must be final."
+            message = "At least one state must be final."
             body = {{ Object.values(self.children).flat().some(c => c.final) }}
         }
     }

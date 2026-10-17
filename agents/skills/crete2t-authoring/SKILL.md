@@ -46,6 +46,10 @@ CREATE TABLE {{name}} (
 The entry template's context is `artifactProxy(model)`; navigation is the same as inside a constraint's
 `self`:
 
+> **The introspection names are reserved.** `ast`, `name`, `concept`, `children`, `parent`, `root`,
+> `toString` resolve before any feature and cannot be shadowed, so a metamodel may not declare a
+> `flag`/`attribute`/`clause`/`reference` with one of them. In a template you always get the built-in.
+
 | Expression | Resolves to |
 |---|---|
 | `{{name}}`, `{{concept}}`, `{{children}}`, `{{parent}}`, `{{root}}` | introspection (`{{ast}}` escapes to the raw AST node) |

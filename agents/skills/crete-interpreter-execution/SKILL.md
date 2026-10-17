@@ -84,7 +84,9 @@ console.log(Object.keys(artifactProxy(element)));
 ```
 
 `ownKeys` enumerates the virtual properties too, so this list *is* the adapter's surface for that element;
-`element.ast` gives the raw AST node when you need to walk `$container` / `$cstNode` directly.
+`element.ast` gives the raw AST node when you need to walk `$container` / `$cstNode` directly. The
+`ast, name, concept, children, parent, root, toString` prefix is reserved: it appears for every element
+regardless of the model's own features, and a metamodel may not declare a feature with one of those names.
 For thrown bodies, `node --trace-uncaught example/gumball.interpreter.mjs` shows where inside the model's
 JavaScript the error came from.
 

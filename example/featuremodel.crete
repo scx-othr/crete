@@ -5,7 +5,7 @@ core.package crete {
         @root @named concept featureModel {
             @mandatory child :ofType feature
             constraint {
-                errorMessage = "A feature model must declare exactly one root feature."
+                message = "A feature model must declare exactly one root feature."
                 body = {{ self.children['feature'].length === 1 }}
             }
         }
@@ -18,7 +18,7 @@ core.package crete {
             @many clause requires :ofType feature
             @many clause excludes :ofType feature
             query leaves :ofType feature {
-                specification = "features below this one that have no children"
+                spec = "features below this one that have no children"
                 body = {{
                     self.children['feature'].length === 0
                         ? [self]

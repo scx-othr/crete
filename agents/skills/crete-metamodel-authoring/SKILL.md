@@ -78,21 +78,21 @@ subclass of an abstract concept is legal, so put a new flag on the right side de
 ```crete
 @named concept state {
     @many query outgoing :ofType transition {
-        specification = "transitions leaving this state"
+        spec = "transitions leaving this state"
         body = {{ self.root.transition.filter(t => t.fromState.name === self.name) }}
     }
 
     constraint {
-        errorMessage = "A final state must have no outgoing transitions."
+        message = "A final state must have no outgoing transitions."
         body = {{ !self.final || self.outgoing().length === 0 }}
     }
 }
 ```
 
-- A `query` has `:ofType` a type, optional `parameter` children, a `specification` string and a `body`
+- A `query` has `:ofType` a type, optional `parameter` children, a `spec` string and a `body`
   of type `script`. Its body runs with `self` bound to the receiver; `self.root`, `self.parent`,
   child collections and other queries are all reachable.
-- A `constraint` body states the **rule** and fires when it evaluates **falsy**. `errorMessage` is
+- A `constraint` body states the **rule** and fires when it evaluates **falsy**. `message` is
   required (missing → warning); a body with no `{{ … }}` at all is an error. Bodies run in `node:vm`,
   500 ms each, no `require`/`process`/globals — keep them cheap and total.
 - `@weak constraint` downgrades a *rule violation* to a warning; a body that throws or times out is an
@@ -120,6 +120,12 @@ touching anything `example/` depends on.
 
 - `true` / `false` are reserved words: they cannot name an artifact, and `enabled = truex` is one
   identifier, not `true` + `x`.
+- **Seven names are reserved by the object adapter** and cannot name a `flag`, `attribute`, `clause` or
+  `reference`: `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`. The adapter resolves them
+  before any feature, so a feature of that name would be unreachable through `self`; the validator reports
+  `"X" is a reserved name`. `name` and `root` are included — read the identifier via `self.name` and the top
+  artifact via `self.root`; do not declare a feature with those names. (This is about *declarations* on a
+  `concept`; a model instance may still be named `name`, see model authoring.)
 - A `{{ … }}` body cannot end in braces that serve both the object and the delimiter —
   `{{ return { a: { b: 1 }}}}` is broken input; write `{{ ({ a: { b: 1 } }) }}`.
 - An attribute and a reference look identical (`x = v`). Right side an identifier ⇒ reference, a

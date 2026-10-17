@@ -3,7 +3,7 @@ import crete.core.*
 package modules {
     @root concept module {
         @weak constraint test {
-            errorMessage = "Module names should be uppercase."
+            message = "Module names should be uppercase."
             body = {{ self.name[0] === self.name[0].toUpperCase() }}
         }
         flag public :excludes private

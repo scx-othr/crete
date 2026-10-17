@@ -104,6 +104,16 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
   `;`-terminated. Keep them distinct: collapsing the prefixes reintroduces the flag/clause ambiguity and
   makes separators mandatory again (see *Why clauses use `:`* in Findings). `true` and `false` are
   reserved words and cannot be used as artifact names.
+- **Reserved feature names.** The object adapter exposes seven introspection properties on every artifact
+  — `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString` — and resolves them *before* flags,
+  attributes, clauses, references and queries. A feature carrying one of these names would be unreachable
+  through `self` / `this`, so the `reservedFeatureName` check forbids declaring a `flag`/`attribute`/
+  `clause`/`reference` with any of them (message: `"X" is a reserved name`). The list is the single source
+  of truth `RESERVED_FEATURE_NAMES` in `crete-proxy.ts` — change it there, never here. The rule targets
+  *metamodel feature declarations* only (the feature's container is a `concept`), so a model instance whose
+  identifier happens to be reserved (an ER `attribute name` inside an `entity`) stays legal, and the
+  built-in `crete` kernel is exempt: it declares the `@root` stereotype that the built-in `a.root` shadows
+  by design.
 - **Direct vs. inherited flags.** `root`, `named`, `unnamed` are resolved transitively
   (`getAllConceptFlags`); `abstract` and `final` are read from the declaration's own flags. This
   split is deliberate (a concrete subclass of an abstract concept is legal) — decide explicitly
@@ -487,7 +497,7 @@ Still open at the lexical level:
   `Constraint "…" failed to evaluate: …` rather than Langium's generic internal error.
 - **Malformed `constraint` declarations are diagnosed (were *silently skipped*).** A new generic
   `constraintDeclaration` check reports an **error** when a constraint has no `{{ … }}` script body and
-  a **warning** when it has no `errorMessage`, instead of `customConstraints` skipping it in silence.
+  a **warning** when it has no `message`, instead of `customConstraints` skipping it in silence.
 - **Built-in resources / path-less imports (new feature).** See *Built-in resources*: extensions
   contribute packages under `contributes.creteBuiltins`; the client pushes them to the server, which
   loads each resource once and serves it as the scope of a path-less `import crete.core`. The whole

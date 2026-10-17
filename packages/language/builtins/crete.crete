@@ -64,7 +64,7 @@ core.package crete {
         @final @named concept query :extends cardinality {
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
-            attribute specification :ofType string
+            attribute spec :ofType string
             attribute body :ofType script
         }
 
@@ -74,7 +74,7 @@ core.package crete {
 
         @final concept constraint {
             flag weak
-            attribute errorMessage :ofType string
+            attribute message :ofType string
             @mandatory attribute body :ofType script
         }
     }

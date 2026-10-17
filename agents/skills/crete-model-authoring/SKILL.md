@@ -74,6 +74,11 @@ is and what the body may reach. That is why `example/gumball.statemachine.crete`
   or you wrote a declaration where an instance belongs.
 - `Could not resolve reference to Artifact named 'Y'` almost always means a missing or over-narrow import,
   or that `Y` is declared after being referenced in a file that was not built together with this one.
+- **Reserved names apply to metamodel *declarations*, not to instance identifiers.** A model artifact may be
+  named anything, including a name the adapter reserves: an ER model's `entity E { attribute name }` is
+  legal and `{{ this.name }}` reads its identifier. The `reservedFeatureName` rule fires only when a
+  `concept` *declares* a `flag`/`attribute`/`clause`/`reference` named `ast`/`name`/`concept`/`children`/
+  `parent`/`root`/`toString`.
 - Keep a metamodel and its models in **separate files**. At the unit root, siblings are visible
   unqualified but their *descendants* only under a qualified prefix — so an instance in the same file as
   `core.package tmp { package lang { concept state … } }` cannot see `state`, and reports

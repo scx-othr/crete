@@ -35,6 +35,12 @@ node example/gumball.interpreter.mjs --balls=2
    without `@many`, and subtypes included
 7. `query` operations → callables taking the declared parameters (`self.outgoing()`, `self.sqlType()`)
 
+> Step 1 is **reserved**: those seven names (`ast`, `name`, `concept`, `children`, `parent`, `root`,
+> `toString`) always resolve to the built-in, never to a same-named feature. Metamodels are therefore
+> forbidden from declaring a `flag`/`attribute`/`clause`/`reference` with one of them (validator rule
+> `reservedFeatureName`). `parent` is the containment parent, `undefined` at the root; `root` is the top
+> artifact.
+
 Anything else is `undefined`, silently — so a typo in a feature name reads as "absent" rather than
 erroring. When a name matters, assert it (`if (!('balls' in self)) throw …`).
 
