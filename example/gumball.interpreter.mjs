@@ -46,7 +46,7 @@ const model = artifactProxy(machine);
  * Crete variables have no initial-value feature in `statemachine.crete`, so a declaration starts at
  * zero — an interpreter always fills in the semantics the language left open.
  */
-const variables = new Map(model.variable.map(v => [v.name, seeds[v.name] ?? 0]));
+const variables = new Map(model.children['variable'].map(v => [v.name, seeds[v.name] ?? 0]));
 const self = new Proxy(Object.create(null), {
     get: (_t, prop) =>
         typeof prop === 'string' && variables.has(prop)
@@ -80,10 +80,10 @@ function evaluate(source, extra = {}) {
 
 // ---- the abstract syntax of the language, read through the adapter -------------------------
 
-const transitionsOf = state => model.transition.filter(t => t.fromState.name === state.name);
+const transitionsOf = state => model.children['transition'].filter(t => t.fromState.name === state.name);
 
 function fire(event, args = {}) {
-    const enabled = transitionsOf(current).filter(t => t.trigger[0]?.name === event);
+    const enabled = transitionsOf(current).filter(t => t.children['trigger'][0]?.name === event);
     if (enabled.length === 0) {
         console.log(`  ${event}: no transition from ${current.name}`);
         return false;
@@ -94,16 +94,16 @@ function fire(event, args = {}) {
         return false;
     }
 
-    run(current.exit, args);                                    // leave
-    run(transition.action, args);                               // do
+    run(current.children['exit'], args);                         // leave
+    run(transition.children['action'], args);                    // do
     current = transition.toState;
-    run(current.entry, args);                                   // arrive
+    run(current.children['entry'], args);                        // arrive
     console.log(`  ${event} ⟶ ${current.name}   [${[...variables].map(([k, v]) => `${k}=${v}`).join(', ')}]`);
     return true;
 
     // A guard with no body is an unguarded transition: it holds.
     function holds(t) {
-        const guard = t.guard[0];
+        const guard = t.children['guard'][0];
         return guard === undefined || Boolean(evaluate(guard.condition));
     }
     // Child collections are always arrays — even a child declared without `@many` — hence the loop.

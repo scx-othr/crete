@@ -6,7 +6,7 @@ core.package crete {
             @mandatory child :ofType feature
             constraint {
                 errorMessage = "A feature model must declare exactly one root feature."
-                body = {{ self.feature.length === 1 }}
+                body = {{ self.children['feature'].length === 1 }}
             }
         }
 
@@ -20,9 +20,9 @@ core.package crete {
             query leaves :ofType feature {
                 specification = "features below this one that have no children"
                 body = {{
-                    self.feature.length === 0
+                    self.children['feature'].length === 0
                         ? [self]
-                        : self.feature.flatMap(f => f.leaves())
+                        : self.children['feature'].flatMap(f => f.leaves())
                 }}
             }
         }

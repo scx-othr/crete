@@ -10,7 +10,7 @@ package crete {
             @mandatory reference initial :ofType state
             constraint {
                 errorMessage = "At least one state must be final."
-                body = {{ self.children.some(c => c.final) }}
+                body = {{ Object.values(self.children).flat().some(c => c.final) }}
             }
         }
 

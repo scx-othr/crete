@@ -105,7 +105,7 @@ core.package crete {
             @many core.child :ofType end
             core.constraint {
                 errorMessage = "An association must contain exactly two ends."
-                body = {{ self.children.length === 2 }}
+                body = {{ self.children['end'].length === 2 }}
             }
         }
 

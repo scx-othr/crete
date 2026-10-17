@@ -73,7 +73,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/src/crete-tokens.ts` | Semantic highlighting — update when adding AST features (keys off AST node types, so surface-syntax changes do not touch it) |
 | `packages/language/src/crete-script-token.ts` | The `{{ … }}` script scanner (brace depth, strings, comments) and the `TokenBuilder` that installs it — see *Fixed* for why a regex cannot do this and for the `LONGER_ALT` trap |
 | `packages/language/src/crete-builtin-registry.ts` | `CreteBuiltinRegistry` — global registry of built-in packages contributed by the hosting VS Code extension (`contributes.creteBuiltins`), loaded once into `LangiumDocument`s and used as the scope of path-less imports |
-| `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the Crete2T engine: resolves features by name, child collections by type, and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
+| `packages/language/src/crete-proxy.ts` | `artifactProxy` — the object adapter shared by the validator's `self` and the Crete2T engine: resolves features by name, child collections via `children` (a map of child-concept name to child list), and **queries as callables**; runs `{{ … }}` bodies in `node:vm`. Reports virtual properties as own+enumerable (`has`/`getOwnPropertyDescriptor`/`ownKeys` traps) so Handlebars can read them |
 | `packages/language/src/index.ts` | Public API: exports the module, `./crete-builtin-registry.js` and `./crete-proxy.js`. `./crete-validator.js` export is deliberately commented out |
 | `packages/transform/` | Workspace `crete-transform`: the Crete2T model-to-text engine on Handlebars — `generate` (pure, `Map<path,content>`), `loadModel`/`loadCreteModel`, `loadTemplates` (spec file or directory), `readSpecMeta`/`suitableSpecs` (which specification fits which model, see *Specifications declare what they transform*), `OutputSink`, and a `crete2t` CLI (`bin/` + `src/cli.ts`). `generate` requires a validated model (`src/diagnostics.ts`). Depends on `crete-language`. See *Crete2T (model-to-text)* and [`docs/crete2t.md`](docs/crete2t.md) |
 | `packages/language/builtins/crete.crete` | **The kernel** — git-tracked, the only source of truth for `crete.core`, exported as the subpath `crete-language/builtins/crete.crete` so consumers resolve it through the dependency graph. `packages/extension` copies it into its own gitignored `builtins/` (a VSIX can only carry files from inside the extension folder, and `contributes.*` paths are declarative); nothing else copies it. It deliberately does **not** live in `example/`: the kernel reaches a model through the built-in registry and nothing else |
@@ -279,7 +279,9 @@ how `data-parent` first appeared to work while reading the wrong thing.
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
 feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
-(`{{ x.childType }}`), and **queries as callables** (`{{ x.sqlType }}`, `{{#if (x.hasKey)}}`) all work.
+through the `children` map (`{{ x.children.childType }}`, or `{{#each (childrenOf x "childType")}}`),
+and **queries as callables** (`{{ x.sqlType }}`, `{{#if (x.hasKey)}}`) all work. Navigating a child
+collection by its bare type name (`{{ x.childType }}`) is **not** supported — go through `children`.
 Domain logic belongs in the metamodel as `query` operations, not in helpers; the built-in helpers
 (`concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`) are deliberately domain-free.
 

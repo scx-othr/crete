@@ -270,7 +270,7 @@ render();
       it silently. --}}
 {{#template featureNode}}<li data-feature="{{name}}"{{#if parentName}} data-parent="{{parentName}}"{{/if}}{{#if mandatory}} data-mandatory{{/if}}{{#if (hasElements requires)}} data-requires="{{#each requires}}{{this.name}}{{#unless @last}} {{/unless}}{{/each}}"{{/if}}{{#if (hasElements excludes)}} data-excludes="{{#each excludes}}{{this.name}}{{#unless @last}} {{/unless}}{{/each}}"{{/if}}>
 <label><input type="checkbox"{{#if mandatory}} checked disabled{{/if}}> <span class="name">{{name}}</span> <span class="mod">{{#if mandatory}}fixed{{else}}optional{{/if}}</span></label>
-{{#if (hasElements feature)}}
+{{#if (hasElements (childrenOf this "feature"))}}
 <ul>
 {{> featureList this parentName=name}}
 </ul>

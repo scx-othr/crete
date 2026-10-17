@@ -27,10 +27,12 @@ export function registerCoreHelpers(hb: any): void {
         return args.map(String).join('');
     });
 
-    // Containment navigation: children whose concept (or a supertype) is `name`.
+    // Containment navigation: the children whose concept is `name`, read from the adapter's
+    // `children` map (concept name -> child proxies). Returns [] for an unknown name.
     hb.registerHelper('childrenOf', (element: any, name: string): unknown[] => {
-        const children: any[] = element?.children ?? [];
-        return children.filter(c => c?.concept?.name === name);
+        const map = element?.children ?? {};
+        const list = map[name];
+        return Array.isArray(list) ? list : [];
     });
 
     // The concept (type) name of an element — used for dynamic-partial dispatch via {{> (kindOf x)}}.

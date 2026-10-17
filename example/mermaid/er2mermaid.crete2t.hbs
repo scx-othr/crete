@@ -49,4 +49,4 @@ erDiagram{{newline}}{{#each (childrenOf this "entity")}}{{> entityBox this}}{{/e
 
 {{#template attributeLine}}{{#if (this.isNested)}}{{> attributeLines this indent=indent prefix=(concat prefix name "_")}}{{else}}{{indent}}{{this.diagramType}} {{prefix}}{{name}}{{#if key}} PK{{/if}}{{newline}}{{/if}}{{/template}}
 
-{{#template relationEdge}}    {{this.end.[0].entity.name}}{{#if this.end.[0].many}} }|{{else}} ||{{/if}}--{{#if this.end.[1].many}}o{ {{else}}|| {{/if}}{{this.end.[1].entity.name}} : "{{name}}{{#if (hasElements (childrenOf this "attribute"))}} ({{#each (childrenOf this "attribute")}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}){{/if}}"{{newline}}{{/template}}
+{{#template relationEdge}}    {{this.children.end.[0].entity.name}}{{#if this.children.end.[0].many}} }|{{else}} ||{{/if}}--{{#if this.children.end.[1].many}}o{ {{else}}|| {{/if}}{{this.children.end.[1].entity.name}} : "{{name}}{{#if (hasElements (childrenOf this "attribute"))}} ({{#each (childrenOf this "attribute")}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}){{/if}}"{{newline}}{{/template}}

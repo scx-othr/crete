@@ -12,7 +12,7 @@ package sm {
         @many child :ofType transition
         constraint {
             errorMessage = "At least one state must be final."
-            body = {{ self.children.some(c => c.final) }}
+            body = {{ Object.values(self.children).flat().some(c => c.final) }}
         }
     }
     @named concept state :extends type {
