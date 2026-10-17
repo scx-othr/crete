@@ -1,15 +1,9 @@
 grammar Crete
 
-// A Crete file is a list of imports followed by a list of artifacts. There are no statement
-// terminators: `@` introduces a flag and `:` introduces a clause, and since the two sigils differ,
-// a new artifact can always start where the previous one is complete.
 entry Unit:
     (imports+=Import)*
     (artifacts+=Artifact)*;
 
-// A path is given for file imports (`import crete.core.* from "crete.crete"`). Without a path, the
-// name is resolved against the global built-in registry (`import crete.core`) contributed by the
-// hosting VS Code extension via `contributes.creteBuiltins`.
 Import:
     'import' artifact=[Artifact:QName] wildcard?=('.*')? ('from' file=STRING)?;
 
@@ -23,19 +17,14 @@ Artifact:
 Flag:
     '@' flag=[Artifact:QName];
 
-// A relation authored by a metamodel: `:name target` for a single target, `:name [a, b]` for a list.
 Clause:
     ':' clause=[Artifact:QName] ('[' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ']'
                                  | targets+=[Artifact:QName]);
 
-// A literal-valued property: `name = value` or `name = [v1, v2]`. The right-hand side is always a
-// literal — STRING, NUMBER, BOOL, or a `{{ … }}` script — never a name.
 Attribute:
     attribute=[Artifact:QName] '=' ('[' values+=(STRING|NUMBER|BOOL|SCRIPT) (',' values+=(STRING|NUMBER|BOOL|SCRIPT))* ']'
                                     | values+=(STRING|NUMBER|BOOL|SCRIPT));
 
-// A language-given cross-reference: `name = target` or `name = [t1, t2]`. The right-hand side is
-// always a qualified name, which is what separates this rule from Attribute.
 Reference:
     reference=[Artifact:QName] '=' ('[' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ']'
                                     | targets+=[Artifact:QName]);
