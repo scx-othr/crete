@@ -286,6 +286,8 @@ See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 ## Further reading
 
 - [`docs/crete-core-metamodel.md`](docs/crete-core-metamodel.md) — diagram and reference for the kernel metamodel
+- [`docs/validation-rules.md`](docs/validation-rules.md) — every built-in well-formedness check, by category
+- [`docs/scoping.md`](docs/scoping.md) — linking and scoping: exports, imports, shadowing, feature scopes
 - [`docs/crete2t.md`](docs/crete2t.md) — Crete2T: minimal, pragmatic model-to-text on Handlebars
 - [`docs/examples.md`](docs/examples.md) — worked examples and the tracked output artifacts in `example/generated/`
 - [`docs/emf.md`](docs/emf.md) — Crete vs. EMF/Ecore/Xcore, including a terminology crosswalk
