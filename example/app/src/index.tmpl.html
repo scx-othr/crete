@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crete feature configurator</title>
+<title>Feature configurator</title>
 <style>
 :root { --line: #d8dee6; --ink: #14181f; --muted: #61708a; --accent: #1f5eff; --bad: #c62828; --ok: #1b5e20; }
 * { box-sizing: border-box; }
@@ -46,10 +46,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 <body>
 <main>
 <header>
-<h1>Crete feature configurator</h1>
-<p class="hint">Upload a <code>*.featuremodel.crete</code> file. It is parsed and validated in this
-page — the kernel included, nothing is fetched — and its <code>requires</code> and
-<code>excludes</code> clauses are interpreted while you select.</p>
+<h1>Feature configurator</h1>
 <div id="drop">
     <label for="file">model file</label>
     <input type="file" id="file" accept=".crete,text/plain">
@@ -61,8 +58,6 @@ page — the kernel included, nothing is fetched — and its <code>requires</cod
 <h2 id="model-name">no model loaded</h2>
 <div id="tree"></div>
 </section>
-<footer>Interpreted, not generated: the tree, the modality, and the cross-tree clauses are the
-model's, read live through the object adapter; the selection rules are the configurator's.</footer>
 </main>
 <script type="module">
 /*__BUNDLE__*/
