@@ -7,6 +7,45 @@ generated files under [`../example/generated`](../example/generated) are **track
 can be read without running the toolchain; the byte-for-byte tests in `packages/transform/test/` are what
 keep them honest.
 
+## The corpus
+
+`example/` holds sixteen `.crete` files plus the interpreters and specifications. Each language comes
+with a model written against it; these are sample files to read and edit, not a runtime library — the
+kernel that types them all lives in `packages/language/builtins/crete.crete`, and every file here
+reaches it with a path-less `import crete.core`.
+
+| File | Ontological level | Role |
+|---|---|---|
+| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
+| `classmodel.types.crete` | 0 | Primitive type vocabulary for the class-model language (`Integer`, `Decimal`, `String`, `Boolean`) |
+| `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
+| `statemachine.crete` | 1 | State-machine language: states, transitions with mandatory source/target clauses, triggers that may take parameter children, guards, entry/exit actions |
+| `gumball.statemachine.crete` | 0 | The classic gumball machine, including guards and actions written as `{{ … }}` scripts |
+| `usecasemodel.crete` | 1 | Use-case language with `includes` / `extends` / `specializes` relations and bidirectional actor↔use-case references |
+| `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
+| `crete2.crete` | 2 | A **custom kernel**: a copy of the built-in with its root package renamed, living here as an ordinary, validated file — a kernel is privileged by how it is loaded, not by what it is |
+| `usecase.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
+| `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
+| `abcd.modules.crete` | 0 | Model for `modules.crete`, including numeric-literal coverage and nested anonymous children |
+| `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
+| `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
+| `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and queries — `leaves`, plus `sysmlName` and `sysmlClause` for the SysML v2 target |
+| `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example |
+| `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
+
+### Interpreters
+
+A template produces text; an interpreter produces *behaviour*. Two ship with the corpus, and both
+reach the model through the same object adapter that powers `constraint` bodies, supplying the
+dynamics the metamodel deliberately leaves open:
+
+- `gumball.interpreter.mjs` executes the gumball machine — event dispatch, guards, entry and exit
+  actions, a mutable variable store: `node example/gumball.interpreter.mjs --balls=2`
+- `app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
+  how it is checked are described under *Three targets, four specifications* below.
+
+---
+
 ## The benchmark: ER → SQL
 
 The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:

@@ -90,7 +90,7 @@ A model *in* that language is an ordinary-looking class diagram — one notation
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
 | `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: metamodels and models, two interpreters, and four Crete2T specifications — see *Examples* |
+| `example/` | Worked examples: metamodels and models, two interpreters, and four Crete2T specifications — see [`docs/examples.md`](docs/examples.md) |
 | `agents/skills/` | Six agent skills (Agent Skills format, loaded via `.pi/settings.json`) — see *Agent skills* |
 | `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
@@ -152,65 +152,6 @@ checked the way a user would experience it*.
 
 ---
 
-## Examples
-
-`example/` holds the worked examples. Each comes as a metamodel and a model written against it. These are sample files to read and edit, not a runtime library you link against; the kernel that types them all lives in `packages/language/builtins/crete.crete`, and every file here reaches it with a path-less `import crete.core`.
-
-| File | Ontological level | Role |
-|---|---|---|
-| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
-| `classmodel.types.crete` | 0 | Primitive type vocabulary for the class-model language (`Integer`, `Decimal`, `String`, `Boolean`) |
-| `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
-| `statemachine.crete` | 1 | State-machine language: states, transitions with mandatory source/target clauses, triggers that may take parameter children, guards, entry/exit actions |
-| `gumball.statemachine.crete` | 0 | The classic gumball machine, including guards and actions written as `{{ … }}` scripts |
-| `gumball.interpreter.mjs` | — | A model interpreter for that machine: reads it through `artifactProxy` and supplies the dynamics `statemachine.crete` leaves open (`node example/gumball.interpreter.mjs --balls=2`) |
-| `usecasemodel.crete` | 1 | Use-case language with `includes` / `extends` / `specializes` relations and bidirectional actor↔use-case references |
-| `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
-| `crete2.crete` | 2 | A **custom kernel**: a copy of the built-in with its root package renamed, living here as an ordinary, validated file — a kernel is privileged by how it is loaded, not by what it is |
-| `usecase.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
-| `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
-| `abcd.modules.crete` | 0 | Model for `modules.crete`, including numeric-literal coverage and nested anonymous children |
-| `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
-| `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
-| `featuremodel.crete` | 1 | Feature-modelling language, authored for the tool paper: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and queries — `leaves`, plus `sysmlName` and `sysmlClause` for the SysML v2 target |
-| `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example: input of the feature-model targets and of the configurator |
-| `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
-
-### Interpreters
-
-A template produces text; an interpreter produces *behaviour*. Two ship with the corpus, and both reach
-the model through the same object adapter that powers `constraint` bodies, supplying the dynamics the
-metamodel deliberately leaves open:
-
-- `gumball.interpreter.mjs` executes the gumball machine — event dispatch, guards, entry and exit
-  actions, a mutable variable store:
-  `node example/gumball.interpreter.mjs --balls=2`
-- `app/fmconfigurator.html` is a browser-resident feature configurator: a `*.featuremodel.crete` file
-  enters through a file upload, the page builds the feature tree, validates the model (constraint
-  bodies included) and applies `requires` / `excludes` while the user selects — a choice that would
-  break a clause is refused with the clause that refuses it. Build it with `node example/app/build.mjs`;
-  the result is a single self-contained file (kernel, metamodel and services embedded, nothing fetched,
-  nothing served).
-
-### Transformation specifications
-
-Four `*.crete2t.hbs` specifications render the example models to text; generated output is tracked under
-`example/generated/`:
-
-- `sql/er2sql.crete2t.hbs` — the ER model as DDL; reproduces the classic Acceleo ER→SQL benchmark end to
-  end, byte-for-byte asserted by the `crete-transform` test suite.
-- `mermaid/er2mermaid.crete2t.hbs` — the ER model as a Mermaid `erDiagram`; the only metamodel change it
-  needed was one query (`diagramType` in `er.crete`), because Mermaid's attribute line wants a bare word
-  where SQL wants `varchar(255)`.
-- `mermaid/fm2treeview.crete2t.hbs` — a feature model as a Mermaid `treeView-beta` tree.
-- `sysml/fm2sysml.crete2t.hbs` — a feature model as SysML v2 text: the model's name becomes the package,
-  every feature a part definition (`sysmlName`), modality a multiplicity (`optional` → `[0..1]`).
-
-Each runs identically — model in, specification as target, output directory; see *Model-to-text* for the
-CLI and the editor actions.
-
----
-
 ## Model-to-text
 
 Crete models are not only *checked* — they are *generated from*. `packages/transform` renders a model
@@ -249,8 +190,8 @@ CREATE TABLE {{name}} (
 A `crete2t` command-line tool drives the pipeline, and generation **requires a validated model**
 (it refuses a model with errors). Adding a target has never meant touching the engine, the CLI or
 the editor action: a target is a specification, plus a `query` where the output wants a derived fact
-the language does not yet expose. The [Examples](#examples) section lists the four specifications
-that ship with the repository and what each renders.
+the language does not yet expose. The four specifications that ship with the repository, and what each renders, are inventoried in
+[`docs/examples.md`](docs/examples.md).
 
 ### Running a transformation
 
@@ -285,6 +226,26 @@ notification and listing the rest in the **Crete2T** output channel. The engine 
 host, so neither Node nor `crete2t` needs to be on your `PATH`.
 
 See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
+
+---
+
+## Interpreters
+
+Generation projects a model into another notation; *interpretation runs it*. An interpreter is an
+ordinary JavaScript program that reads the live model through the **object proxy** (`artifactProxy`)
+— the same adapter that evaluates `constraint` and `query` bodies against `self` and feeds Crete2T
+templates — and supplies the dynamics the metamodel deliberately leaves open:
+
+- `self.name`, `self.concept`, flags as booleans, attribute values, and clause / reference targets
+  resolved by qualified name;
+- `self.children`, `self.parent`, `self.root` over the containment tree;
+- the metamodel's own `query` operations, so derived facts come from declarations, not from the
+  interpreter.
+
+The proxy is read-only and level-agnostic: the same navigation serves a kernel, a metamodel, or a
+model instance, and interpretation never edits the model — it acts on it. Two interpreters ship
+with the repository, a state-machine runner and a browser-resident feature configurator; see
+[`docs/examples.md`](docs/examples.md).
 
 ---
 
