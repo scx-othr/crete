@@ -1,10 +1,10 @@
 /**
- * The Crete feature workbench — one browser-resident app for *every* feature model.
+ * The Crete feature configurator — one browser-resident interpreter for *every* feature model.
  *
- * This is the dynamic-interpretation half of the tool paper's running example. Where the old
- * flow generated one bespoke HTML file per model (an `fm2html` Crete2T specification compiled
- * the model's structure and constraint rules into the page), this single file *interprets*
- * whatever model it is given:
+ * This is the dynamic-interpretation half of the tool paper's running example. The SysML v2
+ * export of the same model is a separate target: run the standalone transformation
+ * (`npx crete2t <model> -t example/sysml/fm2sysml.crete2t.hbs`). What lives here is only the
+ * configuration dialog:
  *
  *   1. the uploaded text is parsed by the real Crete services (Langium, in the browser, with
  *      the kernel registered from an embedded copy — the same built-in-registry mechanism the
@@ -15,17 +15,15 @@
  *   3. the configuration tree is built from the *model* through the adapter: the feature list,
  *      the modality of each feature, and its `requires` / `excludes` clauses are read, not baked in,
  *   4. selections are interpreted live: a choice brings in what it `requires` (transitively) and
- *      a choice that would break an `excludes` clause is refused with the clause that refuses it,
- *   5. the SysML v2 pane is produced by the *Crete2T engine itself*, running in the browser:
- *      the embedded `example/sysml/fm2sysml.crete2t.hbs` specification renders the validated
- *      model through `generate()` — a model-to-text transformation, not a custom generator.
+ *      a choice that would break an `excludes` clause is refused with the clause that refuses it.
  *
- * Nothing is fetched and nothing is served: the file holds its kernel, its metamodel, its
- * specification, and two sample models (Television, CoffeeMachineModel) as embedded text.
+ * Nothing is fetched and nothing is served: the file holds its kernel and its feature-model
+ * metamodel as embedded text so that an uploaded model's `import ... from "featuremodel.crete"`
+ * resolves offline. The only way a model enters the UI is the file upload.
  */
 import { artifactProxy, createCreteServices } from 'crete-language';
 import { EmptyFileSystem, URI } from 'langium';
-import { documentDiagnostics, generate, parseSpec } from 'crete-transform/browser';
+import { documentDiagnostics } from 'crete-transform/browser';
 import { embeds } from 'embeds';
 
 // ---------------------------------------------------------------------------
@@ -59,7 +57,7 @@ async function loadFiles(files, mainName) {
     const missing = new Set();
     const add = (name, text) => {
         if (byName.has(name)) return;
-        const doc = documentFactory.fromString(text, URI.parse('file:///workbench/' + name));
+        const doc = documentFactory.fromString(text, URI.parse('file:///configurator/' + name));
         byName.set(name, doc);
         docs.push(doc);
     };
@@ -85,7 +83,7 @@ async function loadFiles(files, mainName) {
 // model reading — through the object adapter, never by re-parsing the text
 // ---------------------------------------------------------------------------
 
-/** One feature as the workbench sees it: structure and clauses read through the adapter. */
+/** One feature as the configurator sees it: structure and clauses read through the adapter. */
 function featureData(rootProxy) {
     const list = [];
     const walk = (proxy, parent) => {
@@ -103,7 +101,7 @@ function featureData(rootProxy) {
 }
 
 // ---------------------------------------------------------------------------
-// constraint interpretation — what `fm2html` used to bake in, decided at run time
+// constraint interpretation — decided at run time, from the model, every load
 // ---------------------------------------------------------------------------
 
 /** The selection plus everything its `requires` need, transitively. */
@@ -167,26 +165,12 @@ function toggle(features, selected, name, on) {
 }
 
 // ---------------------------------------------------------------------------
-// SysML v2 output — the Crete2T engine, running in the browser
-// ---------------------------------------------------------------------------
-
-const spec = parseSpec(embeds['fm2sysml.crete2t.hbs'], 'fm2sysml.crete2t.hbs');
-const entry = spec.declarations.find(d => d.name === 'main').body;
-const partials = Object.fromEntries(
-    spec.declarations.filter(d => d.name !== 'main').map(d => [d.name, d.body]));
-
-function renderSysML(rootArtifact) {
-    // the model was validated by `loadFiles`; `generate` re-checks that gate itself
-    return generate(rootArtifact, { entry, partials });
-}
-
-// ---------------------------------------------------------------------------
 // the page
 // ---------------------------------------------------------------------------
 
 const $ = id => document.getElementById(id);
 
-let state = null; // { name, features, selected, sysml: Map }
+let state = null; // { name, rootName, features, selected }
 
 function status(message, kind) {
     const el = $('status');
@@ -241,24 +225,8 @@ function renderTree() {
         const result = toggle(state.features, state.selected, name, e.target.checked);
         state.selected = result.selected;
         renderTree();
-        renderSummary();
         status(result.refused ?? null, result.refused ? 'bad' : '');
     };
-}
-
-function renderSummary() {
-    const selected = state.features.filter(f => state.selected.has(f.name));
-    $('selected').replaceChildren(...selected.map(f => {
-        const li = document.createElement('li');
-        li.textContent = f.name;
-        if (f.mandatory) {
-            const mod = document.createElement('span');
-            mod.className = 'mod';
-            mod.textContent = 'fixed';
-            li.append(mod);
-        }
-        return li;
-    }));
 }
 
 function showModel(name, files, mainName) {
@@ -268,7 +236,7 @@ function showModel(name, files, mainName) {
         const lines = diagnostics.map(d =>
             `${(d.uri ?? '').split('/').pop()}:${d.line} — ${d.severity === 1 ? 'error' : 'warning'}: ${d.message}`);
         for (const m of missing) {
-            lines.push(`import "${m}" — not uploaded and not embedded in the workbench`);
+            lines.push(`import "${m}" — not uploaded and not embedded in the configurator`);
         }
         $('diagnostics').replaceChildren(...lines.map(l => {
             const p = document.createElement('p');
@@ -279,14 +247,13 @@ function showModel(name, files, mainName) {
             status(`${name}: ${errors.length} validation error(s)` + (missing.length ? `, ${missing.length} unresolved import(s)` : ''), 'bad');
             $('model-name').textContent = name;
             $('tree').replaceChildren();
-            $('selected').replaceChildren();
-            $('sysml').textContent = '';
             return;
         }
         const rootProxy = artifactProxy(root);
         const rootFeature = rootProxy.children['feature'][0];
         if (!rootFeature) {
             status(`${name}: no root feature found — is this a featureModel?`, 'bad');
+            $('tree').replaceChildren();
             return;
         }
         const features = featureData(rootFeature);
@@ -294,31 +261,15 @@ function showModel(name, files, mainName) {
             name,
             rootName: rootFeature.name,
             features,
-            selected: initialSelection(features),
-            sysml: renderSysML(root)
+            selected: initialSelection(features)
         };
         $('model-name').textContent = `${name} — ${features.length} features`;
         renderTree();
-        renderSummary();
-        const [file, text] = [...state.sysml.entries()][0] ?? ['', ''];
-        $('sysml-file').textContent = file;
-        $('sysml').textContent = text;
         status(`${name} validated — interpreted, not generated`, 'ok');
     });
 }
 
-function openText(name, text) {
-    showModel(name.replace(/\.crete$/, ''), { [name]: text }, name);
-}
-
-// wiring ----------------------------------------------------------------------
-
-$('samples').replaceChildren(...Object.entries(embeds.samples).map(([label, { name, text }]) => {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.onclick = () => openText(name, text);
-    return button;
-}));
+// wiring: the file upload is the only way a model enters the UI ---------------
 
 const fileInput = $('file');
 const openFiles = async (list) => {
@@ -338,21 +289,5 @@ drop.ondrop = (e) => {
     openFiles([...e.dataTransfer.files]);
 };
 
-$('download').onclick = () => {
-    if (!state?.sysml) return;
-    const [file, text] = [...state.sysml.entries()][0];
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file;
-    a.click();
-    URL.revokeObjectURL(url);
-};
-
-$('copy').onclick = async () => {
-    const text = $('sysml').textContent;
-    if (text) await navigator.clipboard.writeText(text);
-};
-
 // A handle for the console and for automated checks: the page's engine, open for experiments.
-window.creteWorkbench = { services, loadFiles, artifactProxy, embeds };
+window.creteConfigurator = { services, loadFiles, artifactProxy, embeds };

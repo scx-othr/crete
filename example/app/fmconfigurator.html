@@ -3,89 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crete feature workbench — one app, any feature model</title>
+<title>Crete feature configurator</title>
 <style>
 :root { --line: #d8dee6; --ink: #14181f; --muted: #61708a; --accent: #1f5eff; --bad: #c62828; --ok: #1b5e20; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 1.5rem 1rem; background: #eef1f5; color: var(--ink);
-       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 74rem; margin: 0 auto; background: #fff; border: 1px solid var(--line);
-       border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 31, .08); overflow: hidden; }
-header { padding: 1.1rem 1.4rem .9rem; border-bottom: 1px solid var(--line); }
-h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; }
-.hint { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; }
-#drop { margin: .8rem 0 0; padding: .65rem .9rem; border: 1.5px dashed var(--line); border-radius: 8px;
-        color: var(--muted); font-size: .85rem; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+body { margin: 0; padding: .9rem .6rem; background: #eef1f5; color: var(--ink);
+       font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 30rem; margin: 0 auto; background: #fff; border: 1px solid var(--line);
+       border-radius: 10px; box-shadow: 0 6px 18px rgba(20, 24, 31, .08); overflow: hidden; }
+header { padding: .8rem .9rem .7rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.02rem; letter-spacing: .01em; }
+.hint { margin: .25rem 0 0; color: var(--muted); font-size: .8rem; }
+#drop { margin: .6rem 0 0; padding: .6rem .7rem; border: 1.5px dashed var(--line); border-radius: 8px;
+        color: var(--muted); font-size: .82rem; }
 #drop.hover { border-color: var(--accent); color: var(--accent); }
-#samples { display: inline-flex; gap: .4rem; }
-#samples button, #copy, #download {
-        font: inherit; font-size: .8rem; padding: .22rem .65rem; border: 1px solid var(--line);
-        border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
-#samples button:hover, #copy:hover, #download:hover { border-color: var(--accent); color: var(--accent); }
-.content { display: grid; grid-template-columns: minmax(20rem, 1fr) minmax(22rem, 1.1fr); }
-.tree-pane { padding: 1.1rem 1.4rem; border-right: 1px solid var(--line); }
-.code-pane { padding: 1.1rem 1.4rem; background: #fafbfd; }
-h2 { margin: 0 0 .6rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em;
-     color: var(--muted); font-weight: 600; display: flex; gap: .6rem; align-items: baseline; }
-h2 .file { text-transform: none; letter-spacing: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-           color: var(--ink); font-weight: 500; }
-ul { list-style: none; margin: 0; padding: 0; }
-li ul { margin-left: 1.35rem; padding-left: .65rem; border-left: 1px solid var(--line); }
-li { margin: .18rem 0; }
-label { display: flex; align-items: baseline; gap: .45rem; cursor: pointer; }
-input[type=checkbox] { margin: 0; transform: translateY(1px); accent-color: var(--accent); }
-.name { font-weight: 500; }
-.mod { color: var(--muted); font-size: .78rem; }
-li.fixed label { cursor: default; }
-li.unavailable label { color: #9aa5b5; cursor: not-allowed; }
-#selected li { font-size: .88rem; padding: .1rem 0; }
-#selected li .mod { margin-left: .4rem; }
-#status { margin: .8rem 0 0; padding: .5rem .65rem; border-radius: 6px; font-size: .85rem; display: none; }
+#drop input[type=file] { width: 100%; margin-top: .35rem; font: inherit; font-size: .8rem; }
+#status { margin: .55rem 0 0; padding: .45rem .6rem; border-radius: 6px; font-size: .82rem; display: none; }
 #status.ok { background: #e8f5e9; color: var(--ok); display: block; }
 #status.bad { background: #fdecec; color: var(--bad); display: block; }
-#diagnostics { margin: 0; }
-#diagnostics p { margin: .25rem 0; font-size: .8rem; color: var(--bad);
+#diagnostics { margin: .3rem 0 0; }
+#diagnostics p { margin: .2rem 0; font-size: .74rem; color: var(--bad);
                  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-pre#sysml { margin: 0; padding: .8rem; background: #fff; border: 1px solid var(--line); border-radius: 8px;
-            font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre;
-            overflow: auto; min-height: 14rem; max-height: 30rem; }
-footer { padding: .75rem 1.4rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
+section { padding: .8rem .9rem .95rem; }
+h2 { margin: 0 0 .5rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .09em;
+     color: var(--muted); font-weight: 600; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+h2 .file { text-transform: none; letter-spacing: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+           color: var(--ink); font-weight: 500; font-size: .78rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li ul { margin-left: 1.2rem; padding-left: .6rem; border-left: 1px solid var(--line); }
+li { margin: .3rem 0; }
+label { display: flex; align-items: baseline; gap: .5rem; cursor: pointer; padding: .1rem 0; }
+input[type=checkbox] { margin: 0; width: 1.05rem; height: 1.05rem; transform: translateY(2px); accent-color: var(--accent); }
+.name { font-weight: 500; }
+.mod { color: var(--muted); font-size: .76rem; }
+li.fixed label { cursor: default; }
+li.unavailable label { color: #9aa5b5; cursor: not-allowed; }
+footer { padding: .6rem .9rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .72rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95em; }
-@media (max-width: 60rem) { .content { grid-template-columns: 1fr; } .tree-pane { border-right: 0; } }
+@media (min-width: 48rem) { body { padding: 1.4rem 1rem; } }
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>Crete feature workbench</h1>
-<p class="hint">One app for every feature model: drop in a <code>*.featuremodel.crete</code> file and it is
-parsed, validated, and interpreted in this tab — the kernel included, nothing is fetched. The dialog
-reads the model through the object adapter; the SysML v2 text is rendered by the Crete2T engine
-running here in the browser.</p>
+<h1>Crete feature configurator</h1>
+<p class="hint">Upload a <code>*.featuremodel.crete</code> file. It is parsed and validated in this
+page — the kernel included, nothing is fetched — and its <code>requires</code> and
+<code>excludes</code> clauses are interpreted while you select.</p>
 <div id="drop">
-    <label><input type="file" id="file" multiple accept=".crete,text/plain"> upload <code>.crete</code> file(s)</label>
-    <span>or try</span>
-    <span id="samples"></span>
+    <label for="file">model file</label>
+    <input type="file" id="file" accept=".crete,text/plain">
 </div>
 <p id="status"></p>
 <div id="diagnostics"></div>
 </header>
-<div class="content">
-<section class="tree-pane">
+<section>
 <h2 id="model-name">no model loaded</h2>
 <div id="tree"></div>
-<h2>Configuration</h2>
-<ul id="selected"></ul>
 </section>
-<section class="code-pane">
-<h2>SysML v2 <span class="file" id="sysml-file"></span>
-    <button id="copy">copy</button><button id="download">download</button></h2>
-<pre id="sysml"></pre>
-</section>
-</div>
-<footer>Interpreted, not generated: the tree, the modality, and the cross-tree clauses are the model's;
-the propagation rules are the workbench's; the SysML rendering is <code>fm2sysml.crete2t.hbs</code>'s,
-produced by <code>generate()</code> in this page.</footer>
+<footer>Interpreted, not generated: the tree, the modality, and the cross-tree clauses are the
+model's, read live through the object adapter; the selection rules are the configurator's.</footer>
 </main>
 <script type="module">
 var __create = Object.create;
@@ -9609,9 +9586,9 @@ var require_base = __commonJS({
     };
     exports2.REVISION_CHANGES = REVISION_CHANGES;
     var objectType = "[object Object]";
-    function HandlebarsEnvironment(helpers, partials2, decorators) {
+    function HandlebarsEnvironment(helpers, partials, decorators) {
       this.helpers = helpers || {};
-      this.partials = partials2 || {};
+      this.partials = partials || {};
       this.decorators = decorators || {};
       _helpers.registerDefaultHelpers(this);
       _decorators.registerDefaultDecorators(this);
@@ -10099,8 +10076,8 @@ var require_handlebars_runtime = __commonJS({
       hb.Utils = Utils2;
       hb.escapeExpression = Utils2.escapeExpression;
       hb.VM = runtime;
-      hb.template = function(spec2) {
-        return runtime.template(spec2, hb);
+      hb.template = function(spec) {
+        return runtime.template(spec, hb);
       };
       return hb;
     }
@@ -14522,12 +14499,12 @@ var require_javascript_compiler = __commonJS({
         var inlineStack = this.inlineStack;
         this.inlineStack = [];
         for (var i = 0, len = inlineStack.length; i < len; i++) {
-          var entry2 = inlineStack[i];
-          if (entry2 instanceof Literal) {
-            this.compileStack.push(entry2);
+          var entry = inlineStack[i];
+          if (entry instanceof Literal) {
+            this.compileStack.push(entry);
           } else {
             var stack = this.incrStack();
-            this.pushSource([stack, " = ", entry2, ";"]);
+            this.pushSource([stack, " = ", entry, ";"]);
             this.compileStack.push(stack);
           }
         }
@@ -24292,8 +24269,8 @@ function ListCache(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
   while (++index < length) {
-    var entry2 = entries[index];
-    this.set(entry2[0], entry2[1]);
+    var entry = entries[index];
+    this.set(entry[0], entry[1]);
   }
 }
 ListCache.prototype.clear = listCacheClear_default;
@@ -24533,8 +24510,8 @@ function Hash(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
   while (++index < length) {
-    var entry2 = entries[index];
-    this.set(entry2[0], entry2[1]);
+    var entry = entries[index];
+    this.set(entry[0], entry[1]);
   }
 }
 Hash.prototype.clear = hashClear_default;
@@ -24603,8 +24580,8 @@ function MapCache(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
   while (++index < length) {
-    var entry2 = entries[index];
-    this.set(entry2[0], entry2[1]);
+    var entry = entries[index];
+    this.set(entry[0], entry[1]);
   }
 }
 MapCache.prototype.clear = mapCacheClear_default;
@@ -25810,31 +25787,31 @@ function plus(atn, rule, plus2, handle, sep) {
 function star(atn, rule, star2, handle, sep) {
   const start = handle.left;
   const end = handle.right;
-  const entry2 = newState(atn, rule, star2, {
+  const entry = newState(atn, rule, star2, {
     type: ATN_STAR_LOOP_ENTRY
   });
-  defineDecisionState(atn, entry2);
+  defineDecisionState(atn, entry);
   const loopEnd = newState(atn, rule, star2, {
     type: ATN_LOOP_END
   });
   const loop = newState(atn, rule, star2, {
     type: ATN_STAR_LOOP_BACK
   });
-  entry2.loopback = loop;
+  entry.loopback = loop;
   loopEnd.loopback = loop;
-  epsilon(entry2, start);
-  epsilon(entry2, loopEnd);
+  epsilon(entry, start);
+  epsilon(entry, loopEnd);
   epsilon(end, loop);
   if (sep !== void 0) {
     epsilon(loop, loopEnd);
     epsilon(loop, sep.left);
     epsilon(sep.right, start);
   } else {
-    epsilon(loop, entry2);
+    epsilon(loop, entry);
   }
-  atn.decisionMap[buildATNKey(rule, sep ? "RepetitionWithSeparator" : "Repetition", star2.idx)] = entry2;
+  atn.decisionMap[buildATNKey(rule, sep ? "RepetitionWithSeparator" : "Repetition", star2.idx)] = entry;
   return {
-    left: entry2,
+    left: entry,
     right: loopEnd
   };
 }
@@ -30672,18 +30649,18 @@ var ValidationRegistry = class {
       const callbacks = ch;
       if (Array.isArray(callbacks)) {
         for (const check of callbacks) {
-          const entry2 = {
+          const entry = {
             check: this.wrapValidationException(check, thisObj),
             category
           };
-          this.addEntry(type, entry2);
+          this.addEntry(type, entry);
         }
       } else if (typeof callbacks === "function") {
-        const entry2 = {
+        const entry = {
           check: this.wrapValidationException(callbacks, thisObj),
           category
         };
-        this.addEntry(type, entry2);
+        this.addEntry(type, entry);
       } else {
         assertUnreachable(callbacks);
       }
@@ -30709,21 +30686,21 @@ var ValidationRegistry = class {
       accept("error", `${messageContext}: ${messageDetails}`, { node });
     }
   }
-  addEntry(type, entry2) {
+  addEntry(type, entry) {
     if (type === "AstNode") {
-      this.entries.add("AstNode", entry2);
+      this.entries.add("AstNode", entry);
       return;
     }
     for (const subtype of this.reflection.getAllSubTypes(type)) {
-      this.entries.add(subtype, entry2);
+      this.entries.add(subtype, entry);
     }
   }
   getChecks(type, categories) {
     let checks = stream(this.entries.get(type)).concat(this.entries.get("AstNode"));
     if (categories) {
-      checks = checks.filter((entry2) => categories.includes(entry2.category));
+      checks = checks.filter((entry) => categories.includes(entry.category));
     }
-    return checks.map((entry2) => entry2.check);
+    return checks.map((entry) => entry.check);
   }
   /**
    * Register logic which will be executed once before validating all the nodes of an AST/Langium document.
@@ -31776,7 +31753,7 @@ var DefaultWorkspaceManager = class {
     };
     await this.loadAdditionalDocuments(folders, collector);
     const uris = [];
-    await Promise.all(folders.map((wf) => this.getRootFolder(wf)).map(async (entry2) => this.traverseFolder(entry2, uris)));
+    await Promise.all(folders.map((wf) => this.getRootFolder(wf)).map(async (entry) => this.traverseFolder(entry, uris)));
     const uniqueUris = stream(uris).distinct((uri) => uri.toString()).filter((uri) => !this.langiumDocuments.hasDocument(uri));
     await this.loadWorkspaceDocuments(uniqueUris, collector);
     this._ready.resolve();
@@ -31811,12 +31788,12 @@ var DefaultWorkspaceManager = class {
   async traverseFolder(folderPath, uris) {
     try {
       const content = await this.fileSystemProvider.readDirectory(folderPath);
-      await Promise.all(content.map(async (entry2) => {
-        if (this.shouldIncludeEntry(entry2)) {
-          if (entry2.isDirectory) {
-            await this.traverseFolder(entry2.uri, uris);
-          } else if (entry2.isFile) {
-            uris.push(entry2.uri);
+      await Promise.all(content.map(async (entry) => {
+        if (this.shouldIncludeEntry(entry)) {
+          if (entry.isDirectory) {
+            await this.traverseFolder(entry.uri, uris);
+          } else if (entry.isFile) {
+            uris.push(entry.uri);
           }
         }
       }));
@@ -31832,15 +31809,15 @@ var DefaultWorkspaceManager = class {
   /**
    * Determine whether the given folder entry shall be included while indexing the workspace.
    */
-  shouldIncludeEntry(entry2) {
-    const name = UriUtils.basename(entry2.uri);
+  shouldIncludeEntry(entry) {
+    const name = UriUtils.basename(entry.uri);
     if (name.startsWith(".")) {
       return false;
     }
-    if (entry2.isDirectory) {
+    if (entry.isDirectory) {
       return name !== "node_modules" && name !== "out";
-    } else if (entry2.isFile) {
-      return this.serviceRegistry.hasServices(entry2.uri);
+    } else if (entry.isFile) {
+      return this.serviceRegistry.hasServices(entry.uri);
     }
     return false;
   }
@@ -32487,12 +32464,12 @@ var DefaultWorkspaceLock = class {
   }
   enqueue(queue, action, cancellationToken = import_vscode_languageserver_protocol.CancellationToken.None) {
     const deferred = new Deferred();
-    const entry2 = {
+    const entry = {
       action,
       deferred,
       cancellationToken
     };
-    queue.push(entry2);
+    queue.push(entry);
     this.performNextOperation();
     return deferred.promise;
   }
@@ -37227,15 +37204,15 @@ var CreteBuiltinRegistry = class {
   async register(entries) {
     this.byPackage.clear();
     const docs = [];
-    for (const entry2 of entries) {
-      if (!entry2.package || !entry2.resource)
+    for (const entry of entries) {
+      if (!entry.package || !entry.resource)
         continue;
-      this.byPackage.set(entry2.package, entry2.resource);
+      this.byPackage.set(entry.package, entry.resource);
       try {
-        const doc = entry2.content !== void 0 ? this.documentFactory.fromString(entry2.content, entry2.resource) : await this.documentFactory.fromUri(entry2.resource);
+        const doc = entry.content !== void 0 ? this.documentFactory.fromString(entry.content, entry.resource) : await this.documentFactory.fromUri(entry.resource);
         docs.push(doc);
       } catch (e) {
-        console.error(`Crete: failed to load built-in resource '${entry2.resource.toString()}'`, e);
+        console.error(`Crete: failed to load built-in resource '${entry.resource.toString()}'`, e);
       }
     }
     this.documents = docs;
@@ -37309,41 +37286,6 @@ function usesPathlessImport(doc) {
 // packages/transform/out/generate.js
 var import_handlebars = __toESM(require_handlebars(), 1);
 
-// packages/transform/out/output.js
-var OutputSink = class {
-  constructor(overwrite = false) {
-    this.overwrite = overwrite;
-    this.files = /* @__PURE__ */ new Map();
-  }
-  add(path, content) {
-    if (!this.overwrite && this.files.has(path)) {
-      throw new Error(`Duplicate output file: ${path}`);
-    }
-    this.files.set(path, content);
-  }
-};
-
-// packages/transform/out/helpers.js
-function registerCoreHelpers(hb) {
-  hb.registerHelper("concat", (...args) => {
-    args.pop();
-    return args.map(String).join("");
-  });
-  hb.registerHelper("childrenOf", (element, name) => {
-    const map2 = element?.children ?? {};
-    const list = map2[name];
-    return Array.isArray(list) ? list : [];
-  });
-  hb.registerHelper("kindOf", (element) => String(element?.concept?.name ?? ""));
-  hb.registerHelper("eq", (a2, b) => a2 === b);
-  hb.registerHelper("newline", () => "\n");
-  hb.registerHelper("hasElements", (list) => Array.isArray(list) && list.length > 0);
-  hb.registerHelper("file", function(path, options) {
-    options.data.sink.add(String(path), options.fn(this));
-    return "";
-  });
-}
-
 // packages/transform/out/diagnostics.js
 function text(message) {
   return typeof message === "string" ? message : message.value;
@@ -37357,62 +37299,6 @@ function documentDiagnostics(doc) {
     message: text(d.message)
   }));
 }
-function hasErrors(diagnostics) {
-  return diagnostics.some((d) => d.severity === 1);
-}
-var ModelValidationError = class extends Error {
-  constructor(message, diagnostics, uri) {
-    super(message);
-    this.diagnostics = diagnostics;
-    this.uri = uri;
-    this.name = "ModelValidationError";
-  }
-};
-function formatDiagnostic(d) {
-  const where = d.uri ? `${d.uri}${d.line ? `:${d.line}` : ""}` : "<unknown>";
-  return `  ${where}: ${d.message}`;
-}
-function formatDiagnostics(diagnostics) {
-  return diagnostics.map(formatDiagnostic).join("\n");
-}
-function documentOf(node) {
-  let current = node;
-  while (current.$container) {
-    current = current.$container;
-  }
-  return current.$document;
-}
-function assertValidated(model) {
-  const doc = documentOf(model);
-  if (!doc || doc.diagnostics === void 0) {
-    throw new ModelValidationError(`Model "${model.name ?? "<unnamed>"}" has not been validated; load it with loadCreteModel(...) or call DocumentBuilder.build(..., { validation: true }) first.`, [], doc?.uri);
-  }
-  const diagnostics = documentDiagnostics(doc);
-  if (hasErrors(diagnostics)) {
-    const count = diagnostics.filter((d) => d.severity === 1).length;
-    throw new ModelValidationError(`Model "${model.name ?? "<unnamed>"}" has ${count} validation error(s):
-` + formatDiagnostics(diagnostics), diagnostics, doc.uri);
-  }
-}
-
-// packages/transform/out/generate.js
-function generate(model, options) {
-  if (options.validate ?? true) {
-    assertValidated(model);
-  }
-  const hb = import_handlebars.default.create();
-  registerCoreHelpers(hb);
-  for (const [name, fn] of Object.entries(options.helpers ?? {})) {
-    hb.registerHelper(name, fn);
-  }
-  for (const [name, source] of Object.entries(options.partials ?? {})) {
-    hb.registerPartial(name, source);
-  }
-  const sink = new OutputSink(options.overwrite);
-  const template = hb.compile(options.entry, { noEscape: true, strict: options.strict ?? false });
-  template(artifactProxy(model), { data: { sink } });
-  return sink.files;
-}
 
 // example/app/src/fs-shim.mjs
 function unavailable(name) {
@@ -37424,42 +37310,6 @@ var readFileSync = unavailable("readFileSync");
 var readdirSync = unavailable("readdirSync");
 var statSync = unavailable("statSync");
 var existsSync = unavailable("existsSync");
-
-// packages/transform/out/templates.js
-function parseSpec(source, fileName = "<template>") {
-  const models = [];
-  const stripped = source.replace(/\{\{!--[\s\S]*?--\}\}|\{\{#model\s+([A-Za-z_][\w.]*)\s*\}\}[ \t]*\r?\n?/g, (whole, name2) => name2 ? (models.push(name2), "") : whole);
-  const token = /\{\{!--[\s\S]*?--\}\}|\{\{#template\s+([A-Za-z_][\w-]*)\s*\}\}|\{\{[\/]template\s*\}\}/g;
-  const declarations = [];
-  let name = "";
-  let bodyStart = -1;
-  let match;
-  while ((match = token.exec(stripped)) !== null) {
-    if (match[0].startsWith("{{!--"))
-      continue;
-    if (match[1]) {
-      if (bodyStart >= 0)
-        throw new Error(`${fileName}: template "${name}" is missing its {{/template}}`);
-      name = match[1];
-      bodyStart = match.index + match[0].length;
-    } else if (bodyStart < 0) {
-      throw new Error(`${fileName}: {{/template}} without a matching {{#template name}}`);
-    } else {
-      declarations.push({ name, body: trimDeclarationEdges(stripped.slice(bodyStart, match.index)) });
-      bodyStart = -1;
-    }
-  }
-  if (bodyStart >= 0)
-    throw new Error(`${fileName}: template "${name}" is missing its {{/template}}`);
-  const duplicated = declarations.filter((d, i) => declarations.findIndex((o) => o.name === d.name) !== i);
-  if (duplicated.length > 0) {
-    throw new Error(`${fileName}: duplicate template declaration "${duplicated[0].name}"`);
-  }
-  return { declarations, models: [...new Set(models)] };
-}
-function trimDeclarationEdges(body) {
-  return body.replace(/^[ \t]*\r?\n/, "").replace(/\r?\n[ \t]*$/, "");
-}
 
 // embeds:embeds
 var embeds = { "crete.crete": "core.package crete {\n    package core {\n        @final @rootable concept package {\n            @many child :ofType package\n            @many child :ofType type\n        }\n\n        @abstract concept type\n\n        @final @named concept primitive :extends type\n        primitive string\n        primitive number\n        primitive boolean\n        primitive script\n\n        @final concept concept :extends type {\n            flag rootable\n            flag unnamed :excludes named\n            flag named :excludes unnamed\n            flag abstract :excludes final\n            flag final :excludes abstract\n            @many @acyclic clause extends :ofType concept\n            @many child :ofType flag\n            @many child :ofType property\n            @many child :ofType query\n            @many child :ofType constraint\n        }\n\n        @final @named concept flag {\n            @many clause requires :ofType flag\n            @many @reflexive clause excludes :ofType flag\n        }\n\n        @abstract concept cardinality {\n            flag mandatory\n            flag many\n            flag unique :requires many\n        }\n\n        @abstract concept property :extends cardinality\n\n        @final concept attribute :extends property {\n            @mandatory clause ofType :ofType primitive\n        }\n\n        @abstract @named concept conceptTypedProperty :extends property {\n            flag reflexive\n            flag acyclic\n            @mandatory clause ofType :ofType concept\n        }\n\n        @final concept clause :extends conceptTypedProperty {\n            clause oppositeOf :ofType clause\n        }\n\n        @final concept reference :extends conceptTypedProperty {\n            clause oppositeOf :ofType reference\n        }\n\n        @final @unnamed concept child :extends property {\n            @mandatory clause ofType :ofType concept\n        }\n\n        @final @named concept query :extends cardinality {\n            @mandatory clause ofType :ofType type\n            @many child :ofType parameter\n            attribute spec :ofType string\n            attribute body :ofType script\n        }\n\n        @final @named concept parameter :extends cardinality {\n            @mandatory clause ofType :ofType type\n        }\n\n        @final concept constraint {\n            flag weak\n            attribute message :ofType string\n            @mandatory attribute body :ofType script\n        }\n    }\n}\n", "featuremodel.crete": `import crete.core.*
@@ -37509,7 +37359,7 @@ core.package crete {
         }
     }
 }
-`, "fm2sysml.crete2t.hbs": '{{!--\n  Feature model \u2192 SysML v2 \u2014 the Crete2T module that renders a feature model as a SysML v2\n  package of part definitions (the target of the tool paper\'s running example).\n\n  The mapping is deliberately small, and each choice is the projection\'s, not the language\'s:\n\n    * the feature model becomes a `package` of its own name;\n    * every feature becomes a `part def` named by the metamodel query `sysmlName`\n      (the feature name with its first letter capitalized \u2014 part definitions are types,\n      so they take the type\'s case, while the part usages below keep the model\'s names);\n    * a feature\'s children become `part` usages inside the parent\'s part definition,\n      with `[0..1]` when the `optional` flag is set \u2014 SysML v2 multiplicities carry the\n      modality that the feature model states with flags;\n    * cross-tree clauses survive only as a comment produced by the metamodel query\n      `sysmlClause`: a part structure says how a product is built, not which selections\n      are legal, and SysML v2 constraint expressions would be a second, larger mapping.\n      The clauses are *interpreted* instead \u2014 the browser workbench (`example/app/`)\n      enforces `requires` / `excludes` while a user configures.\n\n  Definitions are emitted in pre-order, each at the top indentation level, so the package\n  body lists a flat set of definitions the way the SysML v2 specification examples do.\n\n  Two whitespace notes, both standard Handlebars:\n    * every output line ends in a `{{newline}}` mustache, since a block tag written alone\n      on a line is dropped line and all;\n    * a literal `}` never directly follows a mustache \u2014 `{{x}}}` makes the lexer see the\n      closing of a triple-stache \u2014 so the closing brace of a part definition is emitted\n      as `{{concat indent "}"}}`.\n\n  The templates compute nothing \u2014 `sysmlName`, `sysmlClause`, and the `children` map come\n  through the object adapter; a template selects and formats, the metamodel decides.\n--}}\n\n{{#model featureModel}}\n\n{{#template main}}\n{{#file (concat this.name ".sysml")}}\npackage {{name}} {\n{{#each (childrenOf this "feature")}}{{> defs this indent="    "}}{{/each~}}\n}\n{{/file}}\n{{/template}}\n\n{{#template defs}}\n{{> featureDef this indent=indent}}{{#each (childrenOf this "feature")}}{{> defs this indent=../indent}}{{/each}}\n{{/template}}\n\n{{#template featureDef}}\n{{indent}}part def {{this.sysmlName}}{{#if (hasElements (childrenOf this "feature"))}} {\n{{#each (childrenOf this "feature")}}{{> partDecl this indent=(concat ../indent "    ")}}{{/each}}{{concat indent "}"}}{{this.sysmlClause}}{{newline}}{{newline}}{{else}};{{this.sysmlClause}}{{newline}}{{/if}}\n{{/template}}\n\n{{#template partDecl}}\n{{indent}}part {{name}} : {{this.sysmlName}}{{#if optional}} [0..1]{{/if}};{{newline}}\n{{/template}}\n', "samples": { "Television": { "name": "tv.featuremodel.crete", "text": 'import crete.featuremodel.* from "featuremodel.crete"\n\nfeatureModel Television {\n    @mandatory feature TV {\n        @mandatory feature power :requires standby\n        @optional  feature standby\n        @mandatory feature screen {\n            @optional feature hd\n            @optional feature uhdp :excludes hd\n        }\n    }\n}\n' }, "CoffeeMachineModel": { "name": "coffee.featuremodel.crete", "text": 'import crete.featuremodel.* from "featuremodel.crete"\n\nfeatureModel CoffeeMachineModel {\n    @mandatory feature CoffeeMachine {\n        @mandatory feature grinder\n        @optional  feature milkSystem\n        @mandatory feature waterTank\n    }\n}\n' } } };
+` };
 
 // example/app/src/app.mjs
 var services = createCreteServices({ ...EmptyFileSystem });
@@ -37527,7 +37377,7 @@ async function loadFiles(files, mainName) {
   const missing = /* @__PURE__ */ new Set();
   const add = (name, text2) => {
     if (byName.has(name)) return;
-    const doc = documentFactory.fromString(text2, URI2.parse("file:///workbench/" + name));
+    const doc = documentFactory.fromString(text2, URI2.parse("file:///configurator/" + name));
     byName.set(name, doc);
     docs.push(doc);
   };
@@ -37615,14 +37465,6 @@ function toggle(features, selected, name, on) {
   if (refused) return { selected, refused };
   return { selected: closure2(features, /* @__PURE__ */ new Set([...selected, name]), index), refused: null };
 }
-var spec = parseSpec(embeds["fm2sysml.crete2t.hbs"], "fm2sysml.crete2t.hbs");
-var entry = spec.declarations.find((d) => d.name === "main").body;
-var partials = Object.fromEntries(
-  spec.declarations.filter((d) => d.name !== "main").map((d) => [d.name, d.body])
-);
-function renderSysML(rootArtifact) {
-  return generate(rootArtifact, { entry, partials });
-}
 var $ = (id) => document.getElementById(id);
 var state = null;
 function status(message, kind) {
@@ -37677,23 +37519,8 @@ function renderTree() {
     const result = toggle(state.features, state.selected, name, e.target.checked);
     state.selected = result.selected;
     renderTree();
-    renderSummary();
     status(result.refused ?? null, result.refused ? "bad" : "");
   };
-}
-function renderSummary() {
-  const selected = state.features.filter((f) => state.selected.has(f.name));
-  $("selected").replaceChildren(...selected.map((f) => {
-    const li = document.createElement("li");
-    li.textContent = f.name;
-    if (f.mandatory) {
-      const mod = document.createElement("span");
-      mod.className = "mod";
-      mod.textContent = "fixed";
-      li.append(mod);
-    }
-    return li;
-  }));
 }
 function showModel(name, files, mainName) {
   status(null);
@@ -37701,7 +37528,7 @@ function showModel(name, files, mainName) {
     const errors = diagnostics.filter((d) => d.severity === 1);
     const lines = diagnostics.map((d) => `${(d.uri ?? "").split("/").pop()}:${d.line} \u2014 ${d.severity === 1 ? "error" : "warning"}: ${d.message}`);
     for (const m of missing) {
-      lines.push(`import "${m}" \u2014 not uploaded and not embedded in the workbench`);
+      lines.push(`import "${m}" \u2014 not uploaded and not embedded in the configurator`);
     }
     $("diagnostics").replaceChildren(...lines.map((l) => {
       const p = document.createElement("p");
@@ -37712,14 +37539,13 @@ function showModel(name, files, mainName) {
       status(`${name}: ${errors.length} validation error(s)` + (missing.length ? `, ${missing.length} unresolved import(s)` : ""), "bad");
       $("model-name").textContent = name;
       $("tree").replaceChildren();
-      $("selected").replaceChildren();
-      $("sysml").textContent = "";
       return;
     }
     const rootProxy = artifactProxy(root2);
     const rootFeature = rootProxy.children["feature"][0];
     if (!rootFeature) {
       status(`${name}: no root feature found \u2014 is this a featureModel?`, "bad");
+      $("tree").replaceChildren();
       return;
     }
     const features = featureData(rootFeature);
@@ -37727,27 +37553,13 @@ function showModel(name, files, mainName) {
       name,
       rootName: rootFeature.name,
       features,
-      selected: initialSelection(features),
-      sysml: renderSysML(root2)
+      selected: initialSelection(features)
     };
     $("model-name").textContent = `${name} \u2014 ${features.length} features`;
     renderTree();
-    renderSummary();
-    const [file, text2] = [...state.sysml.entries()][0] ?? ["", ""];
-    $("sysml-file").textContent = file;
-    $("sysml").textContent = text2;
     status(`${name} validated \u2014 interpreted, not generated`, "ok");
   });
 }
-function openText(name, text2) {
-  showModel(name.replace(/\.crete$/, ""), { [name]: text2 }, name);
-}
-$("samples").replaceChildren(...Object.entries(embeds.samples).map(([label, { name, text: text2 }]) => {
-  const button = document.createElement("button");
-  button.textContent = label;
-  button.onclick = () => openText(name, text2);
-  return button;
-}));
 var fileInput = $("file");
 var openFiles = async (list) => {
   const files = {};
@@ -37767,21 +37579,7 @@ drop.ondrop = (e) => {
   drop.classList.remove("hover");
   openFiles([...e.dataTransfer.files]);
 };
-$("download").onclick = () => {
-  if (!state?.sysml) return;
-  const [file, text2] = [...state.sysml.entries()][0];
-  const url = URL.createObjectURL(new Blob([text2], { type: "text/plain" }));
-  const a2 = document.createElement("a");
-  a2.href = url;
-  a2.download = file;
-  a2.click();
-  URL.revokeObjectURL(url);
-};
-$("copy").onclick = async () => {
-  const text2 = $("sysml").textContent;
-  if (text2) await navigator.clipboard.writeText(text2);
-};
-window.creteWorkbench = { services, loadFiles, artifactProxy, embeds };
+window.creteConfigurator = { services, loadFiles, artifactProxy, embeds };
 
 </script>
 </body>

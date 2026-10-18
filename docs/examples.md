@@ -39,24 +39,24 @@ from its model; every one is tracked under [`../example/generated`](../example/g
 The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
 product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
 mapping, so the specification projects the clauses as comments (`sysmlClause`) and their enforcement is
-the province of the **feature workbench** ([`../example/app`](../example/app)), which interprets
+the province of the **feature configurator** ([`../example/app`](../example/app)), which interprets
 `requires` / `excludes` live while a user configures. Generation and interpretation are the two ways to
-fill a gap the language leaves open — and the workbench is what filling it by *interpretation* looks like:
+fill a gap the language leaves open — two independent targets of the same source, the first filling it by
+*transformation*, the second by *interpretation*:
 
-- one self-contained page, `example/app/fmworkbench.html` (`node example/app/build.mjs` rebuilds it);
-- any feature model arrives by **upload** (or the embedded Television / CoffeeMachineModel samples) — no
-  per-model file is ever generated;
+- one self-contained page, `example/app/fmconfigurator.html` (`node example/app/build.mjs` rebuilds it);
+- the UI is minimal and upload-only: a `*.featuremodel.crete` file arrives through the file input, and the
+  page offers validation and selection — no bundled models, no per-model file is ever generated;
 - the page parses and validates with the real Crete services, kernel embedded and registered as the
   `crete.core` built-in, then builds the configuration tree through the object adapter and refuses
   selections with the clause that refuses them;
-- its SysML v2 pane is the Crete2T engine itself running in the browser — the `crete-transform/browser`
-  export, rendering `sysml/fm2sysml.crete2t.hbs` over the same adapter;
 - where Node runs model bodies in an isolated `node:vm`, the browser runs them through a `Function`-based
   shim (`app/src/vm-shim.mjs`): the same empty world, no timeout.
 
-The workbench's interaction rules were checked in a headless browser: load each sample, select `uhdp`,
-attempt `hd` (refused — `uhdp excludes hd`), attempt to clear `standby` (refused — `standby is required by
-power`), and compare the SysML pane against the tracked `.sysml` output.
+The configurator's interaction rules were checked in a headless browser: upload `tv.featuremodel.crete`,
+select `uhdp`, attempt `hd` (refused — `uhdp excludes hd`), attempt to clear `standby` (refused —
+`standby is required by power`). The tracked `.sysml` output is asserted by the transform suite
+(`packages/transform/test/sysml.test.ts`), against the standalone pipeline, not the page.
 
 ## Regenerating the artifacts
 
@@ -69,7 +69,7 @@ node packages/transform/bin/crete2t.mjs example/university.er.crete     -t examp
 node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/mermaid/fm2treeview.crete2t.hbs -o example/generated
 node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/sysml/fm2sysml.crete2t.hbs      -o example/generated
 node packages/transform/bin/crete2t.mjs example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs    -o example/generated
-node example/app/build.mjs                                                                                              # the workbench page
+node example/app/build.mjs                                                                                              # the configurator page
 ```
 
 See [Crete2T](crete2t.md) for the engine, the adapter, and the `{{#file}}` multi-file model behind these.

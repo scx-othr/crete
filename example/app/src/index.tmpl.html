@@ -3,89 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crete feature workbench — one app, any feature model</title>
+<title>Crete feature configurator</title>
 <style>
 :root { --line: #d8dee6; --ink: #14181f; --muted: #61708a; --accent: #1f5eff; --bad: #c62828; --ok: #1b5e20; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 1.5rem 1rem; background: #eef1f5; color: var(--ink);
-       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 74rem; margin: 0 auto; background: #fff; border: 1px solid var(--line);
-       border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 24, 31, .08); overflow: hidden; }
-header { padding: 1.1rem 1.4rem .9rem; border-bottom: 1px solid var(--line); }
-h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; }
-.hint { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; }
-#drop { margin: .8rem 0 0; padding: .65rem .9rem; border: 1.5px dashed var(--line); border-radius: 8px;
-        color: var(--muted); font-size: .85rem; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+body { margin: 0; padding: .9rem .6rem; background: #eef1f5; color: var(--ink);
+       font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 30rem; margin: 0 auto; background: #fff; border: 1px solid var(--line);
+       border-radius: 10px; box-shadow: 0 6px 18px rgba(20, 24, 31, .08); overflow: hidden; }
+header { padding: .8rem .9rem .7rem; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.02rem; letter-spacing: .01em; }
+.hint { margin: .25rem 0 0; color: var(--muted); font-size: .8rem; }
+#drop { margin: .6rem 0 0; padding: .6rem .7rem; border: 1.5px dashed var(--line); border-radius: 8px;
+        color: var(--muted); font-size: .82rem; }
 #drop.hover { border-color: var(--accent); color: var(--accent); }
-#samples { display: inline-flex; gap: .4rem; }
-#samples button, #copy, #download {
-        font: inherit; font-size: .8rem; padding: .22rem .65rem; border: 1px solid var(--line);
-        border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
-#samples button:hover, #copy:hover, #download:hover { border-color: var(--accent); color: var(--accent); }
-.content { display: grid; grid-template-columns: minmax(20rem, 1fr) minmax(22rem, 1.1fr); }
-.tree-pane { padding: 1.1rem 1.4rem; border-right: 1px solid var(--line); }
-.code-pane { padding: 1.1rem 1.4rem; background: #fafbfd; }
-h2 { margin: 0 0 .6rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .09em;
-     color: var(--muted); font-weight: 600; display: flex; gap: .6rem; align-items: baseline; }
-h2 .file { text-transform: none; letter-spacing: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-           color: var(--ink); font-weight: 500; }
-ul { list-style: none; margin: 0; padding: 0; }
-li ul { margin-left: 1.35rem; padding-left: .65rem; border-left: 1px solid var(--line); }
-li { margin: .18rem 0; }
-label { display: flex; align-items: baseline; gap: .45rem; cursor: pointer; }
-input[type=checkbox] { margin: 0; transform: translateY(1px); accent-color: var(--accent); }
-.name { font-weight: 500; }
-.mod { color: var(--muted); font-size: .78rem; }
-li.fixed label { cursor: default; }
-li.unavailable label { color: #9aa5b5; cursor: not-allowed; }
-#selected li { font-size: .88rem; padding: .1rem 0; }
-#selected li .mod { margin-left: .4rem; }
-#status { margin: .8rem 0 0; padding: .5rem .65rem; border-radius: 6px; font-size: .85rem; display: none; }
+#drop input[type=file] { width: 100%; margin-top: .35rem; font: inherit; font-size: .8rem; }
+#status { margin: .55rem 0 0; padding: .45rem .6rem; border-radius: 6px; font-size: .82rem; display: none; }
 #status.ok { background: #e8f5e9; color: var(--ok); display: block; }
 #status.bad { background: #fdecec; color: var(--bad); display: block; }
-#diagnostics { margin: 0; }
-#diagnostics p { margin: .25rem 0; font-size: .8rem; color: var(--bad);
+#diagnostics { margin: .3rem 0 0; }
+#diagnostics p { margin: .2rem 0; font-size: .74rem; color: var(--bad);
                  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-pre#sysml { margin: 0; padding: .8rem; background: #fff; border: 1px solid var(--line); border-radius: 8px;
-            font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre;
-            overflow: auto; min-height: 14rem; max-height: 30rem; }
-footer { padding: .75rem 1.4rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
+section { padding: .8rem .9rem .95rem; }
+h2 { margin: 0 0 .5rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .09em;
+     color: var(--muted); font-weight: 600; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+h2 .file { text-transform: none; letter-spacing: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+           color: var(--ink); font-weight: 500; font-size: .78rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li ul { margin-left: 1.2rem; padding-left: .6rem; border-left: 1px solid var(--line); }
+li { margin: .3rem 0; }
+label { display: flex; align-items: baseline; gap: .5rem; cursor: pointer; padding: .1rem 0; }
+input[type=checkbox] { margin: 0; width: 1.05rem; height: 1.05rem; transform: translateY(2px); accent-color: var(--accent); }
+.name { font-weight: 500; }
+.mod { color: var(--muted); font-size: .76rem; }
+li.fixed label { cursor: default; }
+li.unavailable label { color: #9aa5b5; cursor: not-allowed; }
+footer { padding: .6rem .9rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .72rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95em; }
-@media (max-width: 60rem) { .content { grid-template-columns: 1fr; } .tree-pane { border-right: 0; } }
+@media (min-width: 48rem) { body { padding: 1.4rem 1rem; } }
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>Crete feature workbench</h1>
-<p class="hint">One app for every feature model: drop in a <code>*.featuremodel.crete</code> file and it is
-parsed, validated, and interpreted in this tab — the kernel included, nothing is fetched. The dialog
-reads the model through the object adapter; the SysML v2 text is rendered by the Crete2T engine
-running here in the browser.</p>
+<h1>Crete feature configurator</h1>
+<p class="hint">Upload a <code>*.featuremodel.crete</code> file. It is parsed and validated in this
+page — the kernel included, nothing is fetched — and its <code>requires</code> and
+<code>excludes</code> clauses are interpreted while you select.</p>
 <div id="drop">
-    <label><input type="file" id="file" multiple accept=".crete,text/plain"> upload <code>.crete</code> file(s)</label>
-    <span>or try</span>
-    <span id="samples"></span>
+    <label for="file">model file</label>
+    <input type="file" id="file" accept=".crete,text/plain">
 </div>
 <p id="status"></p>
 <div id="diagnostics"></div>
 </header>
-<div class="content">
-<section class="tree-pane">
+<section>
 <h2 id="model-name">no model loaded</h2>
 <div id="tree"></div>
-<h2>Configuration</h2>
-<ul id="selected"></ul>
 </section>
-<section class="code-pane">
-<h2>SysML v2 <span class="file" id="sysml-file"></span>
-    <button id="copy">copy</button><button id="download">download</button></h2>
-<pre id="sysml"></pre>
-</section>
-</div>
-<footer>Interpreted, not generated: the tree, the modality, and the cross-tree clauses are the model's;
-the propagation rules are the workbench's; the SysML rendering is <code>fm2sysml.crete2t.hbs</code>'s,
-produced by <code>generate()</code> in this page.</footer>
+<footer>Interpreted, not generated: the tree, the modality, and the cross-tree clauses are the
+model's, read live through the object adapter; the selection rules are the configurator's.</footer>
 </main>
 <script type="module">
 /*__BUNDLE__*/

@@ -89,7 +89,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | Sixteen metamodel and model files (nine declare types, seven instantiate them), reaching the kernel through the built-in registry — except `crete2.crete`, a self-hosting **custom kernel** (a renamed copy of the built-in, validated like any file) whose language `usecase.crete2.crete` sits beside the built-in-typed `usecasemodel.crete`, proving which kernel a language instantiates is a modeling decision. Four template specifications over three target notations — `sql/er2sql.crete2t.hbs` (ER→SQL), `mermaid/er2mermaid.crete2t.hbs` + `mermaid/fm2treeview.crete2t.hbs` (Mermaid) and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text; all added for the tool paper: the same models, different projections) — plus `gumball.interpreter.mjs` (a runnable model interpreter) and `app/` (the browser-resident feature workbench: one self-contained page interpreting *any* uploaded feature model, built by `node example/app/build.mjs`). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `example/` | Sixteen metamodel and model files (nine declare types, seven instantiate them), reaching the kernel through the built-in registry — except `crete2.crete`, a self-hosting **custom kernel** (a renamed copy of the built-in, validated like any file) whose language `usecase.crete2.crete` sits beside the built-in-typed `usecasemodel.crete`, proving which kernel a language instantiates is a modeling decision. Four template specifications over three target notations — `sql/er2sql.crete2t.hbs` (ER→SQL), `mermaid/er2mermaid.crete2t.hbs` + `mermaid/fm2treeview.crete2t.hbs` (Mermaid) and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text; all added for the tool paper: the same models, different projections) — plus `gumball.interpreter.mjs` (a runnable model interpreter) and `app/` (the browser-resident feature configurator: one self-contained, upload-only page interpreting *any* uploaded feature model, built by `node example/app/build.mjs`). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
 | `agents/skills/` | Six agent skills in Agent Skills format (`<name>/SKILL.md`): `crete-metamodel-authoring`, `crete-model-authoring`, `crete2t-authoring`, `crete2t-execution`, `crete-interpreter-authoring`, `crete-interpreter-execution`. Loaded through `.pi/settings.json` (`"skills": ["../agents/skills"]` — Pi's conventional directory is `.agents/skills`, so the setting is what makes this one visible). See *Agent skills* |
 
 ## How to add a well-formedness rule
@@ -281,16 +281,16 @@ over the models they were written for (`shop.classmodel.crete` and `featuremodel
 it need not decide which configurations are legal. `sysml/fm2sysml.crete2t.hbs` is a pure text
 projection — modality becomes SysML multiplicity (`[0..1]`), and cross-tree clauses survive only as `//`
 comments via metamodel queries (`sysmlName`, `sysmlClause`) because a part structure says how a product
-is built, not which selections are legal. That enforcement lives in the **feature workbench**
-(`example/app/`, `node example/app/build.mjs` → one self-contained `fmworkbench.html`): it *interprets*
-any uploaded model — the real Crete services with the kernel embedded and registered as a built-in, the
-dialog built through the object adapter, transitive `requires` closure and `excludes` refusal naming the
-clause — and renders its SysML v2 pane by running the **Crete2T engine itself in the browser**
-(`crete-transform/browser`, the disk-free engine entry; `node:fs`/`node:vm`/`path` are aliased to small
-shims by the build, `vm-shim.mjs` keeping the adapter's empty-world isolation but not the `node:vm`
-timeout). The page's SysML output matches the tracked `example/generated/*.sysml` reference files byte for
-byte; the interaction is checked in a headless browser (load Television, select `uhdp`, attempt `hd` —
-refused; attempt to clear `standby` — `standby is required by power`). Two template facts the SysML
+is built, not which selections are legal. That enforcement lives in the **feature configurator**
+(`example/app/`, `node example/app/build.mjs` → one self-contained `fmconfigurator.html`): a minimal,
+upload-only page that *interprets* any uploaded model — the real Crete services with the kernel embedded
+and registered as a built-in, the dialog built through the object adapter, transitive `requires` closure
+and `excludes` refusal naming the clause (`node:fs`/`node:vm`/`path` are aliased to small shims by the
+build, `vm-shim.mjs` keeping the adapter's empty-world isolation but not the `node:vm` timeout). The
+transformation and the configurator are independent targets of the same source: the tracked
+`example/generated/*.sysml` reference files come from the standalone CLI (`sysml.test.ts`), not from the
+page; the page's interaction is checked in a headless browser (upload Television, select `uhdp`, attempt
+`hd` — refused; attempt to clear `standby` — `standby is required by power`). Two template facts the SysML
 specification leans on: a literal `}` directly after a mustache makes the Handlebars lexer see a
 triple-stache close (emit braces via `{{concat indent "}"}}`), and an *ancestor* partial's hash is **not**
 visible under a nested `{{#each}}`, so each level re-passes it (`{{> partDecl this indent=(concat ../indent
