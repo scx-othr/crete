@@ -22,7 +22,7 @@ Crete has exactly **one** declaration construct, `Artifact`, and **one** concret
 
 ### Linguistic vs. ontological
 
-Two different "instance-of" relations are in play, and telling them apart is the whole idea.
+Two relations are in play — *sentence of* and *instance of* — and telling them apart is the whole idea.
 
 - **Linguistically there is one language.** The grammar `crete.langium` defines it, and every `.crete` file — kernel, metamodel or domain model — is just a *sentence of that one grammar*, parsed into the same `Artifact` tree. The syntax and the tooling never change from file to file.
 - **Ontologically there is a hierarchy.** `crete` (the kernel) declares what a language *is*; a **language** — a metamodel such as `classmodel.crete` — is an instance of `crete` and declares what a model *is*; an **instance** — a model such as `shop.classmodel.crete`, following the `instance.language` naming pattern — is an instance of that language.
@@ -35,7 +35,7 @@ Most frameworks let the number of *grammars* track the number of *modeling level
 
 ```crete
 @final concept concept :extends type {
-    flag root
+    flag rootable
     flag named :excludes unnamed
     flag abstract :excludes final
     @many @acyclic clause extends :ofType concept
@@ -90,7 +90,7 @@ And here is a model *in* that language — an ordinary-looking class diagram, in
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
 | `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: metamodels, models, three Crete2T specifications (SQL and two Mermaid diagram targets), and one runnable model interpreter. The kernel is deliberately *not* here — every example imports `crete.core` from the built-in registry |
+| `example/` | Worked examples: metamodels and models (including `crete2.crete`, a custom kernel as an ordinary file), four Crete2T specifications (SQL, two Mermaid diagram targets, and SysML v2 text), a runnable model interpreter, and `app/` — the browser-resident feature workbench. The kernel is deliberately *not* here — every example reaches it through the built-in registry, except `crete2.crete`, which is self-hosting like the kernel itself |
 | `agents/skills/` | Six agent skills (Agent Skills format, loaded via `.pi/settings.json`): authoring metamodels and models, authoring and running Crete2T transformations, writing and running model interpreters |
 | `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
@@ -145,15 +145,19 @@ npm test
 | `gumball.interpreter.mjs` | — | A model interpreter for that machine: reads it through `artifactProxy` and supplies the dynamics `statemachine.crete` leaves open (`node example/gumball.interpreter.mjs --balls=2`) |
 | `usecasemodel.crete` | 1 | Use-case language with `includes` / `extends` / `specializes` relations and bidirectional actor↔use-case references |
 | `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
+| `crete2.crete` | 2 | A **custom kernel**: a copy of the built-in with its root package renamed, living here as an ordinary, validated file — a kernel is privileged by how it is loaded, not by what it is |
+| `usecase.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
 | `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
 | `abcd.modules.crete` | 0 | Model for `modules.crete`, including numeric-literal coverage and nested anonymous children |
 | `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
 | `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
-| `featuremodel.crete` | 1 | Feature-modelling language, authored for the tool paper: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a recursive `leaves` query, a one-root constraint |
-| `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example, and the input of all three feature-model targets |
+| `featuremodel.crete` | 1 | Feature-modelling language, authored for the tool paper: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and queries — `leaves`, plus `sysmlName` and `sysmlClause` for the SysML v2 target |
+| `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example: input of the feature-model targets and of the workbench |
+| `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
 
 Four `*.crete2t.hbs` specifications render them: `sql/er2sql.crete2t.hbs`,
-`mermaid/er2mermaid.crete2t.hbs`, `mermaid/fm2treeview.crete2t.hbs` and `html/fm2html.crete2t.hbs`.
+`mermaid/er2mermaid.crete2t.hbs`, `mermaid/fm2treeview.crete2t.hbs` and `sysml/fm2sysml.crete2t.hbs`.
+The feature models additionally drive the browser-resident [feature workbench](#or-interpret-it-in-the-browser--the-feature-workbench).
 
 ---
 
@@ -205,12 +209,11 @@ editor action:
   `example/mermaid/fm2treeview.crete2t.hbs` the feature-modelling pair as a Mermaid `treeView-beta` tree.
   The only code change was one extra query (`diagramType` in `er.crete`), because Mermaid's attribute line
   wants a bare word where SQL wants `varchar(255)`.
-- **A working configuration dialog** — `example/html/fm2html.crete2t.hbs` turns
-  `example/tv.featuremodel.crete` into a single self-contained HTML file: fixed features are checked and
-  locked, choosing a feature brings in what it `requires`, and a choice that would break an `excludes`
-  clause is refused with the clause that refuses it. Nothing is fetched and nothing is served — open the
-  file and click. A target can therefore generate *behaviour*, not only text, and the page's constraint
-  rules are still model-derived: the tree, the modality and the clauses arrive as `data-*` attributes.
+- **SysML v2 text** — `example/sysml/fm2sysml.crete2t.hbs` renders a feature model as a SysML v2
+  `package` of `part def`s: the model's name becomes the package, every feature a part definition
+  (`sysmlName`), modality a multiplicity (`optional` → `[0..1]`). Cross-tree clauses have no place in
+  a part structure, so they survive only as a comment (`sysmlClause`) — their *enforcement* belongs to
+  the workbench, which interprets them live while a user configures.
 
 ### Running a transformation
 
@@ -220,7 +223,8 @@ npx crete2t example/university.er.crete -t example/sql -o example/sql/out
 # …and the other two targets, on the same models
 npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
 npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
-npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o example/html/out
+npx crete2t example/tv.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
+npx crete2t example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
 ```
 
 `crete.core` is resolved from the `crete-language` package the tool is linked against, so the command works
@@ -240,7 +244,7 @@ Start from either side of the transformation:
   the input model.
 - Right-click a `*.crete` model → **Crete2T: Generate from this Model…**: the model is read first, and the
   picker offers only the specifications that declare one of its concepts — `tv.featuremodel.crete` offers
-  `fm2treeview` and `fm2html`, and nothing else; a model no specification claims gets a refusal that names
+  `fm2treeview` and `fm2sysml`, and nothing else; a model no specification claims gets a refusal that names
   what each one was waiting for.
 
 Accept or edit the output directory, and a notification reports how many files landed where; **Open** jumps
@@ -259,7 +263,25 @@ leaves open:
 node example/gumball.interpreter.mjs --balls=2
 ```
 
-See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
+### …or interpret it in the browser — the feature workbench
+
+`example/app/fmworkbench.html` is a second interpreter, and the workbench of the tool paper's running
+example: **one** self-contained app that interprets *any* feature model, so no per-model artifact is ever
+produced. Drop in (or click through) a `*.featuremodel.crete` file and the page parses it with the real Crete
+services — kernel included, registered through the same built-in registry as in the extension, nothing
+fetched and nothing served — validates it (metamodel `constraint` bodies included), builds the
+configuration tree through the object adapter, and interprets `requires` / `excludes` while the user
+selects: a choice brings in what it requires, a choice that would break an `excludes` clause is refused
+with the clause that refuses it. The SysML v2 pane is the **Crete2T engine itself** running in the page
+(`crete-transform/browser`, the disk-free engine entry point) rendering `example/sysml/fm2sysml.crete2t.hbs`.
+In the browser there is no `node:vm`: model bodies run through a `Function`-based shim
+(`example/app/src/vm-shim.mjs`) that keeps the empty-world isolation but not the 500 ms budget.
+
+```bash
+node example/app/build.mjs    # → example/app/fmworkbench.html, one file, ~1.4 MB, embeds kernel + metamodel + spec + samples
+```
+
+Open the built file and drop a model in. See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
 ---
 

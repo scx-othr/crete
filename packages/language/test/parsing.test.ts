@@ -70,11 +70,11 @@ describe('grammar: Artifact', () => {
 
 describe('grammar: Flag and Clause', () => {
     it('parses `@flag` as a Flag', async () => {
-        const doc = await parse('@final @root concept C { }');
+        const doc = await parse('@final @rootable concept C { }');
         const flags = topArtifact(doc).flags;
         expect(flags).toHaveLength(2);
         expect(flags.every(isFlag)).toBe(true);
-        expect(flags.map(f => f.flag.$refText)).toEqual(['final', 'root']);
+        expect(flags.map(f => f.flag.$refText)).toEqual(['final', 'rootable']);
     });
 
     it('parses a single-target clause `:rel t`', async () => {

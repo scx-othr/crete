@@ -19,10 +19,10 @@ describe('validation: instantiation (abstract / final / root)', () => {
     it('names the FINAL type (not the subclass) in the extends-a-final error', async () => {
         await fires('package p { @final concept Base :extends type\n concept Derived :extends Base { } }', 'Final concept Base cannot be extended');
     });
-    it('rejects a non-@root concept at the unit root', async () => {
+    it('rejects a non-@rootable concept at the unit root', async () => {
         await fires('concept NotRoot { }', 'is not allowed as root');
     });
-    it('accepts a @root concept at the unit root', async () => {
+    it('accepts a @rootable concept at the unit root', async () => {
         await silent('import crete.core.*\npackage p { }');
     });
 });
@@ -207,8 +207,9 @@ describe('object adapter: parent and root navigation', () => {
         // Reached from a nested artifact: the root is the enclosing package, which has no parent.
         await silent('package p { @named concept C :extends type { constraint { message = "root has no parent"\n body = {{ self.root.parent === undefined }} } }\n C child }');
     });
-    it('exposes self.root as the root artifact (the built-in shadows the @root flag)', async () => {
-        // `.root` resolves to the root artifact, not the `@root` flag: `self.root.name` is the package name.
+    it('exposes self.root as the root artifact', async () => {
+        // `.root` resolves to the root artifact — an introspection entry with nothing to shadow, since
+        // the top-level permission flag is `@rootable`: `self.root.name` is the package name.
         await silent('package p { @named concept C :extends type { constraint { message = "self.root is the root artifact"\n body = {{ self.root.name === "p" }} } }\n C child }');
     });
 });

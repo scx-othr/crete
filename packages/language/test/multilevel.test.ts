@@ -7,7 +7,7 @@ import { makeServices, build, registerKernel, diagnostics } from './helper.js';
 //   L0 = a concrete machine written in `sm`
 const L1 = `import crete.core.*
 package sm {
-    @root concept machine {
+    @rootable concept machine {
         @many child :ofType state
         @many child :ofType transition
         constraint {

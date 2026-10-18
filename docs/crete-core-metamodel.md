@@ -90,7 +90,7 @@ classDiagram
         <<final>>
     }
     class Package {
-        <<final, root>>
+        <<final, rootable>>
     }
 
     Type <|-- Primitive
@@ -186,7 +186,7 @@ The distinction between `reference` and `clause` is the architecturally interest
 
 | Kernel concept | Stereotypes | Meaning | Ecore counterpart |
 |---|---|---|---|
-| `package` | `@final @root` | Namespace holding nested packages and types; the only legal root of a file | `EPackage` |
+| `package` | `@final @rootable` | Namespace holding nested packages and types; the only legal root of a file | `EPackage` |
 | `type` | `@abstract` | Abstract parent of everything that can name a type | `EClassifier` |
 | `primitive` | `@final @named` | Scalar value type; built-ins `string`, `number`, `boolean`, `script` | `EDataType` |
 | `concept` | `@final` | A declared type: may be abstract or final, named or unnamed, and may extend others | `EClass` |
@@ -206,7 +206,7 @@ The distinction between `reference` and `clause` is the architecturally interest
 
 | Flag | Effect | Enforced by |
 |---|---|---|
-| `root` | may appear at the top level of a file | `rootConcept` |
+| `rootable` | may appear at the top level of a file | `rootConcept` |
 | `named` | instance must carry a name, unique in its scope | `named`, `uniqueNameInScope` |
 | `unnamed` | instance must not carry a name | `unnamed` |
 | `abstract` | may not be instantiated | `nonAbstractConcept` |

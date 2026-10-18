@@ -18,7 +18,7 @@ Worked examples to copy from: `example/gumball.statemachine.crete`, `example/sho
 import crete.statemachine.* from "statemachine.crete"
 import crete.classmodel.types.* from "classmodel.types.crete"
 
-stateMachine GumballMachine {          // one @root instance at the unit root
+stateMachine GumballMachine {          // one @rootable instance at the unit root
     initial = NoQuarter               // reference: assigned by name
     variable balls :ofType Integer    // typed child
 
@@ -69,9 +69,9 @@ is and what the body may reach. That is why `example/gumball.statemachine.crete`
 - The file is an *instance* of its metamodel and a *sentence of the same grammar*. Names may legitimately
   repeat across levels (`crete.core.type` and `crete.classmodel.type` coexist); qualify when you refer
   across a namespace boundary.
-- A model file has exactly one top-level artifact, and it must instantiate a `@root` concept of the
-  imported metamodel — `error: Artifact of type X is not allowed as root` means the concept is not `@root`
-  or you wrote a declaration where an instance belongs.
+- A model file has exactly one top-level artifact, and it must instantiate a `@rootable` concept of the
+  imported metamodel — `error: Artifact of type X is not allowed as root` means the concept is not
+  `@rootable` or you wrote a declaration where an instance belongs.
 - `Could not resolve reference to Artifact named 'Y'` almost always means a missing or over-narrow import,
   or that `Y` is declared after being referenced in a file that was not built together with this one.
 - **Reserved names apply to metamodel *declarations*, not to instance identifiers.** A model artifact may be

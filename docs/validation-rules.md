@@ -32,7 +32,7 @@ generic rules interpret them.
 |---|---|---|
 | `nonAbstractConcept` | An artifact instantiates an `@abstract` concept | *Abstract concept C cannot be instantiated.* |
 | `finalConcept` | An `:extends` clause targets a `@final` concept (reported on the clause target) | *Final concept C cannot be extended.* |
-| `rootConcept` | A top-level artifact's concept lacks the `@root` flag | *Artifact of type C is not allowed as root.* |
+| `rootConcept` | A top-level artifact's concept lacks the `@rootable` flag | *Artifact of type C is not allowed as root.* |
 
 ## 3. Flags
 
@@ -56,9 +56,10 @@ Flags are *stereotypes with declared relationships* — the checks interpret the
 | `uniqueNameInScope` | Two sibling artifacts share a name | *Duplicate name x in parent scope* |
 | `reservedFeatureName` | A metamodel declares a feature (`attribute`/`flag`/`clause`/`reference` on a concept) whose name is reserved by the object adapter (`ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`) | *"x" is a reserved name: every artifact already exposes "x" through the object adapter…* |
 
-Exemptions for `reservedFeatureName`: the kernel itself (it defines the `@root` flag that `a.root`
-shadows by design), and plain model instances (an ER `attribute name` inside an entity is a domain
-element, not a feature declaration).
+Exemption for `reservedFeatureName`: plain model instances (an ER `attribute name` inside an entity is a
+domain element, not a feature declaration). The kernel needs no exemption — the top-level permission flag
+is `@rootable`, so `a.root` has no flag to shadow, and one rule binds the built-in kernel, the custom
+`example/crete2.crete`, and every authored language alike.
 
 ## 5. Containment (`child`)
 
@@ -130,7 +131,7 @@ See [the kernel reference](crete-core-metamodel.md), section *Constraints and `s
 - **Adding a rule**: add a method to `CreteValidator`, register it in `registerValidationChecks`,
   and always pass `{ node, property, index }` to `accept` so the diagnostic range is precise.
 - **Tests**: structural rules are covered by `packages/language/test/validation.test.ts`; the
-  `@weak`-warning and reference-count goldens by `corpus.test.ts`. If you add or remove a check,
+  `@weak`-warning and reference-count assertions by `corpus.test.ts`. If you add or remove a check,
   this page and the paper's counts (`../modelsward27-crete`) must move with it.
 - **Severity is fixed per call site** — the only author-controlled severity is `@weak` on user
   constraints.

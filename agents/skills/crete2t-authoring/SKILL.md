@@ -8,8 +8,8 @@ description: Write or edit a Crete2T model-to-text specification — a *.crete2t
 One file, declared templates, read top to bottom — the Acceleo `.mtl` shape. Reference
 implementations, all in `example/`: `sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, byte-for-byte by
 `er-to-sql.test.ts`), `mermaid/er2mermaid.crete2t.hbs` and `mermaid/fm2treeview.crete2t.hbs` (Mermaid
-targets, `mermaid.test.ts`), and `html/fm2html.crete2t.hbs`, which generates a *working* configuration
-dialog (`feature-config.test.ts`). Rationale: `docs/crete2t.md`.
+targets, `mermaid.test.ts`), and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text,
+`sysml.test.ts`). Rationale: `docs/crete2t.md`.
 
 ```hbs
 {{!-- Header text outside declarations is never output — explain the transformation here. --}}
@@ -131,26 +131,29 @@ npx crete2t example/university.er.crete -t example/sql -o /tmp/out && cat /tmp/o
 # other targets on the same models (no engine change was needed to add them)
 npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
 npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
-npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o /tmp/out
-open /tmp/out/Television.html        # the HTML target is a page you click in
+npx crete2t example/tv.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o /tmp/out
+cat /tmp/out/Television.sysml
 ```
 
-## Generating behaviour, not just text
+## What a projection carries, and what it gives up
 
-`example/html/fm2html.crete2t.hbs` is the pattern to copy when the target should *do* something:
+A specification renders a model into another notation; it decides which facts survive the trip.
+`example/sysml/fm2sysml.crete2t.hbs` is the pattern to copy for a target whose notation cannot say
+everything the model says:
 
-- Emit the model's facts as `data-*` attributes on the elements they belong to
-  (`data-feature`, `data-parent`, `data-mandatory`, `data-requires`, `data-excludes`), so the markup carries
-  the model instead of a re-drawn copy of it.
-- Write the behaviour over those attributes, not over the model: the generated page enforces the clauses
-  (transitive `requires` closure, refusal naming the clause that refused, unavailable features disabled with
-  that clause as the tooltip).
-- Keep the DOM-free half of that script between `/*--logic-start--*/` and `/*--logic-end--*/` markers, and
-  extract it in a test (`feature-config.test.ts` does exactly that, running the rules from the *generated*
-  file in `node:vm`) — that way the assertions test what the browser runs. Verify the DOM wiring separately
-  in headless Chromium: copy the page, append a script that performs the clicks and writes the results into
-  `document.title`, then `chrome-headless-shell --headless --dump-dom page.html | grep title`.
-- HTML is whitespace-insensitive, so none of the `~` rules above apply; write ordinary nested markup.
+- Project what the target notation has a home for — here the feature tree becomes `part def`s, and modality
+  becomes SysML multiplicity (`optional` → `[0..1]`). Derived strings the notation wants go in the metamodel
+  as queries (`sysmlName`, `sysmlClause`), never in helpers.
+- Be explicit about what the notation cannot carry. A part structure says how a product is built, not which
+  selections are legal, so the cross-tree clauses survive only as `//` comments — the *enforcement* of
+  `requires` / `excludes` is not the transformation's job. Behaviour over a model is what an interpreter
+  adds (see the interpreter skills); the browser feature workbench (`example/app/`) is the running example
+  of that split, rendering its SysML pane with this very specification.
+- A recursive target that indents its output threads a hash parameter down the partial calls and re-passes it
+  at each level (`{{> partDecl this indent=(concat ../indent "    ")}}`) — an ancestor partial's hash is not
+  visible under a nested `{{#each}}`. Do not call it `parent`: that is an adapter introspection property.
+- A literal `}` right after a mustache reads as a triple-stache close; emit closing braces as
+  `{{concat indent "}"}}`.
 
 The model must validate or the run stops with exit 1 and nothing written. For anything you keep, add a
 test in `packages/transform/test/` that compares the generated file byte-for-byte — that is how

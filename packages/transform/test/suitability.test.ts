@@ -22,7 +22,7 @@ const SPECS = [
     resolve(example, 'sql', 'er2sql.crete2t.hbs'),
     resolve(example, 'mermaid', 'er2mermaid.crete2t.hbs'),
     resolve(example, 'mermaid', 'fm2treeview.crete2t.hbs'),
-    resolve(example, 'html', 'fm2html.crete2t.hbs')
+    resolve(example, 'sysml', 'fm2sysml.crete2t.hbs')
 ];
 
 const load = (file: string) => loadCreteModel([resolve(example, file)],
@@ -50,7 +50,7 @@ describe('{{#model}} declarations', () => {
     it('repeat, and are read from a specification file', () => {
         expect(parseSpec('{{#model entity}}\n{{#model relationship}}\n{{#template main}}x{{/template}}').models)
             .toEqual(['entity', 'relationship']);
-        expect(loadTemplates(resolve(example, 'html', 'fm2html.crete2t.hbs')).models).toEqual(['featureModel']);
+        expect(loadTemplates(resolve(example, 'sysml', 'fm2sysml.crete2t.hbs')).models).toEqual(['featureModel']);
         expect(loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs')).models).toEqual(['entity']);
     });
 
@@ -108,7 +108,7 @@ describe('suitability', () => {
             return suitableSpecs(roots, SPECS).map(fit => name(fit.file) + (fit.matched ? ':' + fit.matched : ''));
         };
         expect(await fits('tv.featuremodel.crete')).toEqual(
-            ['fm2treeview.crete2t.hbs:featureModel', 'fm2html.crete2t.hbs:featureModel']);
+            ['fm2treeview.crete2t.hbs:featureModel', 'fm2sysml.crete2t.hbs:featureModel']);
         expect(await fits('university.er.crete')).toEqual(
             ['er2sql.crete2t.hbs:entity', 'er2mermaid.crete2t.hbs:entity']);
         // a class model is neither language, and a metamodel is not an instance of itself

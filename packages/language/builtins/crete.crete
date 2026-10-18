@@ -1,6 +1,6 @@
 core.package crete {
     package core {
-        @final @root concept package {
+        @final @rootable concept package {
             @many child :ofType package
             @many child :ofType type
         }
@@ -14,7 +14,7 @@ core.package crete {
         primitive script
 
         @final concept concept :extends type {
-            flag root
+            flag rootable
             flag unnamed :excludes named
             flag named :excludes unnamed
             flag abstract :excludes final

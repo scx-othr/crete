@@ -26,8 +26,9 @@ import { getAllConceptChildren } from './crete-scoping.js';
  * resolved before flags, attributes, clauses, references and queries (see the resolution order above).
  * A domain metamodel must therefore not declare a `flag`/`attribute`/`clause`/`reference` carrying one of
  * these names --- it would be unreachable through the adapter --- and `crete-validator.ts` enforces this.
- * Keep this list in sync with the `switch` and `virtualKeys` below (notably `a.root` shadows the `@root`
- * flag, and `a.name` shadows any attribute named `name`).
+ * Keep this list in sync with the `switch` and `virtualKeys` below (notably `a.name` shadows any
+ * attribute named `name`; the top-level permission flag is `@rootable` precisely so that `a.root`
+ * has no flag to shadow).
  */
 export const RESERVED_FEATURE_NAMES: readonly string[] =
     ['ast', 'name', 'concept', 'children', 'parent', 'root', 'toString'];

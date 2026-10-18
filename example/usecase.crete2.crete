@@ -1,0 +1,38 @@
+// The use-case modeling language once more — this time typed by the *custom* kernel
+// `crete2.crete` instead of the built-in `crete.core`. The language body is the one in
+// `usecasemodel.crete` down to the last clause; only the import differs. Which kernel a
+// language instantiates is a modeling decision, not a toolchain decision: the same
+// parser parses both files, the same generic validator checks both languages (it
+// interrogates the resolved concepts, whichever file they live in), and the same object
+// adapter serves both. Ontologically two metamodels, side by side — `crete.usecasemodel`
+// and `crete2.usecase`; linguistically two sentences of one grammar.
+import crete2.core.* from "crete2.crete"
+
+package crete2 {
+    package usecase {
+        @rootable @named concept useCaseModel {
+            @many child :ofType subsystem
+            @many child :ofType actor
+        }
+
+        @named concept subsystem {
+            @many child :ofType subsystem
+            @many child :ofType useCase
+        }
+
+        @named concept useCase {
+            @many @acyclic clause includes :ofType useCase
+            @many clause extends :ofType extensionPoint
+            @many child :ofType extensionPoint
+            @many @unique reference actors :ofType actor :oppositeOf actor.useCases
+        }
+
+        @named concept extensionPoint
+
+        @named concept actor {
+            flag abstract
+            @many @acyclic clause specializes :ofType actor
+            @many @unique reference useCases :ofType useCase :oppositeOf useCase.actors
+        }
+    }
+}

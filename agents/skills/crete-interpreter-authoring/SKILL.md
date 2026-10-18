@@ -118,7 +118,7 @@ for (const step of schedule(model, state)) {         // reads structure: childre
 ## Checking an interpreter
 
 - Run it on the real file, and on a deliberately broken model to see the failure path.
-- Its output is deterministic, so **keep the trace**: either a golden-output assertion in
+- Its output is deterministic, so **keep the trace**: either a reference-output assertion in
   `packages/transform/test/`-style vitest, or a script in the test suite that imports your driver with the
   logging captured. A modeler's change to a guard should break that test loudly.
 - Structure-reading is the part worth unit-testing (`transitionsOf`, `holds`); take the model as a fixture

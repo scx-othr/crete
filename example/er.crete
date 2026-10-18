@@ -8,7 +8,7 @@ import crete.core
 core.package crete {
     core.package er {
 
-        @root core.concept model {
+        @rootable core.concept model {
             @many core.child :ofType rootElement
         }
 

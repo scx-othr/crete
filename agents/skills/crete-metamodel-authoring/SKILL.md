@@ -15,9 +15,9 @@ Format rationale and measured findings: `AGENTS.md` → *Semantic conventions to
 ```crete
 import crete.core.*
 
-core.package crete {                       // one @root artifact at the unit root
+core.package crete {                       // one @rootable artifact at the unit root
     package statemachine {                 // a namespace is nesting: one identifier per level
-        @root @named concept stateMachine {
+        @rootable @named concept stateMachine {
             @many child :ofType state
             @many child :ofType transition
             @mandatory reference initial :ofType state
@@ -31,7 +31,7 @@ core.package crete {                       // one @root artifact at the unit roo
 }
 ```
 
-- Every file has exactly **one** top-level artifact and it must instantiate a `@root` concept
+- Every file has exactly **one** top-level artifact and it must instantiate a `@rootable` concept
   (`error: Artifact of type X is not allowed as root` otherwise). Nest everything else inside it.
 - An artifact name is **one identifier**, never dotted: `Expecting token of type 'EOF' but found \`.\``
   is what a `package a.b { … }` produces. Build a namespace by nesting packages.
@@ -113,7 +113,7 @@ import('crete-transform').then(async ({ loadModel }) => {
 
 `line` is already 1-based; `loadModel` follows the file's `from`-imports transitively. In VS Code, press
 F5 (**Run Extension**) and open the file — the same rules appear as diagnostics. `npm test` runs the
-golden corpus (`test/corpus.test.ts`): a kernel or metamodel regression shows up there, so run it after
+corpus regression (`test/corpus.test.ts`): a kernel or metamodel regression shows up there, so run it after
 touching anything `example/` depends on.
 
 ## Traps

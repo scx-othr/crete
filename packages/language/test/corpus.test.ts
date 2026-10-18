@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const exampleDir = resolve(here, '../../../example');
 
 /**
- * The golden corpus check: build every example file together with the kernel registered as the
+ * The corpus regression check: build every example file together with the kernel registered as the
  * `crete.core` built-in — exactly as the deployed extension does. The kernel is deliberately *not*
  * one of the example files: nothing in `example/` may reach it by path, so this suite is also the
  * regression net for the built-in mechanism itself.
@@ -26,11 +26,14 @@ async function buildCorpus() {
     return { files, docs };
 }
 
-describe('example corpus (golden regression)', () => {
+describe('example corpus (regression)', () => {
     it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(13);
+        expect(files).toHaveLength(16);
         expect(files).not.toContain('crete.crete');
+        // `crete2.crete` is in the corpus on purpose: a *custom* kernel, validated here like every
+        // other file — the built-in `crete.crete` is special only through the registry below.
+        expect(files).toContain('crete2.crete');
     });
 
     it('parses every example file with no parser or lexer errors', async () => {
@@ -58,12 +61,12 @@ describe('example corpus (golden regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    // 562 = the thirteen example files (incl. the feature-modelling pair written for the tool paper).
-    // It was 560 before the Mermaid target: `diagramType` in `er.crete` adds one concept reference and
-    // one `:ofType core.string` clause target.
-    // The kernel contributes no references here because it is registered as a built-in instead of being
-    // built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (562)', async () => {
+    // 690 = the sixteen example files (incl. the feature-modelling files written for the tool paper:
+    // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; plus the
+    // self-hosting custom kernel `crete2.crete` and its language `usecase.crete2.crete`).
+    // The built-in kernel contributes no references here because it is registered as a built-in
+    // instead of being built as part of the set (see the kernel test below).
+    it('produces the expected resolved-reference fingerprint (690)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -75,7 +78,7 @@ describe('example corpus (golden regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(562);
+        expect(refs).toBe(690);
     });
 });
 

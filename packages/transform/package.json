@@ -13,12 +13,19 @@
         ".": {
             "types": "./out/index.d.ts",
             "default": "./out/index.js"
+        },
+        "./browser": {
+            "types": "./out/browser.d.ts",
+            "default": "./out/browser.js"
         }
     },
     "typesVersions": {
         "*": {
             ".": [
                 "out/index"
+            ],
+            "browser": [
+                "out/browser"
             ]
         }
     },

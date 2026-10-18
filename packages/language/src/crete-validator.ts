@@ -58,7 +58,7 @@ export class CreteValidator {
     rootConcept(artifact: Artifact, accept: ValidationAcceptor): void {
         if (isUnit(artifact.$container)) {
             const concept = artifact.concept.ref;
-            if (concept && !getAllConceptFlags(concept).some(c => c.flag.$refText === "root")) {
+            if (concept && !getAllConceptFlags(concept).some(c => c.flag.$refText === "rootable")) {
                 accept('error', "Artifact of type " + concept.name + " is not allowed as root.", { node: artifact });
             }
         }
@@ -123,12 +123,9 @@ export class CreteValidator {
     }
 
     reservedFeatureName(artifact: Artifact, accept: ValidationAcceptor): void {
-        // The built-in kernel is exempt: it is trusted, normally loaded without validation, and defines the
-        // `@root` stereotype whose name the built-in `a.root` shadows *by design* (checked only in the
-        // self-hosting corpus test). Identified by its top-level `crete` package.
-        let top: Artifact | Unit = artifact;
-        while (!isUnit(top) && top.$container) top = top.$container as Artifact | Unit;
-        if (isUnit(top) && top.artifacts[0]?.name === 'crete') return;
+        // No exemption for the kernel: it declares the top-level-permission flag `@rootable`, not a
+        // feature named `root`, so one and the same rule binds kernel, custom kernels such as
+        // `example/crete2.crete`, and every authored language.
         // Only *metamodel feature declarations*: a flag/attribute/clause/reference that is a child of a
         // `concept`. Model instances are exempt --- an ER `attribute name` inside an `entity` is a domain
         // element whose identifier happens to be "name", not a custom feature that would be shadowed.

@@ -13,16 +13,16 @@ Requires a built workspace — `npm install && npm run langium:generate && npm r
 ```bash
 npx crete2t example/university.er.crete -t example/sql -o example/sql/out
 
-# the other targets in the corpus, on the same two models
+# the other targets in the corpus, on the same models
 npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
 npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
-npx crete2t example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs -o example/html/out
+npx crete2t example/tv.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
+npx crete2t example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
 ```
 
-The last one produces a self-contained HTML configuration dialog — open the file in a browser; it fetches
-nothing. Which specification fits which model is declared by `{{#model <concept>}}` in the specification;
-the CLI does **not** enforce it, so you can run any specification against any model and get whatever the
-templates make of it.
+The SysML target renders a feature model to a `.sysml` file of `part def`s. Which specification fits which
+model is declared by `{{#model <concept>}}` in the specification; the CLI does **not** enforce it, so you can
+run any specification against any model and get whatever the templates make of it.
 
 ```
 crete2t <model.crete> --templates <spec-file|dir> [--entry main] [--out generated]
@@ -56,7 +56,7 @@ Two actions, one per side:
   model from the workspace's `.crete` files.
 - **Crete2T: Generate from this Model…** on a `*.crete` file (Explorer or editor) → the model is read with
   the metamodels it imports, and the picker lists the specifications that declare one of its concepts, each
-  with *transforms `<concept>`*. `tv.featuremodel.crete` offers exactly `fm2treeview` and `fm2html`. If none
+  with *transforms `<concept>`*. `tv.featuremodel.crete` offers exactly `fm2treeview` and `fm2sysml`. If none
   declares a match you get a refusal naming what each specification waits for, plus **Show all
   specifications** to run one anyway.
 

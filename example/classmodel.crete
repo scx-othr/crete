@@ -9,7 +9,7 @@ core.package crete {
             core.flag packageVisible :excludes [public, private, protected]
         }
 
-        @root @named core.concept package :extends visibility {
+        @rootable @named core.concept package :extends visibility {
             @weak core.constraint {
                 message = "Package names should be lowercase"
                 body = {{ self.name[0] === self.name[0].toLowerCase() }}

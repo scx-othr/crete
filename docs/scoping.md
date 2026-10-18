@@ -138,7 +138,7 @@ visited-guarded against cycles.
 
 - Scope rules live in `CreteScopeProvider.getScope` (dispatch), `addArtifactScopes` (artifact
   scope), `getChildrenInScope` (feature scope), and `collectQualified` (exports). Behavior changes
-  here move the corpus golden in `corpus.test.ts` (resolved-reference fingerprint) — update it
+  here move the corpus reference count in `corpus.test.ts` (resolved-reference fingerprint) — update it
   deliberately, never as collateral.
 - Tests: `packages/language/test/scoping.test.ts` (per-rule), `multilevel.test.ts` (cross-level),
   `corpus.test.ts` (whole-corpus link integrity).

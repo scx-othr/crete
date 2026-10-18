@@ -1,0 +1,94 @@
+// crete2 — a *custom* kernel, written as an ordinary file. It is a copy of the kernel
+// that ships with the tool (`packages/language/builtins/crete.crete`, registered as the
+// built-in `crete.core`) with its root package renamed. Nothing else differs, and that is
+// the point: the built-in kernel is privileged only by *how it is loaded* — through the
+// built-in registry, imported without a path (`import crete.core`) — not by its content.
+// Any well-formed Crete file can play the same role for the languages written against it:
+// `usecase.crete2.crete` in this directory types its language against `crete2.core`
+// instead, and one and the same parser, validator, and adapter serve both. Unlike the
+// built-in, this file is validated like any other artifact — a kernel needs no exemption.
+//
+// Like the kernel, this file is self-hosting: it imports nothing, and its concepts are
+// declared with themselves. Linguistically it is a mere sentence of the one grammar;
+// ontologically it is the metamodel of every language that instantiates it.
+core.package crete2 {
+    package core {
+        @final @rootable concept package {
+            @many child :ofType package
+            @many child :ofType type
+        }
+
+        @abstract concept type
+
+        @final @named concept primitive :extends type
+        primitive string
+        primitive number
+        primitive boolean
+        primitive script
+
+        @final concept concept :extends type {
+            flag rootable
+            flag unnamed :excludes named
+            flag named :excludes unnamed
+            flag abstract :excludes final
+            flag final :excludes abstract
+            @many @acyclic clause extends :ofType concept
+            @many child :ofType flag
+            @many child :ofType property
+            @many child :ofType query
+            @many child :ofType constraint
+        }
+
+        @final @named concept flag {
+            @many clause requires :ofType flag
+            @many @reflexive clause excludes :ofType flag
+        }
+
+        @abstract concept cardinality {
+            flag mandatory
+            flag many
+            flag unique :requires many
+        }
+
+        @abstract concept property :extends cardinality
+
+        @final concept attribute :extends property {
+            @mandatory clause ofType :ofType primitive
+        }
+
+        @abstract @named concept conceptTypedProperty :extends property {
+            flag reflexive
+            flag acyclic
+            @mandatory clause ofType :ofType concept
+        }
+
+        @final concept clause :extends conceptTypedProperty {
+            clause oppositeOf :ofType clause
+        }
+
+        @final concept reference :extends conceptTypedProperty {
+            clause oppositeOf :ofType reference
+        }
+
+        @final @unnamed concept child :extends property {
+            @mandatory clause ofType :ofType concept
+        }
+
+        @final @named concept query :extends cardinality {
+            @mandatory clause ofType :ofType type
+            @many child :ofType parameter
+            attribute spec :ofType string
+            attribute body :ofType script
+        }
+
+        @final @named concept parameter :extends cardinality {
+            @mandatory clause ofType :ofType type
+        }
+
+        @final concept constraint {
+            flag weak
+            attribute message :ofType string
+            @mandatory attribute body :ofType script
+        }
+    }
+}

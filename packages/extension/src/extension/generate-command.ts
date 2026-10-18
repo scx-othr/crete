@@ -196,7 +196,7 @@ async function transform(
     outDir: string,
 ): Promise<string[] | undefined> {
     // One root per run, as in the CLI: `generate` renders from a single artifact, and a Crete model file
-    // has exactly one top-level artifact anyway (only `@root` concepts may appear at the unit root).
+    // has exactly one top-level artifact anyway (only `@rootable` concepts may appear at the unit root).
     const [root] = roots;
     if (!root) throw new Error('nothing to generate from: the model contains no artifact');
     const templates = loadTemplates(spec.fsPath);

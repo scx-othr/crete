@@ -1,0 +1,9 @@
+import crete.featuremodel.* from "featuremodel.crete"
+
+featureModel CoffeeMachineModel {
+    @mandatory feature CoffeeMachine {
+        @mandatory feature grinder
+        @optional  feature milkSystem
+        @mandatory feature waterTank
+    }
+}

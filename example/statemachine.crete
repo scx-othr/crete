@@ -3,7 +3,7 @@ import crete.classmodel from "classmodel.crete"
 
 package crete {
     package statemachine {        
-        @root @named concept stateMachine {
+        @rootable @named concept stateMachine {
             @many child :ofType variable
             @many child :ofType state
             @many child :ofType transition

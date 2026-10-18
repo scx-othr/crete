@@ -1,0 +1,55 @@
+{{!--
+  Feature model → SysML v2 — the Crete2T module that renders a feature model as a SysML v2
+  package of part definitions (the target of the tool paper's running example).
+
+  The mapping is deliberately small, and each choice is the projection's, not the language's:
+
+    * the feature model becomes a `package` of its own name;
+    * every feature becomes a `part def` named by the metamodel query `sysmlName`
+      (the feature name with its first letter capitalized — part definitions are types,
+      so they take the type's case, while the part usages below keep the model's names);
+    * a feature's children become `part` usages inside the parent's part definition,
+      with `[0..1]` when the `optional` flag is set — SysML v2 multiplicities carry the
+      modality that the feature model states with flags;
+    * cross-tree clauses survive only as a comment produced by the metamodel query
+      `sysmlClause`: a part structure says how a product is built, not which selections
+      are legal, and SysML v2 constraint expressions would be a second, larger mapping.
+      The clauses are *interpreted* instead — the browser workbench (`example/app/`)
+      enforces `requires` / `excludes` while a user configures.
+
+  Definitions are emitted in pre-order, each at the top indentation level, so the package
+  body lists a flat set of definitions the way the SysML v2 specification examples do.
+
+  Two whitespace notes, both standard Handlebars:
+    * every output line ends in a `{{newline}}` mustache, since a block tag written alone
+      on a line is dropped line and all;
+    * a literal `}` never directly follows a mustache — `{{x}}}` makes the lexer see the
+      closing of a triple-stache — so the closing brace of a part definition is emitted
+      as `{{concat indent "}"}}`.
+
+  The templates compute nothing — `sysmlName`, `sysmlClause`, and the `children` map come
+  through the object adapter; a template selects and formats, the metamodel decides.
+--}}
+
+{{#model featureModel}}
+
+{{#template main}}
+{{#file (concat this.name ".sysml")}}
+package {{name}} {
+{{#each (childrenOf this "feature")}}{{> defs this indent="    "}}{{/each~}}
+}
+{{/file}}
+{{/template}}
+
+{{#template defs}}
+{{> featureDef this indent=indent}}{{#each (childrenOf this "feature")}}{{> defs this indent=../indent}}{{/each}}
+{{/template}}
+
+{{#template featureDef}}
+{{indent}}part def {{this.sysmlName}}{{#if (hasElements (childrenOf this "feature"))}} {
+{{#each (childrenOf this "feature")}}{{> partDecl this indent=(concat ../indent "    ")}}{{/each}}{{concat indent "}"}}{{this.sysmlClause}}{{newline}}{{newline}}{{else}};{{this.sysmlClause}}{{newline}}{{/if}}
+{{/template}}
+
+{{#template partDecl}}
+{{indent}}part {{name}} : {{this.sysmlName}}{{#if optional}} [0..1]{{/if}};{{newline}}
+{{/template}}

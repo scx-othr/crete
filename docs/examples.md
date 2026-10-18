@@ -1,10 +1,11 @@
 # Worked examples and output artifacts
 
 Crete2T is best understood through the artifacts it produces. The corpus in [`../example`](../example)
-renders two models — the ER *university* schema and the feature-model *television* — through four
-specifications to three targets. The generated files under
-[`../example/generated`](../example/generated) are **tracked in git**, so the outputs can be read without
-running the toolchain; the byte-for-byte tests in `packages/transform/test/` are what keep them honest.
+renders two kinds of model — the ER *university* schema and the two feature models *television* and
+*coffee-machine* — through four specifications to three target notations (DDL, Mermaid, SysML v2). The
+generated files under [`../example/generated`](../example/generated) are **tracked in git**, so the outputs
+can be read without running the toolchain; the byte-for-byte tests in `packages/transform/test/` are what
+keep them honest.
 
 ## The benchmark: ER → SQL
 
@@ -24,31 +25,38 @@ attributes, many-to-many relationship tables, and file fan-out.
 
 ## Three targets, four specifications
 
-The corpus renders the same two models to three targets, and adding them changed neither the engine, the
-CLI, nor the editor action. The **output artifact** column names the file each specification produces from
-its model; every one is tracked under [`../example/generated`](../example/generated).
+The corpus renders the same models to three target notations, and adding them changed neither the engine,
+the CLI, nor the editor action. The **output artifact** column names the file each specification produces
+from its model; every one is tracked under [`../example/generated`](../example/generated).
 
 | Specification | Model | Output artifact | Target | What the projection costs |
 |---|---|---|---|---|
 | `sql/er2sql.crete2t.hbs` | `university.er.crete` | [`university.sql`](../example/generated/university.sql) | DDL | nothing lost; the language was written for it |
 | `mermaid/er2mermaid.crete2t.hbs` | `university.er.crete` | [`university.mmd`](../example/generated/university.mmd) | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
 | `mermaid/fm2treeview.crete2t.hbs` | `tv.featuremodel.crete` | [`Television.mmd`](../example/generated/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
-| `html/fm2html.crete2t.hbs` | `tv.featuremodel.crete` | [`Television.html`](../example/generated/Television.html) | a working configuration dialog | nothing lost; adds behaviour the language leaves open |
+| `sysml/fm2sysml.crete2t.hbs` | `tv.featuremodel.crete`, `coffee.featuremodel.crete` | [`Television.sysml`](../example/generated/Television.sysml), [`CoffeeMachineModel.sysml`](../example/generated/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
 
-The last row is the one worth the space. `example/tv.featuremodel.crete` renders to a single
-dependency-free HTML file in which fixed features are checked and locked, choosing a feature brings in what
-it `requires`, and a choice that would break an `excludes` clause is refused with the clause that refused
-it. The model's facts travel as `data-*` attributes on each generated `<li>`; the constraint propagation
-(the transitive `requires` closure, the refusal, the disabled-with-tooltip unavailability) is written once
-in the specification, because the language declares the clauses but prescribes no enforcement. Generation
-and interpretation are the two ways to fill that gap: an interpreter keeps the behaviour in the repository,
-a generated artifact ships it to whoever opens the file.
+The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
+product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
+mapping, so the specification projects the clauses as comments (`sysmlClause`) and their enforcement is
+the province of the **feature workbench** ([`../example/app`](../example/app)), which interprets
+`requires` / `excludes` live while a user configures. Generation and interpretation are the two ways to
+fill a gap the language leaves open — and the workbench is what filling it by *interpretation* looks like:
 
-To keep the generated behaviour testable, its DOM-free half sits between `/*--logic-start--*/` and
-`/*--logic-end--*/` in the template; `packages/transform/test/feature-config.test.ts` extracts those rules
-**from the generated file** and runs them in `node:vm`, so the assertions test the source the browser
-executes. The DOM wiring was checked in headless Chromium: copy the page, append a script that performs the
-clicks and writes the results into `document.title`, then dump the DOM and read the title.
+- one self-contained page, `example/app/fmworkbench.html` (`node example/app/build.mjs` rebuilds it);
+- any feature model arrives by **upload** (or the embedded Television / CoffeeMachineModel samples) — no
+  per-model file is ever generated;
+- the page parses and validates with the real Crete services, kernel embedded and registered as the
+  `crete.core` built-in, then builds the configuration tree through the object adapter and refuses
+  selections with the clause that refuses them;
+- its SysML v2 pane is the Crete2T engine itself running in the browser — the `crete-transform/browser`
+  export, rendering `sysml/fm2sysml.crete2t.hbs` over the same adapter;
+- where Node runs model bodies in an isolated `node:vm`, the browser runs them through a `Function`-based
+  shim (`app/src/vm-shim.mjs`): the same empty world, no timeout.
+
+The workbench's interaction rules were checked in a headless browser: load each sample, select `uhdp`,
+attempt `hd` (refused — `uhdp excludes hd`), attempt to clear `standby` (refused — `standby is required by
+power`), and compare the SysML pane against the tracked `.sysml` output.
 
 ## Regenerating the artifacts
 
@@ -56,10 +64,12 @@ The files under `example/generated/` are committed so reviewers can read them; r
 repository root (after `npm install && npm run langium:generate && npm run build`):
 
 ```bash
-node packages/transform/bin/crete2t.mjs example/university.er.crete   -t example/sql/er2sql.crete2t.hbs          -o example/generated
-node packages/transform/bin/crete2t.mjs example/university.er.crete   -t example/mermaid/er2mermaid.crete2t.hbs  -o example/generated
-node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/generated
-node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete -t example/html/fm2html.crete2t.hbs        -o example/generated
+node packages/transform/bin/crete2t.mjs example/university.er.crete     -t example/sql/er2sql.crete2t.hbs          -o example/generated
+node packages/transform/bin/crete2t.mjs example/university.er.crete     -t example/mermaid/er2mermaid.crete2t.hbs  -o example/generated
+node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/mermaid/fm2treeview.crete2t.hbs -o example/generated
+node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/sysml/fm2sysml.crete2t.hbs      -o example/generated
+node packages/transform/bin/crete2t.mjs example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs    -o example/generated
+node example/app/build.mjs                                                                                              # the workbench page
 ```
 
 See [Crete2T](crete2t.md) for the engine, the adapter, and the `{{#file}}` multi-file model behind these.

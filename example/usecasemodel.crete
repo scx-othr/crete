@@ -2,7 +2,7 @@ import crete.core.*
 
 package crete {
     package usecasemodel {
-        @root @named concept useCaseModel {
+        @rootable @named concept useCaseModel {
             @many child :ofType subsystem
             @many child :ofType actor
         }

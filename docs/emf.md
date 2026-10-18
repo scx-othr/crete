@@ -30,7 +30,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `Import` | `ResourceSet` lookup / Xtext `import` | file-based; no namespaces URIs, only paths |
 | `package` | `EPackage` | Crete packages nest and are the only legal root |
 | `type` | `EClassifier` | abstract parent of `concept` and `primitive` |
-| `concept` | `EClass` | Crete adds `@final`, `@root`, `@named`/`@unnamed` |
+| `concept` | `EClass` | Crete adds `@final`, `@rootable`, `@named`/`@unnamed` |
 | `primitive` | `EDataType` | `string`, `number`, `boolean`, `script` |
 | `attribute` | `EAttribute` | typed by a `primitive`; lexical type of the literal checked |
 | `child` | containment `EReference` (`containment=true`) | anonymous children allowed; defines nesting + scoping |
@@ -47,7 +47,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
 | `extends` clause | `EClassifier.eSuperTypes` / `EGenericType` | multiple inheritance supported |
 | `flag` | `EAnnotation`, UML stereotype | but typed, and relationally constrained |
-| `@root` | *(none)* | EMF permits any `EClass` as resource root |
+| `@rootable` | *(none)* | EMF permits any `EClass` as resource root |
 | `@acyclic` | *(none; only inheritance cycles are rejected)* | |
 | `EGenericType`, `ETypeParameter` | *(none)* | Crete has no generics |
 | `EObject`, reflective `eGet`/`eSet` | *(none)* | Crete has no runtime object layer, only an AST + proxy for constraints |
@@ -118,7 +118,7 @@ That single line yields a named relation, its type restriction, its cardinality 
 | Rule | Ecore | Crete |
 |---|---|---|
 | a type may not be subclassed | ✗ (no `final` on `EClass`) | `@final` |
-| a type may not be used as resource root | ✗ | `@root` (whitelist by flag) |
+| a type may not be used as resource root | ✗ | `@rootable` (whitelist by flag) |
 | instances must/must not be named | ✗ (name required for cross-refs, but not declared) | `@named` / `@unnamed` |
 | names unique in scope | within an `EPackage` only | per containment scope |
 | a reference must not form cycles | ✗ | `@acyclic` |

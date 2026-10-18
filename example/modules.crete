@@ -1,7 +1,7 @@
 import crete.core.*
 
 package modules {
-    @root concept module {
+    @rootable concept module {
         @weak constraint test {
             message = "Module names should be uppercase."
             body = {{ self.name[0] === self.name[0].toUpperCase() }}

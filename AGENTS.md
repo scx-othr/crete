@@ -89,7 +89,7 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
 | `packages/language/test/` | The vitest suite: `parsing`, `scoping`, `validation`, `multilevel`, `corpus`, `builtins` (+ `helper.ts`). **Extend these instead of writing scratch harnesses** — see *Testing* |
 | `packages/language/textmate-extensions.json` | Hand-written TextMate rules (embedded JavaScript, `:relation`, `@flag`) merged into the generated grammar |
 | `packages/language/scripts/` | `apply-textmate-extensions.mjs` (one-shot merge), `watch.mjs` (generator + merge) |
-| `example/` | Thirteen metamodel and model files (seven declare types, six instantiate them), all importing `crete.core` **without a path**, plus four template specifications over three targets — `sql/er2sql.crete2t.hbs` (ER→SQL), `mermaid/er2mermaid.crete2t.hbs` + `mermaid/fm2treeview.crete2t.hbs` (the Mermaid target) and `html/fm2html.crete2t.hbs` (feature model → a self-contained HTML configuration dialog; all added for the tool paper: the same models, different projections) — and `gumball.interpreter.mjs` (a runnable model interpreter — the only executable in `example/`, needs `npm run build` and runs from the repo root). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
+| `example/` | Sixteen metamodel and model files (nine declare types, seven instantiate them), reaching the kernel through the built-in registry — except `crete2.crete`, a self-hosting **custom kernel** (a renamed copy of the built-in, validated like any file) whose language `usecase.crete2.crete` sits beside the built-in-typed `usecasemodel.crete`, proving which kernel a language instantiates is a modeling decision. Four template specifications over three target notations — `sql/er2sql.crete2t.hbs` (ER→SQL), `mermaid/er2mermaid.crete2t.hbs` + `mermaid/fm2treeview.crete2t.hbs` (Mermaid) and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text; all added for the tool paper: the same models, different projections) — plus `gumball.interpreter.mjs` (a runnable model interpreter) and `app/` (the browser-resident feature workbench: one self-contained page interpreting *any* uploaded feature model, built by `node example/app/build.mjs`). **They are validated by the kernel — regressions in `packages/language/builtins/crete.crete` break every example** |
 | `agents/skills/` | Six agent skills in Agent Skills format (`<name>/SKILL.md`): `crete-metamodel-authoring`, `crete-model-authoring`, `crete2t-authoring`, `crete2t-execution`, `crete-interpreter-authoring`, `crete-interpreter-execution`. Loaded through `.pi/settings.json` (`"skills": ["../agents/skills"]` — Pi's conventional directory is `.agents/skills`, so the setting is what makes this one visible). See *Agent skills* |
 
 ## How to add a well-formedness rule
@@ -119,10 +119,10 @@ that are **not** the ones here — this repo's suite is `parsing/scoping/validat
   `clause`/`reference` with any of them (message: `"X" is a reserved name`). The list is the single source
   of truth `RESERVED_FEATURE_NAMES` in `crete-proxy.ts` — change it there, never here. The rule targets
   *metamodel feature declarations* only (the feature's container is a `concept`), so a model instance whose
-  identifier happens to be reserved (an ER `attribute name` inside an `entity`) stays legal, and the
-  built-in `crete` kernel is exempt: it declares the `@root` stereotype that the built-in `a.root` shadows
-  by design.
-- **Direct vs. inherited flags.** `root`, `named`, `unnamed` are resolved transitively
+  identifier happens to be reserved (an ER `attribute name` inside an `entity`) stays legal. The kernel
+  needs no exemption: the top-level permission flag is `@rootable`, so `a.root` has no flag to shadow and
+  one rule binds the built-in kernel, the custom `example/crete2.crete`, and every authored language.
+- **Direct vs. inherited flags.** `rootable`, `named`, `unnamed` are resolved transitively
   (`getAllConceptFlags`); `abstract` and `final` are read from the declaration's own flags. This
   split is deliberate (a concrete subclass of an abstract concept is legal) — decide explicitly
   which side a new flag belongs to.
@@ -186,8 +186,9 @@ importable **without a file path**: `import crete.core` (or `import crete.core.*
   `crete-language/builtins/crete.crete`, so the kernel it loads is always the one belonging to the
   parser it is linked against. Do not add another copy — expose the path instead.
   The kernel is **not** in `example/`, so no example can reach it by path — the corpus test building all
-  thirteen example files with only the registry available is what proves the mechanism carries the whole
-  corpus.
+  sixteen example files with only the registry available is what proves the mechanism carries the whole
+  corpus. (`crete2.crete` shows the other side of the same mechanism: any well-formed Crete file can be a
+  kernel; the built-in one is privileged only by how it is loaded.)
 - **Caveats:** the built-in's own diagnostics are suppressed (`validation: false`) — it is trusted
   kernel code — which is why `test/corpus.test.ts` validates `packages/language/builtins/crete.crete`
   standalone (it is self-hosting: it imports nothing); registration replaces the whole built-in set, so
@@ -276,24 +277,27 @@ the **CLI applies no filter at all** — typing `crete2t model.crete -t spec.hbs
 `packages/transform/test/suitability.test.ts`, including the matrix that sorts the four corpus specifications
 over the models they were written for (`shop.classmodel.crete` and `featuremodel.crete` fit none).
 
-**A target can generate behaviour, not just text.** `example/html/fm2html.crete2t.hbs` renders a feature model
-into a dependency-free HTML configuration dialog: each feature becomes an `<li>` carrying the model's facts as
-`data-feature` / `data-parent` / `data-mandatory` / `data-requires` / `data-excludes` attributes, and the page's
-script enforces them while the user selects (transitive `requires` closure, refusal naming the clause that
-refused, unavailable features disabled with that clause as the tooltip). The pattern to copy is the *marker
-pair*: the DOM-free half of the generated script sits between `/*--logic-start--*/` and `/*--logic-end--*/`,
-which lets `packages/transform/test/feature-config.test.ts` extract those rules **from the generated file** and
-run them in `node:vm` — the assertions test the source the browser executes, not a re-typed copy. The DOM wiring
-itself was verified in headless Chromium (`chrome-headless-shell --headless --dump-dom` on a copy of the page
-with a script that performs the clicks and writes the results into `document.title`). Two facts this target
-needed: HTML's whitespace-insensitivity means the trimming rules of *Whitespace* above do not apply at all,
-and a tree node learns its place from a partial hash carried down the recursion
-(`{{> featureList this parentName=name}}`, then `{{> featureNode this parentName=../parentName}}` inside the
-`{{#each}}`) — an *ancestor* partial's hash is **not** visible under a nested `{{#each}}`, so each level
-re-passes it. Name such a parameter something the adapter does not use: `parent`, `root`, `ast`, `name`,
-`concept`, `children` and `toString` are introspection properties of `artifactProxy`, and a partial hash
-called `parent` shadows the containing artifact **silently** (the merged hash wins over the proxy), which is
-how `data-parent` first appeared to work while reading the wrong thing.
+**Behaviour can sit on either side of generation.** A model-to-text specification projects structure;
+it need not decide which configurations are legal. `sysml/fm2sysml.crete2t.hbs` is a pure text
+projection — modality becomes SysML multiplicity (`[0..1]`), and cross-tree clauses survive only as `//`
+comments via metamodel queries (`sysmlName`, `sysmlClause`) because a part structure says how a product
+is built, not which selections are legal. That enforcement lives in the **feature workbench**
+(`example/app/`, `node example/app/build.mjs` → one self-contained `fmworkbench.html`): it *interprets*
+any uploaded model — the real Crete services with the kernel embedded and registered as a built-in, the
+dialog built through the object adapter, transitive `requires` closure and `excludes` refusal naming the
+clause — and renders its SysML v2 pane by running the **Crete2T engine itself in the browser**
+(`crete-transform/browser`, the disk-free engine entry; `node:fs`/`node:vm`/`path` are aliased to small
+shims by the build, `vm-shim.mjs` keeping the adapter's empty-world isolation but not the `node:vm`
+timeout). The page's SysML output matches the tracked `example/generated/*.sysml` reference files byte for
+byte; the interaction is checked in a headless browser (load Television, select `uhdp`, attempt `hd` —
+refused; attempt to clear `standby` — `standby is required by power`). Two template facts the SysML
+specification leans on: a literal `}` directly after a mustache makes the Handlebars lexer see a
+triple-stache close (emit braces via `{{concat indent "}"}}`), and an *ancestor* partial's hash is **not**
+visible under a nested `{{#each}}`, so each level re-passes it (`{{> partDecl this indent=(concat ../indent
+"    ")}}`). Name such a threaded parameter something the adapter does not use: `parent`, `root`, `ast`,
+`name`, `concept`, `children` and `toString` are introspection properties of `artifactProxy`, and a
+partial hash called `parent` shadows the containing artifact **silently** (the merged hash wins over the
+proxy), so a rule that reads the wrong thing looks only mildly wrong rather than broken.
 
 The template context is `artifactProxy(model)`, so `{{ name }}`, `{{ concept }}`, `{{ children }}`,
 feature access (`{{ x.attr }}`, `{{ x.ref }}`, `{{ x.clause }}`, flags as booleans), child collections
@@ -432,7 +436,7 @@ Still open at the lexical level:
   packages). `unit.artifacts` is now added before the imports, mirroring the artifact case —
   artifacts themselves unqualified, their descendants under a qualified prefix, and local names
   shadowing imported ones (`StreamScope` resolves the first match, so insertion order is precedence).
-  Note that this does *not* make the nesting inside a top-level `package` optional: only `@root`
+  Note that this does *not* make the nesting inside a top-level `package` optional: only `@rootable`
   concepts may appear at the unit root (`rootConcept`), which is why every file in `example/` starts
   with a package.
 - **Parentheses were removed from the grammar entirely.** First the `child` alternative of the
@@ -518,8 +522,8 @@ Still open at the lexical level:
   `conceptTypedProperty` abstraction (message text preserved), and `packages/language/test/` holds a
   vitest suite that protects the refactor. See *Structure* and *Testing*.
 
-Each of these was checked against all thirteen `example/` files (0 errors, plus the one expected `@weak`
-warning in `abcd.modules.crete`; resolved-reference fingerprint 562) via the vitest suite in
+Each of these was checked against all sixteen `example/` files (0 errors, plus the one expected `@weak`
+warning in `abcd.modules.crete`; resolved-reference fingerprint 690) via the vitest suite in
 `packages/language/test/` — `npm test`. Run the suite before touching scoping, the grammar or the
 validator.
 
@@ -583,9 +587,9 @@ plumbing; the gotchas it relies on are collected under *Ad-hoc harness* below.
 | `test/scoping.test.ts` | file imports; per-import (not pooled) resolution; path-less built-in imports (registered, and gated when nothing is registered); deep qualified references (`a.b.Thing`); sibling visibility; local-shadows-import; the resolved-name child-kind fix via a renamed kernel |
 | `test/validation.test.ts` | a firing fixture per rule (+ silent cases), the fixed `final` message, malformed-constraint error/warning, throwing and looping (`node:vm` timeout) constraint bodies, broken-references-surface-not-crash |
 | `test/multilevel.test.ts` | a kernel → metamodel → model chain (statechart-flavoured): cross-level resolution, a constraint's `self` proxy evaluated at L0, cross-level clause type checks, L1 subtyping at L0 |
-| `test/corpus.test.ts` | golden corpus: builds all thirteen `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (562), and that the kernel itself validates standalone |
+| `test/corpus.test.ts` | corpus regression: builds all sixteen `example/` files with the kernel available **only** as the `crete.core` built-in; asserts 0 parser/lexer errors, 0 unresolved references, 0 errors, exactly 1 `@weak` warning, the resolved-reference fingerprint (690), and that the kernel itself validates standalone (`crete2.crete` rides along as a validated file kernel) |
 | `test/builtins.test.ts` | the built-in mechanism as deployed: a fake LSP connection receives `crete/registerBuiltins`, the kernel loads from a `file:` URI, a document linked before the notification is re-linked afterwards, and the extension manifest still contributes the kernel it copies |
-| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `mermaid.test.ts` the two Mermaid targets, `feature-config.test.ts` the HTML dialog (projection **and** the constraint logic extracted from the generated page), `suitability.test.ts` the `{{#model}}` declarations and which specification fits which model, `templates.test.ts` template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
+| `packages/transform/test/` | the `crete-transform` suite — `er-to-sql.test.ts` is the Acceleo ER→SQL benchmark (the end-to-end Crete2T acceptance test), `mermaid.test.ts` the two Mermaid targets, `sysml.test.ts` the feature-model → SysML v2 target (both corpus models byte for byte, multiplicities as the projection of modality, clauses surviving only as comments), `suitability.test.ts` the `{{#model}}` declarations and which specification fits which model, `templates.test.ts` template specifications and their whitespace contract, `cli.test.ts` the CLI (including the bundled-kernel rule), `validation.test.ts` the validation gate |
 
 When a change legitimately moves the corpus fingerprint, update the assertion deliberately, never
 reflexively.
@@ -605,7 +609,7 @@ There is no UI harness, so this is the regression check for both commands (`cret
    by the global ignore rule, so nothing pollutes the repository.
 4. Run it again — it should list the generated file as a collision and write nothing until **Overwrite**.
 4b. From the other side: right-click `example/tv.featuremodel.crete` → **Crete2T: Generate from this
-   Model…** — after *reading* the model, the picker offers exactly `fm2treeview` and `fm2html`, each
+   Model…** — after *reading* the model, the picker offers exactly `fm2treeview` and `fm2sysml`, each
    described as transforming `featureModel`; right-click `example/shop.classmodel.crete` and the action
    reports that no specification declares a concept the model has, naming what each one waits for, with
    **Show all specifications** as the escape hatch. Right-clicking `example/featuremodel.crete` (a
@@ -645,7 +649,7 @@ Things that cost a cycle to find:
 - An `Import` names exactly **one** artifact and is **not** `;`-terminated. It may carry a path
   (`import crete.core.* from "crete.crete"`) or none (`import crete.core`, a built-in — see *Built-in
   resources*). Comma lists are not part of the grammar.
-- Top-level artifacts are not `;`-terminated, must be instances of a `@root` concept, and reach the
+- Top-level artifacts are not `;`-terminated, must be instances of a `@rootable` concept, and reach the
   kernel through `crete.core.*` (`crete.crete` is `core.package crete { package core { … } }`).
 - `shared` has no `dispose()`; just let the process exit.
 - **Langium 4's CST is flat per rule invocation.** For an AST node, `'children' in node.$cstNode` is
