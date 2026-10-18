@@ -122,7 +122,7 @@ registered for both — one method per kind, diagnostics differing only in the n
 
 `customConstraints` is not a fixed rule but the **interpreter** of whatever constraints the
 metamodel declares; bodies run against the `self` proxy (`artifactProxy`) with no host globals.
-See [the kernel reference](crete-core-metamodel.md), section *Constraints and `self`*.
+See [the kernel reference](crete-kernel.md), section *Constraints and `self`*.
 
 ---
 

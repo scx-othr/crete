@@ -64,8 +64,7 @@ Both then ask for the output directory (default `out` next to the model; a relat
 that folder) and report in a notification — **Open** opens the first generated file.
 
 Unlike the CLI it checks the disk first and lists the colliding files in a confirmation before writing.
-Problems go to the **Crete2T** output channel (full text) and the notification (first line). Manual test
-recipe: `AGENTS.md` → *Verifying the VS Code actions by hand*.
+Problems go to the **Crete2T** output channel (full text) and the notification (first line).
 
 ## Programmatically
 

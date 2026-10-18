@@ -1,0 +1,243 @@
+# The Crete kernel
+
+`packages/language/builtins/crete.crete` is the whole of Crete's built-in semantics: fifteen concepts
+and eleven flags, declared *in Crete itself*. Everything the tool understands about concepts,
+properties, relationships and constraints is in that one file; this page maps it out.
+
+Conventions: the DSL is all-lowercase (`concept`, not `Concept`); modifiers are **flags**, declared
+with `flag` and applied with `@`; relations other than containment are **clauses** (`:name`).
+
+---
+
+## 1. Sentence of, instance of
+
+Two relations are in play, and conflating them is the main source of confusion.
+
+The **linguistic** relation is *sentence of*: every `.crete` file — kernel, metamodel or model — is
+a sentence of the one grammar `crete.langium` and parses into the same abstract syntax (Section 2).
+Linguistically there is one level, which is what lets one parser, one validator and one editor serve
+every file.
+
+The **ontological** relation is *instance of*: each file instantiates the level above it — a model is
+an instance of its language, a language is an instance of the kernel — and the kernel instantiates
+itself, which is why the stack has a top without anything above it.
+
+```mermaid
+flowchart TD
+    GRAM["<b>Grammar</b><br/>crete.langium"]
+    KERN["<b>Metametamodel</b><br/>crete.crete"]
+    META["<b>Metamodel</b><br/>e.g. featuremodel.crete"]
+    INST["<b>Model instance</b><br/>e.g. tv.featuremodel.crete"]
+
+    KERN -.->|sentence of| GRAM
+    META -.->|sentence of| GRAM
+    INST -.->|sentence of| GRAM
+    KERN -->|"instance of"| KERN
+    META -->|instance of| KERN
+    INST -->|instance of| META
+```
+
+The self-application is *ontological*, not operational: the kernel file is parsed by `crete.langium`
+and checked by the same generic rules as any other file. The **ontological metamodel** of a file —
+what a valid model at that level looks like — is not fixed by the tool; it is whatever the file above
+happens to declare.
+
+---
+
+## 2. The linguistic metamodel
+
+The abstract syntax is small enough to state as a class diagram, and it is the same for every file at
+every level:
+
+```mermaid
+classDiagram
+    class Unit
+    class Artifact {
+        name : String[0..1]
+    }
+    class Import {
+        wildcard : Boolean[0..1]
+        file : String[0..1]
+    }
+    class Flag
+    class Clause {
+        targets : Artifact[*]
+    }
+    class Attribute {
+        values : Value[*]
+    }
+    class Reference {
+        targets : Artifact[*]
+    }
+
+    Unit *-- Import : imports
+    Unit *-- Artifact : artifacts
+    Artifact *-- Artifact : children
+    Artifact *-- Flag : flags
+    Artifact *-- Clause : clauses
+    Artifact *-- Attribute : attributes
+    Artifact *-- Reference : references
+```
+
+A `Unit` owns its imports and its top-level artifacts; the `Artifact` is the single recursive node —
+it owns its flags, clauses, attributes and references and nests child artifacts. Names resolve by
+qualified name; the corresponding cross-references (`concept`, `artifact`, `flag`, `clause`,
+`attribute`, `reference` and targets) are not drawn, and every one of them also points at an
+`Artifact` — there is one node type at every level.
+
+---
+
+## 3. The kernel, in full
+
+The kernel is an ordinary sentence of the same grammar, declaring fifteen concepts:
+
+```crete
+core.package crete {
+    package core {
+        @final @rootable concept package {
+            @many child :ofType package
+            @many child :ofType type
+        }
+
+        @abstract concept type
+
+        @final @named concept primitive :extends type
+        primitive string
+        primitive number
+        primitive boolean
+        primitive script
+
+        @final concept concept :extends type {
+            flag rootable
+            flag unnamed :excludes named
+            flag named :excludes unnamed
+            flag abstract :excludes final
+            flag final :excludes abstract
+            @many @acyclic clause extends :ofType concept
+            @many child :ofType flag
+            @many child :ofType property
+            @many child :ofType query
+            @many child :ofType constraint
+        }
+
+        @final @named concept flag {
+            @many clause requires :ofType flag
+            @many @reflexive clause excludes :ofType flag
+        }
+
+        @abstract concept cardinality {
+            flag mandatory
+            flag many
+            flag unique :requires many
+        }
+
+        @abstract concept property :extends cardinality
+
+        @final concept attribute :extends property {
+            @mandatory clause ofType :ofType primitive
+        }
+
+        @abstract @named concept conceptTypedProperty :extends property {
+            flag reflexive
+            flag acyclic
+            @mandatory clause ofType :ofType concept
+        }
+
+        @final concept clause :extends conceptTypedProperty {
+            clause oppositeOf :ofType clause
+        }
+
+        @final concept reference :extends conceptTypedProperty {
+            clause oppositeOf :ofType reference
+        }
+
+        @final @unnamed concept child :extends property {
+            @mandatory clause ofType :ofType concept
+        }
+
+        @final @named concept query :extends cardinality {
+            @mandatory clause ofType :ofType type
+            @many child :ofType parameter
+            attribute spec :ofType string
+            attribute body :ofType script
+        }
+
+        @final @named concept parameter :extends cardinality {
+            @mandatory clause ofType :ofType type
+        }
+
+        @final concept constraint {
+            flag weak
+            attribute message :ofType string
+            @mandatory attribute body :ofType script
+        }
+    }
+}
+```
+
+Note that `concept` extends `type` and has, among its children, a `flag`, a `clause` and a
+`child :ofType concept` — the declaration of typing applies to itself. A metamodel one level up can
+declare a concept *named* `type` without collision: names are resolved relative to their level.
+
+---
+
+## 4. Kernel concepts
+
+| Concept | Flags | Meaning |
+|---|---|---|
+| `package` | `@final @rootable` | Namespace of nested packages and types; the only legal root of a file |
+| `type` | `@abstract` | Abstract parent of everything nameable as a type |
+| `primitive` | `@final @named` | Scalar value type; built-ins `string`, `number`, `boolean`, `script` |
+| `concept` | `@final` | A declared type: named or unnamed, abstract or final, extending others acyclically |
+| `flag` | `@final @named` | Boolean modifier with `:requires` / `:excludes` relationships |
+| `cardinality` | `@abstract` | Carries `@mandatory`, `@many`, `@unique` |
+| `property` | `@abstract` | Parent of all features; contributes nothing beyond cardinality |
+| `attribute` | `@final` | Value-valued feature typed by a `primitive` |
+| `child` | `@final @unnamed` | Containment edge typed by a `concept`; defines the tree and its scopes |
+| `reference` | `@final` | Cross-reference typed by a `concept`, language-given |
+| `clause` | `@final` | Cross-reference whose *kind* is authored by the metamodel — `:extends`, `:includes`, `:requires` are clauses, not built-ins |
+| `conceptTypedProperty` | `@abstract @named` | Shared parent of `clause` and `reference`; adds `@reflexive`, `@acyclic` |
+| `query` | `@final @named` | Behavior: `spec` in words, `body` in `{{ … }}` scripts |
+| `parameter` | `@final @named` | Query parameter, typed by any `type` |
+| `constraint` | `@final` | `message` plus a mandatory `body` script; `@weak` downgrades to a warning |
+
+`property` is the abstract parent of every feature, which is what lets `@mandatory`, `@many` and
+`@unique` apply uniformly to attributes, children, references and clauses. `query` and `parameter`
+extend `cardinality` rather than `property`: they get bounds but none of the feature machinery, and
+they are typed by `type`, so a query may return a primitive.
+
+The eleven kernel flags: `rootable`, `named`, `unnamed`, `abstract`, `final` (on `concept`);
+`mandatory`, `many`, `unique` (on `cardinality`); `reflexive`, `acyclic` (on
+`conceptTypedProperty`); `weak` (on `constraint`). A language may author further flags of its own —
+flags are declarations, not keywords.
+
+---
+
+## 5. Constraints and `self`
+
+A concept may hold `constraint` children. The `body` is JavaScript evaluated against a proxy of the
+annotated artifact; falsy reports `message` as an error, or as a warning when the constraint is
+`@weak`.
+
+```crete
+@final concept multiplicity {
+    attribute lower :ofType number
+    attribute upper :ofType number
+    constraint {
+        message = "Upper bound must be greater or equal lower bound."
+        body = {{ self.upper >= self.lower || self.upper == -1 }}
+    }
+}
+```
+
+The proxy exposes a deliberately small navigation surface, which doubles as the language's object
+protocol — the same one used by query bodies and by Crete2T templates:
+
+| Expression | Meaning |
+|---|---|
+| `self.name`, `self.concept` | name, and the concept it instantiates |
+| `self.someFlag` | `true` when the flag is set |
+| `self.someAttribute` | attribute value (or list when `@many`) |
+| `self.someClause` / `self.someReference` | resolved target(s) |
+| `self.children` | contained children |
+| `self.parent`, `self.root` | containment ancestors |

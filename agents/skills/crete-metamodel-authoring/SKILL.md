@@ -8,7 +8,6 @@ description: Write or edit a Crete metamodel — a language at ontological level
 A metamodel is a model of the kernel: it contains *instances of `core.concept`*, written in the one
 grammar every Crete file uses (`packages/language/src/crete.langium`). The kernel is
 `packages/language/builtins/crete.crete` (81 lines — read it first; it is the entire vocabulary).
-Format rationale and measured findings: `AGENTS.md` → *Semantic conventions to preserve* and *Findings*.
 
 ## Shape
 

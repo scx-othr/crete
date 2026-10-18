@@ -131,7 +131,7 @@ visited-guarded against cycles.
 ## See also
 
 - [`validation-rules.md`](validation-rules.md) — the checks that guard what resolves
-- [`crete-core-metamodel.md`](crete-core-metamodel.md) — the kernel concepts the scopes are built from
+- [`crete-kernel.md`](crete-kernel.md) — the kernel concepts the scopes are built from
 - [`emf.md`](emf.md) — crosswalk to EMF's resource/resource-set linking
 
 ## Maintenance notes
