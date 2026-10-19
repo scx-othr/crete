@@ -10,15 +10,6 @@ model university {
         attribute faculty
     }
 
-    relationship Offering {
-        end {
-            entity = University
-        }
-        @many end {
-            entity = Course
-        }
-    }
-
     entity Student {
         @key attribute matNo :type integer
         attribute name
@@ -26,6 +17,15 @@ model university {
             attribute street
             attribute zip :type integer
             attribute city
+        }
+    }
+
+    relationship Offering {
+        end {
+            entity = University
+        }
+        @many end {
+            entity = Course
         }
     }
 
