@@ -18,7 +18,11 @@ core.package crete {
             @acyclic @many clause excludes :ofType feature
             query leaves :ofType feature {
                 spec = "features below not having children"
-                body = {{ ... }}
+                body = {{
+                    self.children['feature'].length === 0
+                        ? [self]
+                        : self.children['feature'].flatMap(f => f.leaves())
+                }}
             }
             query sysmlName :ofType string {
                 spec = "the feature name as a SysML v2 part definition name: first letter capitalized"
