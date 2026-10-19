@@ -1,4 +1,0 @@
-CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name), FOREIGN KEY(Course_name) REFERENCES Course(Course_name));
-CREATE TABLE Course (name varchar(255) NOT NULL, faculty varchar(255), PRIMARY KEY(name));
-CREATE TABLE Student (matNo int NOT NULL, name varchar(255), address_street varchar(255), address_zip int, address_city varchar(255), PRIMARY KEY(matNo));
-CREATE TABLE Enrolment (since varchar(255), FOREIGN KEY(Student_matNo) REFERENCES Student(Student_matNo), FOREIGN KEY(Course_name) REFERENCES Course(Course_name), PRIMARY KEY(Student_matNo, Course_name));

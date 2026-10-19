@@ -1,0 +1,28 @@
+grammar oth.dmse.er.text.ERText with org.eclipse.xtext.common.Terminals
+
+import "http://oth-regensburg.de/er" as er
+
+Model returns er::ERModel: 'er' 'model' name=ID '{'
+	(roots += RootElement)*	
+'}';
+
+RootElement returns er::ERRootElement: Entity | Relationship;
+
+Entity returns er::EREntity: 'entity' name=ID ('{'
+	(attributes += Attribute)*
+'}')?;
+
+Relationship returns er::ERRelationship: 'relationship' name=ID
+'connects' ends+=End ('to' ends+=End)+ ('{'
+	(attributes += Attribute)*
+'}')?;
+
+End returns er::EREnd: ('one' | many?='many') entity=[er::EREntity|ID];
+
+Attribute returns er::ERAttribute: (key?='key')? 'attribute' name=ID (':' type=AttributeType)? ('{'
+	(attributes += Attribute)*
+'}')?;
+
+enum AttributeType returns er::ERAttributeType:
+	VARCHAR='varchar' | INTEGER='integer' | DOUBLE='double' | BOOLEAN='boolean' 
+;
