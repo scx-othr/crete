@@ -22,7 +22,8 @@ const SPECS = [
     resolve(example, 'sql', 'er2sql.crete2t.hbs'),
     resolve(example, 'mermaid', 'er2mermaid.crete2t.hbs'),
     resolve(example, 'mermaid', 'fm2treeview.crete2t.hbs'),
-    resolve(example, 'sysml', 'fm2sysml.crete2t.hbs')
+    resolve(example, 'sysml', 'fm2sysml.crete2t.hbs'),
+    resolve(example, 'plantuml', 'class2puml.crete2t.hbs')
 ];
 
 const load = (file: string) => loadCreteModel([resolve(example, file)],
@@ -52,6 +53,7 @@ describe('{{#model}} declarations', () => {
             .toEqual(['entity', 'relationship']);
         expect(loadTemplates(resolve(example, 'sysml', 'fm2sysml.crete2t.hbs')).models).toEqual(['featureModel']);
         expect(loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs')).models).toEqual(['entity']);
+        expect(loadTemplates(resolve(example, 'plantuml', 'class2puml.crete2t.hbs')).models).toEqual(['class']);
     });
 
     it('are not read inside a comment, and do not have to come first', () => {
@@ -102,7 +104,7 @@ describe('suitability', () => {
         expect(suitability({ file: 's', models: ['feature'] }, await features()).matched).toBe('feature');
     });
 
-    it('sorts the four corpus specifications over the models they were written for', async () => {
+    it('sorts the five corpus specifications over the models they were written for', async () => {
         const fits = async (file: string) => {
             const roots = await load(file);
             return suitableSpecs(roots, SPECS).map(fit => name(fit.file) + (fit.matched ? ':' + fit.matched : ''));
@@ -111,8 +113,8 @@ describe('suitability', () => {
             ['fm2treeview.crete2t.hbs:featureModel', 'fm2sysml.crete2t.hbs:featureModel']);
         expect(await fits('university.er.crete')).toEqual(
             ['er2sql.crete2t.hbs:entity', 'er2mermaid.crete2t.hbs:entity']);
-        // a class model is neither language, and a metamodel is not an instance of itself
-        expect(await fits('shop.classmodel.crete')).toEqual([]);
+        // the class model fits only the PlantUML target; a metamodel is not an instance of itself
+        expect(await fits('shop.classmodel.crete')).toEqual(['class2puml.crete2t.hbs:class']);
         expect(await fits('featuremodel.crete')).toEqual([]);
     });
 });

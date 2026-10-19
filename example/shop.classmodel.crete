@@ -53,6 +53,23 @@ import crete.classmodel.types.* from "classmodel.types.crete"
             }
         }
 
+        @public class Order {
+            @public property orderID :ofType String
+            @public property status :ofType OrderStatus
+            @public @derived property totalPrice :ofType Decimal {
+                spec = "Return the sum of the products of prices and quantity of all referenced order items."
+                body = {{ return self.items.map(i => i.quantity * i.article.currentPrice).reduce((s, c) => {return s + c}, 0); }}
+            }
+            @public constructor {
+                spec = "Create a new order and generate a random UUID for its ID."
+            }
+            @public operation addItem :ofType Boolean {
+                @in parameter item :ofType OrderItem
+                spec = "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
+                    Otherwise, add the order item to the current order."
+            }            
+        }
+
         @public class Article {
             @public property ean :ofType String
             @public property name :ofType String
@@ -80,23 +97,6 @@ import crete.classmodel.types.* from "classmodel.types.crete"
             }
         }
 
-        @public class Order {
-            @public property orderID :ofType String
-            @public property status :ofType OrderStatus
-            @public @derived property totalPrice :ofType Decimal {
-                spec = "Return the sum of the products of prices and quantity of all referenced order items."
-                body = {{ return self.items.map(i => i.quantity * i.article.currentPrice).reduce((s, c) => {return s + c}, 0); }}
-            }
-            @public constructor {
-                spec = "Create a new order and generate a random UUID for its ID."
-            }
-            @public operation addItem :ofType Boolean {
-                @in parameter item :ofType OrderItem
-                spec = "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
-                    Otherwise, add the order item to the current order."
-            }            
-        }
-
         @public class OrderItem {
             @public property quantity :ofType Integer
         }
@@ -113,7 +113,7 @@ import crete.classmodel.types.* from "classmodel.types.crete"
 
         @public association hasItems {
             @public end order :ofType Order { multiplicity { lower = 1 upper = 1 } }
-            @public end items :ofType OrderItem { multiplicity { lower = 0 upper = -1 } }
+            @public @composite end items :ofType OrderItem { multiplicity { lower = 0 upper = -1 } }
         }
 
         @public association refersToArticle {

@@ -17,6 +17,22 @@ core.package crete {
             @many core.child :ofType package
             @many core.child :ofType type
             @many core.child :ofType association
+            core.query pumlModelName :ofType core.string {
+                spec = "Name for the PlantUML output: this package, descending through a single nested package that holds all the content."
+                body = {{
+                    let p = self;
+                    while (true) {
+                        const pkgs = p.children['package'] || [];
+                        const types = p.children['type'] || [];
+                        if (pkgs.length === 1 && types.length === 0 && (p.children['association'] || []).length === 0) {
+                            p = pkgs[0];
+                        } else {
+                            break;
+                        }
+                    }
+                    return p.name;
+                }}
+            }
         }
 
         @abstract @named core.concept type :extends visibility {

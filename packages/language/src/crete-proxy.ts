@@ -148,7 +148,9 @@ function isMany(propertyConcept: Artifact | undefined): boolean {
  * `Object.values(self.children).flat()`.
  */
 function childMap(artifact: Artifact): Record<string, unknown[]> {
-    const map: Record<string, unknown[]> = {};
+    // Null prototype: child concept names like `constructor` or `toString` must not collide
+    // with Object.prototype members.
+    const map: Record<string, unknown[]> = Object.create(null);
     const concept = artifact.concept?.ref;
     if (concept) {
         for (const feature of getAllConceptChildren(concept)) {

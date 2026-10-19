@@ -1,0 +1,53 @@
+{{!--
+  Class model → PlantUML — the Crete2T module that renders a classmodel instance as a
+  PlantUML class diagram (.puml).
+
+  The mapping, and what each choice gives up:
+
+    * only `class`es become blocks; interfaces and enums are not drawn, which drops the
+      operations interfaces declare and the literals enums define;
+    * members are the public ones; attributes typed by a non-primitive (an enum, say) are
+      skipped, constructors are named after their class and return `undefined`, and derived
+      properties move to the end of the block and print as zero-argument getters;
+    * associations are drawn once, left to right in declaration order of their ends;
+      multiplicities print their upper bound (`-1` for unbounded); the connector follows the
+      target end's flags: `@composite` becomes `*--`, `@shared` becomes `o--`, anything else
+      is a plain `--`;
+    * the output file is named by the metamodel query `pumlModelName` — the package itself,
+      or the single nested package that holds all its content.
+
+  As in the other specifications, the templates compute nothing: names, types, flags and
+  resolved clause targets come through the object adapter, and `pumlModelName` is decided in
+  the metamodel.
+
+  Two whitespace notes, both standard Handlebars:
+    * literal lines carry their newline from the source file; block-construct lines strip
+      theirs with `~}}` so iteration adds no blank lines;
+    * a literal `{` is never written directly after a mustache — the opening brace of a class
+      block is emitted through `concat`.
+--}}
+
+{{#model class}}
+
+{{#template main}}
+{{#file (concat (pumlModelName) ".puml")}}
+@startuml{{newline}}{{> classesFor this}}{{newline}}{{> assocsFor this}}{{newline}}@enduml{{newline}}
+{{/file}}
+{{/template}}
+
+{{#template classesFor}}
+{{#each (childrenOf this "package")}}{{> classesFor this}}{{/each~}}
+{{#each (childrenOf this "class")}}{{> pumlClass this}}{{#unless @last}}{{newline}}{{/unless}}{{/each~}}
+{{/template}}
+
+{{#template assocsFor}}
+{{#each (childrenOf this "package")}}{{> assocsFor this}}{{/each~}}
+{{#each (childrenOf this "association")}}{{> assocLine this}}{{/each~}}
+{{/template}}
+
+{{#template pumlClass}}
+class {{name}} {{concat "{"}}{{newline}}{{#each (childrenOf this "property")}}{{#if public}}{{#unless derived}}{{#if (eq (kindOf this.ofType) "primitive")}}+ {{name}} : {{ofType.name}}{{newline}}{{/if}}{{/unless}}{{/if}}{{/each~}}{{#each (childrenOf this "constructor")}}{{#if public}}+ {{../name}}({{> pumlParams this}}) : undefined{{newline}}{{/if}}{{/each~}}{{#each (childrenOf this "operation")}}{{#if public}}{{#unless static}}+ {{name}}({{> pumlParams this}}) : {{ofType.name}}{{newline}}{{/unless}}{{/if}}{{/each~}}{{#each (childrenOf this "property")}}{{#if public}}{{#if derived}}+ {{name}}() : {{ofType.name}}{{newline}}{{/if}}{{/if}}{{/each~}}{{concat "}"}}{{newline}}{{/template}}
+
+{{#template pumlParams}}{{#each (childrenOf this "parameter")}}{{name}} : {{ofType.name}}{{#unless @last}}, {{/unless}}{{/each}}{{/template}}
+
+{{#template assocLine}}{{#each (childrenOf this "end")}}{{#if (eq @index 0)}}{{ofType.name}} {{#each (childrenOf this "multiplicity")}}"{{upper}}"{{/each}} {{/if}}{{/each~}}{{#each (childrenOf this "end")}}{{#if (eq @index 1)}}{{#if composite}}*--{{else}}{{#if shared}}o--{{else}}--{{/if}}{{/if}} {{#each (childrenOf this "multiplicity")}}"{{upper}}"{{/each}} {{ofType.name}} : {{../name}} >{{newline}}{{/if}}{{/each~}}{{/template}}

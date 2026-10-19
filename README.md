@@ -90,7 +90,7 @@ A model *in* that language is an ordinary-looking class diagram — one notation
 | `packages/language` | The Crete language: grammar, generated AST, scoping, validation, semantic highlighting — and `builtins/crete.crete`, the kernel |
 | `packages/extension` | VS Code extension: language client, TextMate grammar, language configuration, and `crete.core` contributed as a built-in |
 | `packages/transform` | The Crete2T engine: model-to-text on Handlebars: render a model of any level to files (see *Model-to-text*) |
-| `example/` | Worked examples: metamodels and models, two interpreters, and four Crete2T specifications — see [`docs/examples.md`](docs/examples.md) |
+| `example/` | Worked examples: metamodels and models, two interpreters, and five Crete2T specifications — see [`docs/examples.md`](docs/examples.md) |
 | `agents/skills/` | Six agent skills (Agent Skills format, loaded via `.pi/settings.json`) — see *Agent skills* |
 | `docs/` | Metamodel diagram, EMF crosswalk, and the Crete2T guide (`crete2t.md`) |
 
@@ -133,7 +133,7 @@ npm test
 
 ## Testing
 
-133 tests in two suites, built around one idea: *every claim the tooling makes about a model is
+137 tests in two suites, built around one idea: *every claim the tooling makes about a model is
 checked the way a user would experience it*.
 
 - **Language (92 tests)** — parsing, scoping and validation of the kernel and of every example
@@ -141,7 +141,7 @@ checked the way a user would experience it*.
   417 artifacts, 690 resolved references, and exactly one expected `@weak` warning; the
   reference count doubles as a regression fingerprint, so a scoping change cannot silently
   relocate a reference.
-- **Transformation (41 tests)** — every `*.crete2t.hbs` specification is run against its models
+- **Transformation (45 tests)** — every `*.crete2t.hbs` specification is run against its models
   and the output is compared byte-for-byte with the tracked files under `example/generated/`
   (the ER→SQL benchmark included). Where a target is a document rather than code, assertions
   check structure attribute by attribute.
@@ -190,7 +190,7 @@ CREATE TABLE {{name}} (
 A `crete2t` command-line tool drives the pipeline, and generation **requires a validated model**
 (it refuses a model with errors). Adding a target has never meant touching the engine, the CLI or
 the editor action: a target is a specification, plus a `query` where the output wants a derived fact
-the language does not yet expose. The four specifications that ship with the repository, and what each renders, are inventoried in
+the language does not yet expose. The five specifications that ship with the repository, and what each renders, are inventoried in
 [`docs/examples.md`](docs/examples.md).
 
 ### Running a transformation

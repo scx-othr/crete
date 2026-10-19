@@ -1,8 +1,9 @@
 # Worked examples and output artifacts
 
 Crete2T is best understood through the artifacts it produces. The corpus in [`../example`](../example)
-renders two kinds of model — the ER *university* schema and the two feature models *television* and
-*coffee-machine* — through four specifications to three target notations (DDL, Mermaid, SysML v2). The
+renders three kinds of model — the ER *university* schema, the two feature models *television* and
+*coffee-machine*, and the *shop* class model — through five specifications to four target notations
+(DDL, Mermaid, SysML v2, PlantUML). The
 generated files under [`../example/generated`](../example/generated) are **tracked in git**, so the outputs
 can be read without running the toolchain; the byte-for-byte tests in `packages/transform/test/` are what
 keep them honest.
@@ -16,7 +17,7 @@ reaches it with a path-less `import crete.core`.
 
 | File | Ontological level | Role |
 |---|---|---|
-| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
+| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints, and the `pumlModelName` query for the PlantUML target |
 | `classmodel.types.crete` | 0 | Primitive type vocabulary for the class-model language (`Integer`, `Decimal`, `String`, `Boolean`) |
 | `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
 | `statemachine.crete` | 1 | State-machine language: states, transitions with mandatory source/target clauses, triggers that may take parameter children, guards, entry/exit actions |
@@ -62,7 +63,7 @@ The classic Acceleo **ER → SQL** example is the acceptance test. It lives enti
 exercises, end to end: containment navigation, callable queries, recursive partials with arguments, nested
 attributes, many-to-many relationship tables, and file fan-out.
 
-## Three targets, four specifications
+## Four targets, five specifications
 
 The corpus renders the same models to three target notations, and adding them changed neither the engine,
 the CLI, nor the editor action. The **output artifact** column names the file each specification produces
@@ -74,6 +75,11 @@ from its model; every one is tracked under [`../example/generated`](../example/g
 | `mermaid/er2mermaid.crete2t.hbs` | `university.er.crete` | [`university.mmd`](../example/generated/university.mmd) | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
 | `mermaid/fm2treeview.crete2t.hbs` | `tv.featuremodel.crete` | [`Television.mmd`](../example/generated/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
 | `sysml/fm2sysml.crete2t.hbs` | `tv.featuremodel.crete`, `coffee.featuremodel.crete` | [`Television.sysml`](../example/generated/Television.sysml), [`CoffeeMachineModel.sysml`](../example/generated/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
+| `plantuml/class2puml.crete2t.hbs` | `shop.classmodel.crete` | [`shop.puml`](../example/generated/shop.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
+
+The expected PlantUML listing is the output of a previously published class-diagram tool for this example
+(reference withheld while the companion paper is in double-blind review); the transform suite compares
+`shop.puml` to it line by line modulo whitespace, and asserts the tracked file itself byte for byte.
 
 The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
 product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
@@ -108,6 +114,7 @@ node packages/transform/bin/crete2t.mjs example/university.er.crete     -t examp
 node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/mermaid/fm2treeview.crete2t.hbs -o example/generated
 node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/sysml/fm2sysml.crete2t.hbs      -o example/generated
 node packages/transform/bin/crete2t.mjs example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs    -o example/generated
+node packages/transform/bin/crete2t.mjs example/shop.classmodel.crete      -t example/plantuml/class2puml.crete2t.hbs -o example/generated
 node example/app/build.mjs                                                                                              # the configurator page
 ```
 

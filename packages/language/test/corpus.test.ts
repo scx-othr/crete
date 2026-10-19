@@ -62,11 +62,12 @@ describe('example corpus (regression)', () => {
     });
 
     // 690 = the sixteen example files (incl. the feature-modelling files written for the tool paper:
-    // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; plus the
+    // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; the
+    // `pumlModelName` query of `classmodel`; plus the
     // self-hosting custom kernel `crete2.crete` and its language `usecase.crete2.crete`).
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (690)', async () => {
+    it('produces the expected resolved-reference fingerprint (692)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -78,7 +79,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(690);
+        expect(refs).toBe(692);
     });
 });
 
