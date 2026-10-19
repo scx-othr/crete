@@ -3,8 +3,8 @@ erDiagram
         string name PK
     }
     Course {
-        string name
-        string faculty PK
+        string name PK
+        string faculty
     }
     Student {
         int matNo PK
@@ -13,6 +13,6 @@ erDiagram
         int address_zip
         string address_city
     }
-    University }|--|| Course : "Offering"
-    Student }|--o{ University : "Enrolment (since)"
+    University ||--o{ Course : "Offering"
+    Student }|--o{ Course : "Enrolment (since)"
 

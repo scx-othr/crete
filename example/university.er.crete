@@ -6,15 +6,15 @@ model university {
     }
 
     entity Course {
-        attribute name
-        @key attribute faculty
+        @key attribute name
+        attribute faculty
     }
 
     relationship Offering {
-        @many end {
+        end {
             entity = University
         }
-        end {
+        @many end {
             entity = Course
         }
     }
@@ -35,7 +35,7 @@ model university {
             entity = Student
         }
         @many end {
-            entity = University
+            entity = Course
         }
     }
 }
