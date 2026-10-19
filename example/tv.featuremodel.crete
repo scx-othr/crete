@@ -1,12 +1,13 @@
 import crete.featuremodel.* from "featuremodel.crete"
 
 featureModel Television {
-    @mandatory feature TV {
-        @mandatory feature power :requires standby
-        @optional  feature standby
-        @mandatory feature screen {
-            @optional feature hd
-            @optional feature uhdp :excludes hd
-        }
+  comment = "For a TV product line."
+  @mandatory feature TV {
+    @mandatory feature power :requires standby
+    @optional feature standby
+    @mandatory feature screen {
+      @optional feature hd
+      @optional feature uhdp :excludes hd
     }
+  }
 }

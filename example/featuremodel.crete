@@ -5,25 +5,20 @@ core.package crete {
         @rootable @named concept featureModel {
             @mandatory child :ofType feature
             constraint {
-                message = "A feature model must declare exactly one root feature."
-                body = {{ self.children['feature'].length === 1 }}
+                message = "Root must be mandatory."
+                body = {{ self.children['feature'][1].mandatory }}
             }
         }
-
         @named concept feature {
             flag optional :excludes mandatory
             flag mandatory :excludes optional
             attribute comment :ofType string
             @many child :ofType feature
-            @many clause requires :ofType feature
-            @many clause excludes :ofType feature
+            @acyclic @many clause requires :ofType feature :excludes excludes
+            @acyclic @many clause excludes :ofType feature :excludes requires
             query leaves :ofType feature {
-                spec = "features below this one that have no children"
-                body = {{
-                    self.children['feature'].length === 0
-                        ? [self]
-                        : self.children['feature'].flatMap(f => f.leaves())
-                }}
+                spec = "features below not having children"
+                body = {{ ... }}
             }
             query sysmlName :ofType string {
                 spec = "the feature name as a SysML v2 part definition name: first letter capitalized"
