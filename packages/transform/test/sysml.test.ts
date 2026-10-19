@@ -9,7 +9,7 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 
 /**
  * The feature-model → SysML v2 target of the tool paper's running example: a feature model
- * rendered as a SysML v2 package of part definitions (`example/sysml/fm2sysml.crete2t.hbs`).
+ * rendered as a SysML v2 package of part definitions (`example/featuremodel/sysml/fm2sysml.crete2t.hbs`).
  *
  * The mapping asserted byte for byte, for both corpus feature models:
  *  - the model's name becomes the package name;
@@ -19,13 +19,13 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  *    when the `optional` flag is set — the projection of modality onto SysML multiplicities;
  *  - cross-tree clauses survive only as the `sysmlClause` comment: the notation's part
  *    structure states how a product is built, not which selections are legal, so clause
- *    *enforcement* lives in the dynamic interpreter (`example/app/`), not in this target.
+ *    *enforcement* lives in the dynamic interpreter (`example/statemachine/app/`), not in this target.
  */
 async function render(modelFile: string): Promise<Map<string, string>> {
     const [, model] = await loadCreteModel(
-        [resolve(example, 'featuremodel.crete'), resolve(example, modelFile)],
+        [resolve(example, 'featuremodel', 'featuremodel.crete'), resolve(example, 'featuremodel', modelFile)],
         [{ package: 'crete.core', resource: kernelPath }]);
-    const { entry, partials } = loadTemplates(resolve(example, 'sysml', 'fm2sysml.crete2t.hbs'));
+    const { entry, partials } = loadTemplates(resolve(example, 'featuremodel', 'sysml', 'fm2sysml.crete2t.hbs'));
     return generate(model, { entry, partials });
 }
 

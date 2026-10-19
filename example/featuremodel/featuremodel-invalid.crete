@@ -1,0 +1,55 @@
+// An intentionally INVALID copy of `featuremodel.crete` — a metamodel with validation problems.
+// Used by `packages/language/test/invalid-corpus.test.ts` to pin the validator's diagnostics at the
+// metamodel level. Not part of the valid corpus (the corpus test excludes `*-invalid.crete`), not
+// counted in any metric, and referenced by nothing else.
+//
+// Problems (see the test): a reserved feature name, a constraint without a body, a constraint
+// without a message, a child of a disallowed type, and an extension of a final concept.
+
+import crete.core.*
+
+core.package crete {
+    package featuremodel {
+        @rootable @named concept featureModel {
+            @mandatory child :ofType feature
+            constraint {
+                message = "Root must be mandatory."
+                body = {{ self.children['feature'][0].mandatory }}
+            }
+        }
+
+        @named concept feature {
+            flag optional :excludes mandatory
+            flag mandatory :excludes optional
+            attribute comment :ofType string
+            @many child :ofType feature
+            @acyclic @many clause requires :ofType feature
+            @acyclic @many clause excludes :ofType feature
+
+            // Problem 1: `ast` is a reserved name of the object adapter.
+            attribute ast :ofType core.string
+
+            // Problem 2: a constraint must declare a body as a {{ … }} script.
+            constraint {
+                message = "This constraint has no body."
+            }
+
+            // Problem 3: a constraint without a message cannot report itself when violated (warning).
+            constraint {
+                body = {{ self !== undefined }}
+            }
+        }
+
+        @final concept seed { }
+
+        // Problem 5: a final concept cannot be extended.
+        @named concept sprout :extends seed { }
+
+        @named concept holder {
+            // Problem 4: an attribute does not allow children of type `flag`.
+            attribute payload :ofType core.string {
+                flag oops
+            }
+        }
+    }
+}

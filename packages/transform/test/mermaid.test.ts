@@ -57,9 +57,9 @@ const EXPECTED_ERDIAGRAM = `erDiagram
 describe('feature model → Mermaid TreeView', () => {
     const render = async () => {
         const [, model] = await loadCreteModel(
-            [resolve(example, 'featuremodel.crete'), resolve(example, 'tv.featuremodel.crete')],
+            [resolve(example, 'featuremodel', 'featuremodel.crete'), resolve(example, 'featuremodel', 'tv.featuremodel.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'mermaid', 'fm2treeview.crete2t.hbs'));
+        const { entry, partials } = loadTemplates(resolve(example, 'featuremodel', 'mermaid', 'fm2treeview.crete2t.hbs'));
         return generate(model, { entry, partials });
     };
 
@@ -88,9 +88,9 @@ describe('feature model → Mermaid TreeView', () => {
 describe('ER → Mermaid erDiagram', () => {
     const render = async () => {
         const [, model] = await loadCreteModel(
-            [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
+            [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'mermaid', 'er2mermaid.crete2t.hbs'));
+        const { entry, partials } = loadTemplates(resolve(example, 'er', 'mermaid', 'er2mermaid.crete2t.hbs'));
         return generate(model, { entry, partials });
     };
 

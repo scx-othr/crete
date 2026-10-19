@@ -17,7 +17,7 @@ const SPEC_SOURCE = readFileSync(spec, 'utf8');
 /** The university model, ready to render (validated, so `generate` accepts it). */
 async function universityModel(): Promise<Artifact> {
     const [, model] = await loadCreteModel(
-        [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')], [kernel]);
+        [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')], [kernel]);
     return model;
 }
 

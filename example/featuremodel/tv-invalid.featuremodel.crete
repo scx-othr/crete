@@ -1,0 +1,33 @@
+// An intentionally INVALID instance of `featuremodel.crete` — a television-derived feature model
+// with validation problems. Used by `packages/language/test/invalid-corpus.test.ts` to pin
+// instance-level diagnostics. Excluded from the valid corpus and from every metric.
+//
+// Problems (see the test): root not mandatory (constraint violation), a requires-cycle (reported on
+// both usages), an unnamed instance of a named concept, and a duplicate feature name.
+
+import crete.featuremodel.* from "featuremodel.crete"
+
+featureModel TelevisionInvalid {
+    @optional feature tv {
+        feature power {
+            feature standby
+        }
+
+        feature picture {
+            // A cycle: hd requires uhdp requires hd — the `requires` clause is declared @acyclic.
+            feature hd :requires uhdp
+            feature uhdp :requires hd
+        }
+
+        // An instance of the named concept `feature` without a name.
+        feature {
+            comment = "this feature has no name"
+        }
+
+        feature sound
+        // A duplicate name in the same parent scope.
+        feature sound {
+            feature bass
+        }
+    }
+}

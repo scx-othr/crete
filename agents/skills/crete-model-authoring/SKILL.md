@@ -1,6 +1,6 @@
 ---
 name: crete-model-authoring
-description: Write or edit a Crete model — an instance at ontological level 0 of a metamodel, such as example/gumball.statemachine.crete or example/shop.classmodel.crete. Covers instantiating concepts, setting attributes and references, writing clauses, flags, children and {{ }} script bodies, and fixing validation errors. Use when adding or changing a .crete file that is an instance of a language rather than a declaration of one.
+description: Write or edit a Crete model — an instance at ontological level 0 of a metamodel, such as example/statemachine/gumball.statemachine.crete or example/classmodel/shop.classmodel.crete. Covers instantiating concepts, setting attributes and references, writing clauses, flags, children and {{ }} script bodies, and fixing validation errors. Use when adding or changing a .crete file that is an instance of a language rather than a declaration of one.
 ---
 
 # Authoring a Crete model
@@ -9,8 +9,8 @@ A model instantiates a **metamodel**, and reaches the kernel only through it. Th
 used by metamodels — only the ontological level differs — so the surface rules (prefixes, no terminators,
 `{{ }}` scripts) are identical; see `/skill:crete-metamodel-authoring` for the shared vocabulary.
 
-Worked examples to copy from: `example/gumball.statemachine.crete`, `example/shop.classmodel.crete`,
-`example/university.er.crete`, `example/tv.featuremodel.crete`.
+Worked examples to copy from: `example/statemachine/gumball.statemachine.crete`, `example/classmodel/shop.classmodel.crete`,
+`example/er/university.er.crete`, `example/featuremodel/tv.featuremodel.crete`.
 
 ## Shape
 
@@ -54,7 +54,7 @@ multiples.
 `{{ … }}` bodies are *declarations of behavior*, not code the validator runs — with one exception: a
 `constraint` body executes (it states the rule and fires when falsy). Everything else (`guard`, `action`,
 `entry`, `exit`, derived property bodies) waits for an interpreter or a template, which decides what `self`
-is and what the body may reach. That is why `example/gumball.statemachine.crete` can write
+is and what the body may reach. That is why `example/statemachine/gumball.statemachine.crete` can write
 `self.balls--` even though a Crete model has no mutable state of its own.
 
 - Two flavours, and the difference is semantic: `spec = "…"` is **prose** for a human or a generator;
@@ -89,7 +89,7 @@ is and what the body may reach. That is why `example/gumball.statemachine.crete`
 ```bash
 node -e "
 import('crete-transform').then(async ({ loadModel }) => {
-  const { diagnostics } = await loadModel(['example/gumball.statemachine.crete'],
+  const { diagnostics } = await loadModel(['example/statemachine/gumball.statemachine.crete'],
     [{ package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }]);
   for (const d of diagnostics) console.log(\`\${['','error','warning','info','hint'][d.severity]}:\${d.line} \${d.message}\`);
 });"

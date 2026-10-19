@@ -19,11 +19,11 @@ const example = resolve(here, '../../../example');
 const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 
 const SPECS = [
-    resolve(example, 'sql', 'er2sql.crete2t.hbs'),
-    resolve(example, 'mermaid', 'er2mermaid.crete2t.hbs'),
-    resolve(example, 'mermaid', 'fm2treeview.crete2t.hbs'),
-    resolve(example, 'sysml', 'fm2sysml.crete2t.hbs'),
-    resolve(example, 'plantuml', 'class2puml.crete2t.hbs')
+    resolve(example, 'er', 'sql', 'er2sql.crete2t.hbs'),
+    resolve(example, 'er', 'mermaid', 'er2mermaid.crete2t.hbs'),
+    resolve(example, 'featuremodel', 'mermaid', 'fm2treeview.crete2t.hbs'),
+    resolve(example, 'featuremodel', 'sysml', 'fm2sysml.crete2t.hbs'),
+    resolve(example, 'classmodel', 'plantuml', 'class2puml.crete2t.hbs')
 ];
 
 const load = (file: string) => loadCreteModel([resolve(example, file)],
@@ -51,9 +51,9 @@ describe('{{#model}} declarations', () => {
     it('repeat, and are read from a specification file', () => {
         expect(parseSpec('{{#model entity}}\n{{#model relationship}}\n{{#template main}}x{{/template}}').models)
             .toEqual(['entity', 'relationship']);
-        expect(loadTemplates(resolve(example, 'sysml', 'fm2sysml.crete2t.hbs')).models).toEqual(['featureModel']);
-        expect(loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs')).models).toEqual(['entity']);
-        expect(loadTemplates(resolve(example, 'plantuml', 'class2puml.crete2t.hbs')).models).toEqual(['class']);
+        expect(loadTemplates(resolve(example, 'featuremodel', 'sysml', 'fm2sysml.crete2t.hbs')).models).toEqual(['featureModel']);
+        expect(loadTemplates(resolve(example, 'er', 'sql', 'er2sql.crete2t.hbs')).models).toEqual(['entity']);
+        expect(loadTemplates(resolve(example, 'classmodel', 'plantuml', 'class2puml.crete2t.hbs')).models).toEqual(['class']);
     });
 
     it('are not read inside a comment, and do not have to come first', () => {
@@ -76,7 +76,7 @@ describe('suitability', () => {
     let television: Artifact[];
 
     async function features(): Promise<Artifact[]> {
-        television ??= await load('tv.featuremodel.crete');
+        television ??= await load('featuremodel/tv.featuremodel.crete');
         return television;
     }
 
@@ -109,13 +109,13 @@ describe('suitability', () => {
             const roots = await load(file);
             return suitableSpecs(roots, SPECS).map(fit => name(fit.file) + (fit.matched ? ':' + fit.matched : ''));
         };
-        expect(await fits('tv.featuremodel.crete')).toEqual(
+        expect(await fits('featuremodel/tv.featuremodel.crete')).toEqual(
             ['fm2treeview.crete2t.hbs:featureModel', 'fm2sysml.crete2t.hbs:featureModel']);
-        expect(await fits('university.er.crete')).toEqual(
+        expect(await fits('er/university.er.crete')).toEqual(
             ['er2sql.crete2t.hbs:entity', 'er2mermaid.crete2t.hbs:entity']);
         // the class model fits only the PlantUML target; a metamodel is not an instance of itself
-        expect(await fits('shop.classmodel.crete')).toEqual(['class2puml.crete2t.hbs:class']);
-        expect(await fits('featuremodel.crete')).toEqual([]);
+        expect(await fits('classmodel/shop.classmodel.crete')).toEqual(['class2puml.crete2t.hbs:class']);
+        expect(await fits('featuremodel/featuremodel.crete')).toEqual([]);
     });
 });
 

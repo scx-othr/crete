@@ -1,5 +1,5 @@
 import crete.statemachine.* from "statemachine.crete" 
-import crete.classmodel.types.* from "classmodel.types.crete"
+import crete.classmodel.types.* from "../classmodel/classmodel.types.crete"
 
 stateMachine GumballMachine {
     initial = NoQuarter

@@ -46,7 +46,7 @@ Most frameworks let the number of *grammars* track the number of *modeling level
 }
 ```
 
-### Ontological level 1 — a language (`example/classmodel.crete`)
+### Ontological level 1 — a language (`example/classmodel/classmodel.crete`)
 
 The *same* construct declares a UML-flavored class-modeling language, complete with acyclic inheritance, bidirectional association ends and embedded OCL-style invariants:
 
@@ -60,7 +60,7 @@ The *same* construct declares a UML-flavored class-modeling language, complete w
 }
 ```
 
-### Ontological level 0 — an instance (`example/shop.classmodel.crete`)
+### Ontological level 0 — an instance (`example/classmodel/shop.classmodel.crete`)
 
 A model *in* that language is an ordinary-looking class diagram — one notation across all three levels:
 
@@ -133,16 +133,16 @@ npm test
 
 ## Testing
 
-140 tests in two suites, built around one idea: *every claim the tooling makes about a model is
+143 tests in three suites, built around one idea: *every claim the tooling makes about a model is
 checked the way a user would experience it*.
 
-- **Language (92 tests)** — parsing, scoping and validation of the kernel and of every example
+- **Language (95 tests)** — parsing, scoping and validation of the kernel and of every example
   language and model. A corpus test loads all fifteen `example/` files as one workspace and asserts
-  408 artifacts, 667 resolved references, and exactly one expected `@weak` warning; the
+  408 artifacts, 667 resolved references, and no errors or warnings; the
   reference count doubles as a regression fingerprint, so a scoping change cannot silently
   relocate a reference.
 - **Transformation (48 tests)** — every `*.crete2t.hbs` specification is run against its models
-  and the output is compared byte-for-byte with the tracked files under `example/generated/`
+  and the output is compared byte-for-byte with the tracked files under each target's `out/` directory
   (the ER→SQL benchmark included). Where a target is a document rather than code, assertions
   check structure attribute by attribute.
 - **Configurator** — the browser app is driven headlessly in Chromium through the real sequence:
@@ -196,7 +196,7 @@ the language does not yet expose. The five specifications that ship with the rep
 ### Running a transformation
 
 ```bash
-npx crete2t example/university.er.crete -t example/sql -o example/sql/out
+npx crete2t example/er/university.er.crete -t example/er/sql -o example/er/sql/out
 ```
 
 Every specification runs the same way — a model in, a target file or directory, an output directory.
@@ -207,7 +207,7 @@ install it from a clone (after `npm run build`):
 
 ```bash
 npm install -g ./packages/transform     # or: cd packages/transform && npm link
-crete2t example/university.er.crete -t example/sql -o out
+crete2t example/er/university.er.crete -t example/er/sql -o out
 ```
 
 ### …or from inside VS Code
@@ -292,7 +292,7 @@ follows; every command in them has been executed against this repository.
 - [`docs/validation-rules.md`](docs/validation-rules.md) — every built-in well-formedness check, by category
 - [`docs/scoping.md`](docs/scoping.md) — linking and scoping: exports, imports, shadowing, feature scopes
 - [`docs/crete2t.md`](docs/crete2t.md) — Crete2T: minimal, pragmatic model-to-text on Handlebars
-- [`docs/examples.md`](docs/examples.md) — worked examples and the tracked output artifacts in `example/generated/`
+- [`docs/examples.md`](docs/examples.md) — worked examples and the tracked output artifacts (each target's `out/`) in `example/`
 - [`docs/emf.md`](docs/emf.md) — Crete vs. EMF/Ecore/Xcore, including a terminology crosswalk
 - [`packages/language/README.md`](packages/language/README.md) — Langium package notes
 - [Langium documentation](https://langium.org/docs/learn/workflow/write_grammar/)

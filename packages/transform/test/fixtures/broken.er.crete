@@ -1,4 +1,4 @@
-import crete.er.* from "../../../../example/er.crete"
+import crete.er.* from "../../../../example/er/er.crete"
 
 // Deliberately invalid: `nonexistent` is not a concept of the ER language, so this
 // fails to link. Used by the Crete2T validation-gate test — never a valid model.

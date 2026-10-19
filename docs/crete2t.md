@@ -184,7 +184,7 @@ transitively, **refuses to generate from a model with validation errors** (exit 
 written), and otherwise writes each generated file under `--out`.
 
 ```bash
-node packages/transform/bin/crete2t.mjs example/university.er.crete -t example/sql -o build/sql
+node packages/transform/bin/crete2t.mjs example/er/university.er.crete -t example/er/sql -o build/sql
 ```
 
 `npx crete2t …` works inside the repository; `npm install -g ./packages/transform` (from a clone, after a
@@ -223,7 +223,7 @@ VS Code are the ones `packages/transform/test/` already pins down.
 
 The ER → SQL benchmark and the full set of output artifacts are documented in
 [examples.md](examples.md), which maps each specification to the model it transforms and the generated
-file it produces, and explains how to regenerate the tracked files under `example/generated/`.
+file it produces, and explains how to regenerate the tracked files under each target's `out/` directory.
 
 The same two models render to three targets through four specifications, and adding them changed neither
 the engine, the CLI, nor the editor action. A projection loses what its target cannot represent --- the

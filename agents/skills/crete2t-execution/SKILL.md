@@ -11,12 +11,12 @@ Requires a built workspace — `npm install && npm run langium:generate && npm r
 ## Command line
 
 ```bash
-npx crete2t example/university.er.crete -t example/sql -o example/sql/out
+npx crete2t example/er/university.er.crete -t example/er/sql -o example/sql/out
 
 # the other targets in the corpus, on the same models
-npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
-npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
-npx crete2t example/tv.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
+npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o example/generated
 npx crete2t example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
 ```
 

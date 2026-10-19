@@ -1,5 +1,5 @@
 import crete.core.*
-import crete.classmodel from "classmodel.crete"
+import crete.classmodel from "../classmodel/classmodel.crete"
 
 package crete {
     package statemachine {        

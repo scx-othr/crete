@@ -1,6 +1,6 @@
 ---
 name: crete-interpreter-execution
-description: Run a Crete interpreter — a Node program that loads a .crete model and executes its dynamic behavior through artifactProxy and runBody. Covers prerequisites and working directory, running the reference interpreter example/statemachine.interpreter.mjs (interactive: model path argument, variable seeds, trigger events at the prompt), driving an interpreter from a test, reading its output, and the failure modes. Use when asked to run, reproduce, demonstrate or diagnose an interpreter, as opposed to writing a template transformation.
+description: Run a Crete interpreter — a Node program that loads a .crete model and executes its dynamic behavior through artifactProxy and runBody. Covers prerequisites and working directory, running the reference interpreter example/statemachine/interpreter/statemachine.interpreter.mjs (interactive: model path argument, variable seeds, trigger events at the prompt), driving an interpreter from a test, reading its output, and the failure modes. Use when asked to run, reproduce, demonstrate or diagnose an interpreter, as opposed to writing a template transformation.
 ---
 
 # Running a Crete interpreter
@@ -22,8 +22,8 @@ interpreter derives the kernel path from its own file.
 ## The reference interpreter
 
 ```bash
-node example/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
-node example/statemachine.interpreter.mjs example/gumball.statemachine.crete --balls=2
+node example/statemachine/interpreter/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
+node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=2
 ```
 
 The interpreter is interactive: every step prints the current state and the declared variables, then
@@ -55,7 +55,7 @@ import { artifactProxy, runBody } from 'crete-language';
 import { loadCreteModel, loadModel } from 'crete-transform';
 
 const kernel = 'packages/language/builtins/crete.crete';
-const [model] = await loadCreteModel(['example/gumball.statemachine.crete'],
+const [model] = await loadCreteModel(['example/statemachine/gumball.statemachine.crete'],
     [{ package: 'crete.core', resource: kernel }]);   // loads, links crete.core, validates: throws on errors
 ```
 
@@ -90,7 +90,7 @@ console.log(Object.keys(artifactProxy(element)));
 `element.ast` gives the raw AST node when you need to walk `$container` / `$cstNode` directly. The
 `ast, name, concept, children, parent, root, toString` prefix is reserved: it appears for every element
 regardless of the model's own features, and a metamodel may not declare a feature with one of those names.
-For thrown bodies, `node --trace-uncaught example/statemachine.interpreter.mjs <model>` shows where inside the model's
+For thrown bodies, `node --trace-uncaught example/statemachine/interpreter/statemachine.interpreter.mjs <model>` shows where inside the model's
 JavaScript the error came from.
 
 After changing an interpreter, re-run it on `example/` and then `npm test` — the corpus test is what tells
