@@ -1,8 +1,5 @@
 import crete.er.* from "er.crete"
 
-// The university instance of `er.crete` — the classic Acceleo benchmark model. Note how `@key`
-// and `@many` are flags: written only where they hold, absent (rather than `= false`) elsewhere.
-
 model university {
     entity University {
         @key attribute name

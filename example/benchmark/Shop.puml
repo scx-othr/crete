@@ -1,0 +1,38 @@
+@startuml
+
+class Shop {               
+          
+          +   registerCustomer(customer : Customer) : Boolean
++   findCustomer(email : String) : Customer
++   findArticle(ean : String) : Article
+        }
+class Customer {                
+          +  name : String 
++  email : String 
+          +   Customer(name : String, email : String) : undefined
++   placeOrder(order : Order) : Boolean
+        }
+class Order {                
+          +  orderID : String 
+          +   Order() : undefined
++   addItem(item : OrderItem) : Boolean
++   totalPrice() : Decimal
+        }
+class Article {                
+          +  ean : String 
++  name : String 
++  currentPrice : Decimal 
++  itemsInStock : Integer 
+          +   Article(ean : String, name : String, price : Decimal) : undefined
+        }
+class OrderItem {                
+          +  quantity : Integer 
+          
+        }
+
+Shop "1" o-- "-1" Customer : hasCustomers >
+Customer "1" *-- "-1" Order : hasOrders >
+Order "1" *-- "-1" OrderItem : hasItems >
+OrderItem "-1" -- "1" Article : refersToArticle >
+Shop "1" -- "-1" Article : offersArticles >
+@enduml
