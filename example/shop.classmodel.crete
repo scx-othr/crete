@@ -2,7 +2,7 @@ import crete.classmodel.* from "classmodel.crete"
 import crete.classmodel.types.* from "classmodel.types.crete"
 
 @public package example {   
-    @public package shop {
+    @public package SHOP {
         @public interface CustomerRepository {
             @public @abstract operation findCustomer :ofType Customer
         }

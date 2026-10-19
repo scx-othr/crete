@@ -6,7 +6,7 @@ core.package crete {
             @mandatory child :ofType feature
             constraint {
                 message = "Root must be mandatory."
-                body = {{ self.children['feature'][1].mandatory }}
+                body = {{ self.children['feature'][0].mandatory }}
             }
         }
         @named concept feature {
@@ -14,8 +14,8 @@ core.package crete {
             flag mandatory :excludes optional
             attribute comment :ofType string
             @many child :ofType feature
-            @acyclic @many clause requires :ofType feature :excludes excludes
-            @acyclic @many clause excludes :ofType feature :excludes requires
+            @acyclic @many clause requires :ofType feature
+            @acyclic @many clause excludes :ofType feature
             query leaves :ofType feature {
                 spec = "features below not having children"
                 body = {{ ... }}

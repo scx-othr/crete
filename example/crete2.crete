@@ -1,16 +1,3 @@
-// crete2 — a *custom* kernel, written as an ordinary file. It is a copy of the kernel
-// that ships with the tool (`packages/language/builtins/crete.crete`, registered as the
-// built-in `crete.core`) with its root package renamed. Nothing else differs, and that is
-// the point: the built-in kernel is privileged only by *how it is loaded* — through the
-// built-in registry, imported without a path (`import crete.core`) — not by its content.
-// Any well-formed Crete file can play the same role for the languages written against it:
-// `usecase.crete2.crete` in this directory types its language against `crete2.core`
-// instead, and one and the same parser, validator, and adapter serve both. Unlike the
-// built-in, this file is validated like any other artifact — a kernel needs no exemption.
-//
-// Like the kernel, this file is self-hosting: it imports nothing, and its concepts are
-// declared with themselves. Linguistically it is a mere sentence of the one grammar;
-// ontologically it is the metamodel of every language that instantiates it.
 core.package crete2 {
     package core {
         @final @rootable concept package {
