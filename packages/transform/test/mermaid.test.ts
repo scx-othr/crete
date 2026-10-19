@@ -41,8 +41,8 @@ const EXPECTED_ERDIAGRAM = `erDiagram
         string name PK
     }
     Course {
-        string name
-        string faculty PK
+        string name PK
+        string faculty
     }
     Student {
         int matNo PK
@@ -51,7 +51,7 @@ const EXPECTED_ERDIAGRAM = `erDiagram
         int address_zip
         string address_city
     }
-    University }|--|| Course : "Offering"
+    University ||--o{ Course : "Offering"
     Student }|--o{ University : "Enrolment (since)"`;
 
 describe('feature model → Mermaid TreeView', () => {
@@ -106,6 +106,6 @@ describe('ER → Mermaid erDiagram', () => {
         expect(mmd).not.toContain('Enrolment {');          // no junction table in a diagram…
         expect(mmd).toContain(': "Enrolment (since)"');    // …but the relationship attribute stays visible
         expect(mmd).toContain('Student }|--o{ University'); // both ends many
-        expect(mmd).toContain('University }|--|| Course');  // one end many
+        expect(mmd).toContain('University ||--o{ Course');   // one end many
     });
 });

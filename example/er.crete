@@ -28,16 +28,17 @@ core.package crete {
 
         @final core.concept entity :extends rootElement {
 
-            // The relationships in which `self` participates as the "not-many" side
-            // while the opposite side is "many" — i.e. the relationships that put a
-            // foreign key on `self`. (Acceleo: relationshipsWithOppositeEntities.)
+            // The relationships in which `self` participates as the "many" side
+            // while the opposite side is "not many" — i.e. the relationships that put a
+            // foreign key on `self`: the many side carries the key of the one side.
+            // (Acceleo: relationshipsWithOppositeEntities.)
             core.query relationshipsWithOppositeEntities :ofType relationship {
                 body = {{
                     const root = self.root;
                     const rels = root ? (root.children['relationship'] ?? []) : [];
                     return rels.filter(r =>
-                        r.children['end'].some(e => e.entity && e.entity.ast === self.ast && !e.many) &&
-                        r.children['end'].some(e => e.entity && e.entity.ast !== self.ast && e.many));
+                        r.children['end'].some(e => e.entity && e.entity.ast === self.ast && e.many) &&
+                        r.children['end'].some(e => e.entity && e.entity.ast !== self.ast && !e.many));
                 }}
             }
 
@@ -45,14 +46,15 @@ core.package crete {
                 body = {{ return self.relationshipsWithOppositeEntities().length > 0; }}
             }
 
-            // The "many" counterparts reached through those relationships.
+            // The "not-many" counterparts reached through those relationships — the
+            // entities whose keys the foreign keys on `self` are.
             core.query oppositeEntities :ofType entity {
                 body = {{
                     const out = [];
                     for (const r of self.relationshipsWithOppositeEntities()) {
                         for (const e of r.children['end']) {
                             const ent = e.entity;
-                            if (ent && ent.ast !== self.ast && e.many) out.push(ent);
+                            if (ent && ent.ast !== self.ast && !e.many) out.push(ent);
                         }
                     }
                     return out;

@@ -1,5 +1,6 @@
 {
     "name": "crete-transform",
+    "license": "MIT",
     "description": "Crete2T — model-to-text for Crete, built on Handlebars",
     "version": "0.0.1",
     "type": "module",

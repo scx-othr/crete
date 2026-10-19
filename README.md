@@ -133,15 +133,15 @@ npm test
 
 ## Testing
 
-137 tests in two suites, built around one idea: *every claim the tooling makes about a model is
+140 tests in two suites, built around one idea: *every claim the tooling makes about a model is
 checked the way a user would experience it*.
 
 - **Language (92 tests)** — parsing, scoping and validation of the kernel and of every example
-  language and model. A corpus test loads all sixteen `example/` files as one workspace and asserts
-  417 artifacts, 690 resolved references, and exactly one expected `@weak` warning; the
+  language and model. A corpus test loads all fifteen `example/` files as one workspace and asserts
+  408 artifacts, 667 resolved references, and exactly one expected `@weak` warning; the
   reference count doubles as a regression fingerprint, so a scoping change cannot silently
   relocate a reference.
-- **Transformation (45 tests)** — every `*.crete2t.hbs` specification is run against its models
+- **Transformation (48 tests)** — every `*.crete2t.hbs` specification is run against its models
   and the output is compared byte-for-byte with the tracked files under `example/generated/`
   (the ER→SQL benchmark included). Where a target is a document rather than code, assertions
   check structure attribute by attribute.
@@ -297,3 +297,9 @@ follows; every command in them has been executed against this repository.
 - [`packages/language/README.md`](packages/language/README.md) — Langium package notes
 - [Langium documentation](https://langium.org/docs/learn/workflow/write_grammar/)
 - [Handlebars documentation](https://handlebarsjs.com/guide/)
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

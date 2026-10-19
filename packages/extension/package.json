@@ -1,5 +1,6 @@
 {
     "name": "vscode-crete",
+    "license": "MIT",
     "description": "The extension specific package",
     "version": "0.0.1",
     "displayName": "crete",

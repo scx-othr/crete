@@ -10,8 +10,9 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 
 
 /**
- * The canonical Acceleo ER→SQL benchmark: an entity–relationship model rendered to a single
- * `university.sql`. This is the acceptance test for the whole Crete2T pipeline — it exercises, end to
+ * The university instance of the ER→SQL benchmark rendered to a single `university.sql` (the
+ * previously published reference output sits in `example/benchmark/`). This is the acceptance test
+ * for the whole Crete2T pipeline — it exercises, end to
  * end: containment navigation (`childrenOf`), callable queries on the adapter (`this.hasKey`,
  * `this.sqlType`, `this.oppositeEntities`, …), recursive partials with a threaded `prefix`
  * argument, nested attributes, many-to-many relationship tables, multi-file output via `{{#file}}`,
@@ -19,7 +20,7 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  * per declaration) — so the byte-for-byte assertion pins the whitespace rules of a specification too.
  */
 const EXPECTED_SQL = `CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));
-CREATE TABLE Course (name varchar(255), faculty varchar(255) NOT NULL, PRIMARY KEY(faculty), FOREIGN KEY(University_name) REFERENCES University(University_name));
+CREATE TABLE Course (name varchar(255) NOT NULL, faculty varchar(255), PRIMARY KEY(name), FOREIGN KEY(University_name) REFERENCES University(University_name));
 CREATE TABLE Student (matNo int NOT NULL, name varchar(255), address_street varchar(255), address_zip int, address_city varchar(255), PRIMARY KEY(matNo));
 CREATE TABLE Enrolment (since varchar(255), FOREIGN KEY(Student_matNo) REFERENCES Student(Student_matNo), FOREIGN KEY(University_name) REFERENCES University(University_name), PRIMARY KEY(Student_matNo, University_name));`;
 

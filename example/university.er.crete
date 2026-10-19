@@ -35,7 +35,7 @@ model university {
             entity = Student
         }
         @many end {
-            entity = Course
+            entity = University
         }
     }
 }
