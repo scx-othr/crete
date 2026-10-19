@@ -10,7 +10,7 @@ used by metamodels — only the ontological level differs — so the surface rul
 `{{ }}` scripts) are identical; see `/skill:crete-metamodel-authoring` for the shared vocabulary.
 
 Worked examples to copy from: `example/gumball.statemachine.crete`, `example/shop.classmodel.crete`,
-`example/university.er.crete`, `example/abcd.modules.crete`.
+`example/university.er.crete`, `example/tv.featuremodel.crete`.
 
 ## Shape
 

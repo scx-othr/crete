@@ -25,9 +25,8 @@ reaches it with a path-less `import crete.core`.
 | `usecasemodel.crete` | 1 | Use-case language with `includes` / `extends` / `specializes` relations and bidirectional actor↔use-case references |
 | `plusplus.usecasemodel.crete` | 0 | A use-case model for a counter/hook application |
 | `crete2.crete` | 2 | A **custom kernel**: a copy of the built-in with its root package renamed, living here as an ordinary, validated file — a kernel is privileged by how it is loaded, not by what it is |
-| `usecase.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
-| `modules.crete` | 1 | A small stress-test metamodel exercising every kernel feature at once (`requires`/`excludes`, opposite clauses, mandatory children, `@many` numbers) |
-| `abcd.modules.crete` | 0 | Model for `modules.crete`, including numeric-literal coverage and nested anonymous children |
+| `usecasemodel.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
+| `plusplus.usecasemodel.crete2.crete` | 0 | The counter/hook use-case model again, this time on the custom-kernel stack |
 | `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
 | `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
 | `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and queries — `leaves`, plus `sysmlName` and `sysmlClause` for the SysML v2 target |
@@ -68,7 +67,7 @@ attributes, many-to-many relationship tables, and file fan-out.
 
 ## Four targets, five specifications
 
-The corpus renders the same models to three target notations, and adding them changed neither the engine,
+The corpus renders the same models to four target notations, and adding them changed neither the engine,
 the CLI, nor the editor action. The **output artifact** column names the file each specification produces
 from its model; every one is tracked under [`../example/generated`](../example/generated).
 
@@ -78,11 +77,11 @@ from its model; every one is tracked under [`../example/generated`](../example/g
 | `mermaid/er2mermaid.crete2t.hbs` | `university.er.crete` | [`university.mmd`](../example/generated/university.mmd) | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
 | `mermaid/fm2treeview.crete2t.hbs` | `tv.featuremodel.crete` | [`Television.mmd`](../example/generated/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
 | `sysml/fm2sysml.crete2t.hbs` | `tv.featuremodel.crete`, `coffee.featuremodel.crete` | [`Television.sysml`](../example/generated/Television.sysml), [`CoffeeMachineModel.sysml`](../example/generated/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
-| `plantuml/class2puml.crete2t.hbs` | `shop.classmodel.crete` | [`shop.puml`](../example/generated/shop.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
+| `plantuml/class2puml.crete2t.hbs` | `shop.classmodel.crete` | [`SHOP.puml`](../example/generated/SHOP.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
 
 The expected PlantUML listing is the output of a previously published class-diagram tool for this example
 (reference withheld while the companion paper is in double-blind review); the transform suite compares
-`shop.puml` to it line by line modulo whitespace, and asserts the tracked file itself byte for byte.
+`SHOP.puml` to it line by line modulo whitespace, and asserts the tracked file itself byte for byte.
 
 The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
 product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
