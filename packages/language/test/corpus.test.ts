@@ -29,7 +29,7 @@ async function buildCorpus() {
 describe('example corpus (regression)', () => {
     it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(16);
+        expect(files).toHaveLength(15);
         expect(files).not.toContain('crete.crete');
         // `crete2.crete` is in the corpus on purpose: a *custom* kernel, validated here like every
         // other file — the built-in `crete.crete` is special only through the registry below.
@@ -61,13 +61,14 @@ describe('example corpus (regression)', () => {
         expect(warnings).toHaveLength(1);
     });
 
-    // 690 = the sixteen example files (incl. the feature-modelling files written for the tool paper:
+    // 667 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
     // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; the
     // `pumlModelName` query of `classmodel`; plus the
-    // self-hosting custom kernel `crete2.crete` and its language `usecase.crete2.crete`).
+    // self-hosting custom kernel `crete2.crete` and its language `usecasemodel.crete2.crete`,
+    // which together with `plusplus.usecasemodel.crete2.crete` carry the second-kernel demo).
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (692)', async () => {
+    it('produces the expected resolved-reference fingerprint (667)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -79,7 +80,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(692);
+        expect(refs).toBe(667);
     });
 });
 

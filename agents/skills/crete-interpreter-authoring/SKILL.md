@@ -14,11 +14,12 @@ import { artifactProxy, runBody } from 'crete-language';
 import { loadCreteModel } from 'crete-transform';
 ```
 
-**Read the reference implementation first:** `example/gumball.interpreter.mjs` — a state-machine simulator
-for `example/gumball.statemachine.crete`, ~110 commented lines, runnable:
+**Read the reference implementation first:** `example/statemachine.interpreter.mjs` — a generic,
+interactive interpreter for any model of `example/statemachine.crete` (nothing about a concrete
+machine is hardcoded), runnable against the corpus instance:
 
 ```bash
-node example/gumball.interpreter.mjs --balls=2
+node example/statemachine.interpreter.mjs example/gumball.statemachine.crete --balls=2
 ```
 
 ## Reading structure: the adapter
