@@ -10,7 +10,7 @@ keep them honest.
 
 ## The corpus
 
-`example/` holds sixteen `.crete` files plus the interpreters and specifications. Each language comes
+`example/` holds fifteen `.crete` files plus the interpreters and specifications. Each language comes
 with a model written against it; these are sample files to read and edit, not a runtime library — the
 kernel that types them all lives in `packages/language/builtins/crete.crete`, and every file here
 reaches it with a path-less `import crete.core`.
@@ -40,8 +40,11 @@ A template produces text; an interpreter produces *behaviour*. Two ship with the
 reach the model through the same object adapter that powers `constraint` bodies, supplying the
 dynamics the metamodel deliberately leaves open:
 
-- `gumball.interpreter.mjs` executes the gumball machine — event dispatch, guards, entry and exit
-  actions, a mutable variable store: `node example/gumball.interpreter.mjs --balls=2`
+- `statemachine.interpreter.mjs` runs *any* state-machine model interactively: each step prints the
+  current state and the declared variables, you enter a trigger event with optional arguments
+  (`turnCrank`, `refill 5`), and the machine fires the first matching transition whose guard holds —
+  or reports the refusal and stays put. Nothing about the gumball machine is hardcoded; the model
+  file is the only input: `node example/statemachine.interpreter.mjs example/gumball.statemachine.crete --balls=2`
 - `app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
   how it is checked are described under *Three targets, four specifications* below.
 

@@ -1,6 +1,6 @@
 ---
 name: crete-interpreter-execution
-description: Run a Crete interpreter — a Node program that loads a .crete model and executes its dynamic behavior through artifactProxy and runBody. Covers prerequisites and working directory, running the reference interpreter example/gumball.interpreter.mjs with seeds and an event sequence, driving an interpreter from a test, reading its output, and the failure modes. Use when asked to run, reproduce, demonstrate or diagnose an interpreter, as opposed to writing a template transformation.
+description: Run a Crete interpreter — a Node program that loads a .crete model and executes its dynamic behavior through artifactProxy and runBody. Covers prerequisites and working directory, running the reference interpreter example/statemachine.interpreter.mjs (interactive: model path argument, variable seeds, trigger events at the prompt), driving an interpreter from a test, reading its output, and the failure modes. Use when asked to run, reproduce, demonstrate or diagnose an interpreter, as opposed to writing a template transformation.
 ---
 
 # Running a Crete interpreter
@@ -22,14 +22,17 @@ interpreter derives the kernel path from its own file.
 ## The reference interpreter
 
 ```bash
-node example/gumball.interpreter.mjs                      # the worked trace
-node example/gumball.interpreter.mjs --balls=2            # seed a declared variable
-node example/gumball.interpreter.mjs --balls=0 insertQuarter eject insertQuarter turnCrank dispense
-node example/gumball.interpreter.mjs my/other.machine.crete --balls=5 refill
+node example/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
+node example/statemachine.interpreter.mjs example/gumball.statemachine.crete --balls=2
 ```
 
-Arguments: the first `*.crete` argument is the model (default `example/gumball.statemachine.crete`),
-`--name=value` seeds a variable the model declares, bare words are events fired in order.
+The interpreter is interactive: every step prints the current state and the declared variables, then
+accepts a trigger event with optional positional arguments (`turnCrank`, `refill 5`), `help` (the
+events available in the current state) or `quit`. A refused event — no matching transition, or every
+matching guard false — prints the reason and leaves the machine where it is.
+
+Arguments: the model path is required (the interpreter hardcodes no concrete machine);
+`--name=value` seeds a variable the model declares, starting from 0 otherwise.
 
 Reading the output:
 
@@ -87,7 +90,7 @@ console.log(Object.keys(artifactProxy(element)));
 `element.ast` gives the raw AST node when you need to walk `$container` / `$cstNode` directly. The
 `ast, name, concept, children, parent, root, toString` prefix is reserved: it appears for every element
 regardless of the model's own features, and a metamodel may not declare a feature with one of those names.
-For thrown bodies, `node --trace-uncaught example/gumball.interpreter.mjs` shows where inside the model's
+For thrown bodies, `node --trace-uncaught example/statemachine.interpreter.mjs <model>` shows where inside the model's
 JavaScript the error came from.
 
 After changing an interpreter, re-run it on `example/` and then `npm test` — the corpus test is what tells
