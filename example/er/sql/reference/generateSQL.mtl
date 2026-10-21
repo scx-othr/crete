@@ -1,0 +1,78 @@
+[module generateSQL('http://oth-regensburg.de/er')]
+
+[template public generateModel(m : ERModel)]
+[comment @main /]
+[file (m.name + '.sql', false)]
+[for (e : EREntity | m.roots->filter(EREntity)) separator('\n')][generateEntity(e)/][/for]
+[for (r : ERRelationship | m.roots->filter(ERRelationship)->select(r : ERRelationship | isTableRelationship(r))) separator('\n')][generateRelationship(r)/][/for]
+[/file]
+[/template]
+
+[template private generateEntity(e : EREntity)]
+CREATE TABLE [e.name/] ([generateAttributeList(e, '')/][generatePrimaryKey(e)/][generateForeignKey(e)/]);
+[/template]
+
+[template private generateRelationship(r : ERRelationship)]
+CREATE TABLE [r.name/] ([generateAttributeList(r, '')/][if(r.attributes->size() <> 0)], [/if][generateRelationshipForeignKeys(r)/], [generateRelationshipPrimaryKey(r)/]);
+[/template]
+
+[template private generateAttributeList(e : ERElement, prefix : String)]
+[for(a : ERAttribute | e.attributes) separator(', ')][generateAttribute(a, prefix)/][/for]
+[/template]
+
+[template private generateAttribute(a : ERAttribute, prefix : String)]
+[if(isNestedAttribute(a))][generateAttributeList(a, prefix + a.name + '_')/][else][prefix + a.name/] [attributeType(a)/][if(a.key)] NOT NULL[/if][/if]
+[/template]
+
+[template private generatePrimaryKey(e : EREntity)]
+[if(e.attributes->exists(a : ERAttribute | a.key))], PRIMARY KEY([generatePrimaryKeyList(e, '')/])[/if]
+[/template]
+
+[template private generatePrimaryKeyList(e : EREntity, prefix : String)]
+[for(a : ERAttribute | e.attributes->select(a : ERAttribute | a.key)) separator(', ')][prefix + a.name/][/for]
+[/template]
+
+[template private generateForeignKey(e : EREntity)]
+[if(hasOppositeEntities(e))], FOREIGN KEY([for(o : EREntity | oppositeEntities(e)) separator(', ')][generatePrimaryKeyList(o, o.name + '_')/][/for]) REFERENCES [for(o : EREntity | oppositeEntities(e)) separator(', ')][o.name/]([generatePrimaryKeyList(o, o.name + '_')/])[/for][/if]
+[/template]
+
+[template private generateRelationshipForeignKeys(r : ERRelationship)]
+[for(o : EREntity | r.ends.entity) separator(', ')]FOREIGN KEY([generatePrimaryKeyList(o, o.name + '_')/]) REFERENCES [o.name/]([generatePrimaryKeyList(o, o.name + '_')/])[/for]
+[/template]
+
+[template private generateRelationshipPrimaryKey(r : ERRelationship)]
+PRIMARY KEY([for(o : EREntity | r.ends.entity) separator(', ')][generatePrimaryKeyList(o, o.name + '_')/][/for])
+[/template]
+
+[query private isNestedAttribute(a : ERAttribute): Boolean = 
+	a.attributes->size() <> 0
+/]
+
+[query private attributeType(a : ERAttribute): String = 
+	if (a.type=ERAttributeType::INTEGER) then 'int' 
+    else if (a.type=ERAttributeType::DOUBLE) then 'double'
+    else if (a.type=ERAttributeType::BOOLEAN) then 'bool'
+    else 'varchar(255)' endif endif endif
+/]
+
+[query private isTableRelationship(r : ERRelationship): Boolean = 
+	r.attributes->size() <> 0 or
+	r.ends->forAll(end : EREnd | end.many)
+/]
+
+[query private relationshipsWithOppositeEntities(e : EREntity): Collection(ERRelationship) =
+	ERRelationship.allInstances()->select(r : ERRelationship | 
+		r.ends->exists(end : EREnd | end.entity = e and not end.many) and
+		r.ends->exists(end : EREnd | end.entity <> e and end.many))
+/]
+
+[query private hasOppositeEntities(e : EREntity): Boolean =
+	relationshipsWithOppositeEntities(e)->size() <> 0
+/]
+	
+[query private oppositeEntities(e : EREntity): Collection(EREntity) =
+	relationshipsWithOppositeEntities(e)
+		->collect(r : ERRelationship | r.ends->select(end : EREnd | end.entity <> e and end.many)
+		->collect(entity)
+		->flatten())
+/]

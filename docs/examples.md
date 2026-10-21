@@ -65,6 +65,8 @@ The classic Acceleo **ER → SQL** example is the acceptance test. It lives enti
 exercises, end to end: containment navigation, callable queries, recursive partials with arguments, nested
 attributes, many-to-many relationship tables, and file fan-out.
 
+For reference, the original Acceleo template is shared under `er/sql/reference/generateSql.mtl`.
+
 ## Four targets, five specifications
 
 The corpus renders the same models to four target notations, and adding them changed neither the engine,
