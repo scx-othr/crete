@@ -55,7 +55,7 @@ dynamics the metamodel deliberately leaves open:
   (`turnCrank`, `refill 5`), and the machine fires the first matching transition whose guard holds —
   or reports the refusal and stays put. Nothing about the gumball machine is hardcoded; the model
   file is the only input: `node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=2`
-- `statemachine/app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
+- `featuremodel/app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
   how it is checked are described under *Three targets, four specifications* below.
 
 ---
@@ -100,12 +100,12 @@ whitespace, and asserts the tracked file itself byte for byte.
 The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
 product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
 mapping, so the specification projects the clauses as comments (`sysmlClause`) and their enforcement is
-the province of the **feature configurator** ([`../example/statemachine/app`](../example/statemachine/app)), which interprets
+the province of the **feature configurator** ([`../example/featuremodel/app`](../example/featuremodel/app)), which interprets
 `requires` / `excludes` live while a user configures. Generation and interpretation are the two ways to
 fill a gap the language leaves open — two independent targets of the same source, the first filling it by
 *transformation*, the second by *interpretation*:
 
-- one self-contained page, `example/statemachine/app/fmconfigurator.html` (`node example/statemachine/app/build.mjs` rebuilds it);
+- one self-contained page, `example/featuremodel/app/fmconfigurator.html` (`node example/featuremodel/app/build.mjs` rebuilds it);
 - the UI is minimal and upload-only: a `*.featuremodel.crete` file arrives through the file input, and the
   page offers validation and selection — no bundled models, no per-model file is ever generated;
 - the page parses and validates with the real Crete services, kernel embedded and registered as the
@@ -131,7 +131,7 @@ node packages/transform/bin/crete2t.mjs example/featuremodel/tv.featuremodel.cre
 node packages/transform/bin/crete2t.mjs example/featuremodel/tv.featuremodel.crete     -t example/featuremodel/sysml/fm2sysml.crete2t.hbs     -o example/featuremodel/sysml/out
 node packages/transform/bin/crete2t.mjs example/featuremodel/coffee.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs     -o example/featuremodel/sysml/out
 node packages/transform/bin/crete2t.mjs example/classmodel/shop.classmodel.crete       -t example/classmodel/plantuml/class2puml.crete2t.hbs  -o example/classmodel/plantuml/out
-node example/statemachine/app/build.mjs                                                                                                       # the configurator page
+node example/featuremodel/app/build.mjs                                                                                                       # the configurator page
 ```
 
 See [Crete2T](crete2t.md) for the engine, the adapter, and the `{{#file}}` multi-file model behind these.

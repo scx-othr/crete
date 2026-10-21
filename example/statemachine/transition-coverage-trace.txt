@@ -1,0 +1,79 @@
+node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=3
+GumballMachine: enter a trigger event (help for the current options, quit to end)
+state: NoQuarter
+vars:  balls = 3
+> insertQuarter
+  · Print a message indicating that the machine is ready and the money was accepted.
+⟶ HasQuarter
+state: HasQuarter
+vars:  balls = 3
+> turnCrank
+  │ Turning crank...
+⟶ Sold
+state: Sold
+vars:  balls = 3
+> dispense
+  │ Dispensing ball...
+  │ Please insert coin...
+⟶ NoQuarter
+state: NoQuarter
+vars:  balls = 2
+> insertQuarter
+  · Print a message indicating that the machine is ready and the money was accepted.
+⟶ HasQuarter
+state: HasQuarter
+vars:  balls = 2
+> eject
+  │ Returning coin...
+  │ Please insert coin...
+⟶ NoQuarter
+state: NoQuarter
+vars:  balls = 2
+> insertQuarter
+  · Print a message indicating that the machine is ready and the money was accepted.
+⟶ HasQuarter
+state: HasQuarter
+vars:  balls = 2
+> turnCrank
+  │ Turning crank...
+⟶ Sold
+state: Sold
+vars:  balls = 2
+> dispense
+  │ Dispensing ball...
+  │ Please insert coin...
+⟶ NoQuarter
+state: NoQuarter
+vars:  balls = 1
+> insertQuarter
+  · Print a message indicating that the machine is ready and the money was accepted.
+⟶ HasQuarter
+state: HasQuarter
+vars:  balls = 1
+> turnCrank
+  │ Turning crank...
+⟶ Sold
+state: Sold
+vars:  balls = 1
+> dispense
+  │ Machine is empty!
+  │ Machine is sold out.
+⟶ SoldOut
+state: SoldOut
+vars:  balls = 0
+> refill 1
+  · Print a message indicating that the machine is getting refilled now.
+  · add the amount of the balls variable and print a message that the Machine has been refilled to $amount Gumballs.
+  │ Please insert coin...
+⟶ NoQuarter
+state: NoQuarter
+vars:  balls = 0
+> insertQuarter
+  · Print a message indicating that the machine is ready and the money was accepted.
+⟶ HasQuarter
+state: HasQuarter
+vars:  balls = 0
+> asdf
+no 'asdf' transition from HasQuarter — available: eject, turnCrank
+state: HasQuarter
+vars:  balls = 0
