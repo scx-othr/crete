@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
-const interpreter = resolve(repo, 'example/statemachine.interpreter.mjs');
+const interpreter = resolve(repo, 'example/statemachine/interpreter/statemachine.interpreter.mjs');
 
 /**
  * The generic state-machine interpreter (`example/statemachine.interpreter.mjs`) driven
@@ -29,7 +29,7 @@ function run(args: string[], stdin: string): Promise<string> {
 describe('statemachine.interpreter.mjs (generic, interactive)', () => {
     it('runs the gumball model through guards, refusals and entry actions', async () => {
         const out = await run(
-            ['example/gumball.statemachine.crete', '--balls=1'],
+            ['example/statemachine/gumball.statemachine.crete', '--balls=1'],
             [
                 'insertQuarter',
                 'turnCrank',
@@ -52,7 +52,7 @@ describe('statemachine.interpreter.mjs (generic, interactive)', () => {
 
     it('blocks on failing guards and stays in the current state', async () => {
         const out = await run(
-            ['example/gumball.statemachine.crete'],           // balls starts at 0
+            ['example/statemachine/gumball.statemachine.crete'],           // balls starts at 0
             ['insertQuarter', 'turnCrank', 'dispense', 'quit'].join('\n') + '\n',
         );
         expect(out).toContain("blocked — every guard evaluated false in Sold");
@@ -62,7 +62,7 @@ describe('statemachine.interpreter.mjs (generic, interactive)', () => {
 
     it('refuses a model whose root is not a stateMachine', async () => {
         const child = await new Promise<number | null>(done => {
-            const c = spawn(process.execPath, [interpreter, 'example/tv.featuremodel.crete'], { cwd: repo });
+            const c = spawn(process.execPath, [interpreter, 'example/featuremodel/tv.featuremodel.crete'], { cwd: repo });
             c.stdout.resume(); c.stderr.resume();
             c.on('close', code => done(code));
         });

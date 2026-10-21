@@ -104,7 +104,7 @@ Diagnostics without VS Code (`npm run build` first; run from the repository root
 ```bash
 node -e "
 import('crete-transform').then(async ({ loadModel }) => {
-  const { diagnostics } = await loadModel(['example/statemachine.crete'],
+  const { diagnostics } = await loadModel(['example/statemachine/statemachine.crete'],
     [{ package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }]);
   for (const d of diagnostics) console.log(\`\${['','error','warning','info','hint'][d.severity]}:\${d.line} \${d.message}\`);
 });"

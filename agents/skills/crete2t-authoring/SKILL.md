@@ -6,7 +6,7 @@ description: Write or edit a Crete2T model-to-text specification — a *.crete2t
 # Authoring a Crete2T specification
 
 One file, declared templates, read top to bottom — the Acceleo `.mtl` shape. Reference
-implementations, all in `example/`: `sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, byte-for-byte by
+implementations, all in `example/`: `er/sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, byte-for-byte by
 `er-to-sql.test.ts`), `mermaid/er2mermaid.crete2t.hbs` and `mermaid/fm2treeview.crete2t.hbs` (Mermaid
 targets, `mermaid.test.ts`), and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text,
 `sysml.test.ts`). Rationale: `docs/crete2t.md`.
@@ -104,7 +104,7 @@ Templates run with `{ noEscape: true }` — no HTML escaping.
 
 For a target whose lines *are* the structure (Mermaid's indentation-based `treeView-beta`, line-per-column
 output), write one template line per output line and terminate each with `{{newline}}` instead of threading
-`~` through nested tags — see `example/mermaid/fm2treeview.crete2t.hbs`, whose whole recursion is one line.
+`~` through nested tags — see `example/featuremodel/mermaid/fm2treeview.crete2t.hbs`, whose whole recursion is one line.
 
 ## Traps
 
@@ -126,19 +126,19 @@ output), write one template line per output line and terminate each with `{{newl
 ## Check it
 
 ```bash
-npx crete2t example/university.er.crete -t example/sql -o /tmp/out && cat /tmp/out/*.sql
+npx crete2t example/er/university.er.crete -t example/er/sql -o /tmp/out && cat /tmp/out/*.sql
 
 # other targets on the same models (no engine change was needed to add them)
-npx crete2t example/university.er.crete -t example/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
-npx crete2t example/tv.featuremodel.crete -t example/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
-npx crete2t example/tv.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o /tmp/out
+npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o /tmp/out
 cat /tmp/out/Television.sysml
 ```
 
 ## What a projection carries, and what it gives up
 
 A specification renders a model into another notation; it decides which facts survive the trip.
-`example/sysml/fm2sysml.crete2t.hbs` is the pattern to copy for a target whose notation cannot say
+`example/featuremodel/sysml/fm2sysml.crete2t.hbs` is the pattern to copy for a target whose notation cannot say
 everything the model says:
 
 - Project what the target notation has a home for — here the feature tree becomes `part def`s, and modality
@@ -147,7 +147,7 @@ everything the model says:
 - Be explicit about what the notation cannot carry. A part structure says how a product is built, not which
   selections are legal, so the cross-tree clauses survive only as `//` comments — the *enforcement* of
   `requires` / `excludes` is not the transformation's job. Behaviour over a model is what an interpreter
-  adds (see the interpreter skills); the browser feature configurator (`example/app/`) is the running
+  adds (see the interpreter skills); the browser feature configurator (`example/statemachine/app/`) is the running
   example of that split — an interpreter target alongside, and independent of, this one.
 - A recursive target that indents its output threads a hash parameter down the partial calls and re-passes it
   at each level (`{{> partDecl this indent=(concat ../indent "    ")}}`) — an ancestor partial's hash is not

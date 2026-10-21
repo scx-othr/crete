@@ -15,7 +15,7 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  * The expected listing is the output of a previously published class-diagram tool for this
  * example; the comparison ignores whitespace (per-line trailing blanks and blank lines),
  * while the generated file itself is asserted byte for byte against the tracked
- * `example/generated/SHOP.puml`, which is written with clean whitespace throughout.
+ * `example/generated/shop.puml`, which is written with clean whitespace throughout.
  *
  * What the mapping states:
  *  - only `class`es become blocks (interfaces and enums are not drawn);
@@ -27,12 +27,12 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 async function render(): Promise<Map<string, string>> {
     const [, , model] = await loadCreteModel(
         [
-            resolve(example, 'classmodel.crete'),
-            resolve(example, 'classmodel.types.crete'),
-            resolve(example, 'shop.classmodel.crete'),
+            resolve(example, 'classmodel', 'classmodel.crete'),
+            resolve(example, 'classmodel', 'classmodel.types.crete'),
+            resolve(example, 'classmodel', 'shop.classmodel.crete'),
         ],
         [{ package: 'crete.core', resource: kernelPath }]);
-    const { entry, partials } = loadTemplates(resolve(example, 'plantuml', 'class2puml.crete2t.hbs'));
+    const { entry, partials } = loadTemplates(resolve(example, 'classmodel', 'plantuml', 'class2puml.crete2t.hbs'));
     return generate(model, { entry, partials });
 }
 
@@ -79,25 +79,25 @@ Shop "1" -- "-1" Article : offersArticles >
 @enduml`;
 
 describe('classmodel → PlantUML (class2puml)', () => {
-    it('renders the shop model as a single SHOP.puml', async () => {
+    it('renders the shop model as a single shop.puml', async () => {
         const out = await render();
-        expect([...out.keys()]).toEqual(['SHOP.puml']);
+        expect([...out.keys()]).toEqual(['shop.puml']);
     });
 
     it('matches the reference tool output modulo whitespace', async () => {
         const out = await render();
-        expect(normalize(out.get('SHOP.puml')!)).toEqual(normalize(EXPECTED_REFERENCE_TOOL));
+        expect(normalize(out.get('shop.puml')!)).toEqual(normalize(EXPECTED_REFERENCE_TOOL));
     });
 
-    it('matches the tracked example/generated/SHOP.puml byte for byte', async () => {
+    it('matches the tracked example/generated/shop.puml byte for byte', async () => {
         const out = await render();
-        const tracked = readFileSync(resolve(example, 'generated', 'SHOP.puml'), 'utf8');
-        expect(out.get('SHOP.puml')).toBe(tracked);
+        const tracked = readFileSync(resolve(example, 'classmodel', 'plantuml', 'out', 'shop.puml'), 'utf8');
+        expect(out.get('shop.puml')).toBe(tracked);
     });
 
     it('emits clean whitespace: no trailing blanks, no tabs', async () => {
         const out = await render();
-        const content = out.get('SHOP.puml')!;
+        const content = out.get('shop.puml')!;
         expect(content).not.toMatch(/[ \t]+$/m);
         expect(content).not.toContain('\t');
     });

@@ -5,7 +5,21 @@ package moprocoeval {
     primitive Integer
     
     package shop {
-        class Shop {
+        interface CustomerRepository {
+            public abstract findCustomer(email : String) : Customer {
+                spec "Return the customer matching the provided email address."
+            }
+        }
+
+        interface ArticleRepository {
+            public abstract findArticle(ean : String) : Article {
+                spec "Return the article matching the provided ean."
+            }
+        }
+
+        enum OrderStatus { PENDING, SHIPPING, COMPLETED }
+
+        class Shop implements CustomerRepository, ArticleRepository {
             public registerCustomer(customer : Customer) : Boolean {
                 spec "If a customer with the same email already exists, do not add and return false.
                     Otherwise add the customer and return true."
@@ -35,6 +49,8 @@ package moprocoeval {
 
         class Order {
             public orderID : String
+            public status : OrderStatus
+            public / totalPrice : Decimal
 
             public Order() {
                 spec "Create a new order and generate a random UUID for its ID."
@@ -42,9 +58,6 @@ package moprocoeval {
             public addItem(item : OrderItem) : Boolean {
                 spec "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
                     Otherwise, add the order item to the current order."
-            }
-            public totalPrice() : Decimal {
-                spec "Return the sum of the products of prices and quantity of all referenced order items."
             }
         }
 
@@ -57,6 +70,9 @@ package moprocoeval {
             public Article(ean : String, name : String, price : Decimal) {
                 spec "Create a new article from the provided EAN, name, and price.
                     The provided ean must be a fully qualified EAN code according to the official definition."
+            }
+            private static validateEan(ean : String) : Boolean {
+                spec "return whether the provided EAN is fully qualified EAN code according to the official definition."
             }
         }
 

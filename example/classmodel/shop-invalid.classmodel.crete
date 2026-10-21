@@ -1,0 +1,41 @@
+// An intentionally INVALID instance of `classmodel.crete` — a shop-derived class model with
+// validation problems. Used by `packages/language/test/invalid-corpus.test.ts` to pin instance-level
+// diagnostics. Excluded from the valid corpus and from every metric.
+//
+// Problems (see the test): instantiation of the abstract concept `type`, a pair of mutually
+// exclusive visibility flags, a child of a disallowed type (`literal` inside a class), a duplicate
+// class name, and mutually exclusive aggregation flags on an association end.
+
+import crete.classmodel.* from "classmodel.crete"
+import crete.classmodel.types.* from "classmodel.types.crete"
+
+@public package invalid {
+    @public package shop {
+
+        // Problem 1: `type` is abstract and cannot be instantiated.
+        type Phantom
+
+        @public class Widget {
+            // Problem 2: `public` and `private` exclude each other.
+            @public @private property sneaky :ofType String
+
+            // Problem 3: a class does not allow children of type `literal` (only an enum does).
+            literal SOMETHING
+        }
+
+        // Problem 4: duplicate name in the same package scope.
+        @public class Widget {
+            @public property other :ofType String
+        }
+
+        @public class Holder {
+            @public property held :ofType Widget
+        }
+
+        @public association joined {
+            @public end left :ofType Widget { multiplicity { lower = 1 upper = 1 } }
+            // Problem 5: `shared` and `composite` exclude each other.
+            @public @shared @composite end right :ofType Holder { multiplicity { lower = 0 upper = 1 } }
+        }
+    }
+}

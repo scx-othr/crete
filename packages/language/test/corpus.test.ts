@@ -16,9 +16,20 @@ const exampleDir = resolve(here, '../../../example');
  * one of the example files: nothing in `example/` may reach it by path, so this suite is also the
  * regression net for the built-in mechanism itself.
  */
+/** All `*.crete` files under `example/`, relative paths, grouped-language layout. */
+function walkCrete(dir: string, prefix = ''): string[] {
+    const out: string[] = [];
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) out.push(...walkCrete(resolve(dir, e.name), prefix + e.name + '/'));
+        // `*-invalid.crete` files are deliberately broken copies tested in `invalid-corpus.test.ts`.
+        else if (e.name.endsWith('.crete') && !e.name.includes('-invalid.')) out.push(prefix + e.name);
+    }
+    return out;
+}
+
 async function buildCorpus() {
     const { shared, Crete } = createCreteServices({ ...NodeFileSystem });
-    const files = readdirSync(exampleDir).filter(f => f.endsWith('.crete')).sort();
+    const files = walkCrete(exampleDir).sort();
     const uris = files.map(f => URI.file(resolve(exampleDir, f)));
     await Crete.crete.builtinRegistry.register([{ package: 'crete.core', resource: URI.file(KERNEL_PATH) }]);
     const docs = await Promise.all(uris.map(u => shared.workspace.LangiumDocumentFactory.fromUri(u)));
@@ -30,10 +41,10 @@ describe('example corpus (regression)', () => {
     it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
         expect(files).toHaveLength(15);
-        expect(files).not.toContain('crete.crete');
+        expect(files.some(f => f.endsWith('/crete.crete') || f === 'crete.crete')).toBe(false);
         // `crete2.crete` is in the corpus on purpose: a *custom* kernel, validated here like every
         // other file — the built-in `crete.crete` is special only through the registry below.
-        expect(files).toContain('crete2.crete');
+        expect(files).toContain('crete2/crete2.crete');
     });
 
     it('parses every example file with no parser or lexer errors', async () => {
@@ -52,13 +63,13 @@ describe('example corpus (regression)', () => {
         expect(unresolved).toEqual([]);
     });
 
-    it('reports no errors and exactly the one expected @weak warning', async () => {
+    it('reports no errors and no warnings', async () => {
         const { docs } = await buildCorpus();
         const all = docs.flatMap(d => d.diagnostics ?? []);
         const errors = all.filter(d => d.severity === 1);
         const warnings = all.filter(d => d.severity === 2);
         expect(errors).toEqual([]);
-        expect(warnings).toHaveLength(1);
+        expect(warnings).toHaveLength(0);
     });
 
     // 667 = the fifteen example files (incl. the feature-modelling files written for the tool paper:

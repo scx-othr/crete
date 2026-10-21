@@ -7,8 +7,8 @@ import { run } from '../src/cli.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../../../example');
-const model = resolve(example, 'university.er.crete');
-const templates = resolve(example, 'sql');
+const model = resolve(example, 'er', 'university.er.crete');
+const templates = resolve(example, 'er', 'sql');
 const kernel = `crete.core=${resolve(here, '../../language/builtins/crete.crete')}`;
 
 const EXPECTED = [

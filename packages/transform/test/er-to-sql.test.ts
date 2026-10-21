@@ -27,12 +27,12 @@ CREATE TABLE Enrolment (since varchar(255), FOREIGN KEY(Student_matNo) REFERENCE
 describe('ER → SQL (Acceleo benchmark)', () => {
     it('emits exactly the expected university.sql', async () => {
         const [, model] = await loadCreteModel(
-            [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
+            [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
 
         expect(model.name).toBe('university');
 
-        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs'));
+        const { entry, partials } = loadTemplates(resolve(example, 'er', 'sql', 'er2sql.crete2t.hbs'));
         const files = generate(model, { entry, partials });
 
         expect([...files.keys()]).toEqual(['university.sql']);
@@ -41,9 +41,9 @@ describe('ER → SQL (Acceleo benchmark)', () => {
 
     it('renders every table on its own line', async () => {
         const [, model] = await loadCreteModel(
-            [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')],
+            [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'sql', 'er2sql.crete2t.hbs'));
+        const { entry, partials } = loadTemplates(resolve(example, 'er', 'sql', 'er2sql.crete2t.hbs'));
         const sql = generate(model, { entry, partials }).get('university.sql')!;
         const lines = sql.trim().split('\n');
         expect(lines).toHaveLength(4);

@@ -1,0 +1,22 @@
+er model university {
+    entity Course {
+        key attribute name
+        attribute faculty
+    }
+    entity Student {
+        key attribute matNo : integer
+        attribute name
+        attribute address {
+            attribute street
+            attribute zip : integer
+            attribute city
+        }
+    }
+    entity University {
+        key attribute name
+    }
+    relationship Enrolment connects many University to many Student {
+        attribute since : varchar
+    }
+    relationship Offering connects many Course to one University
+}

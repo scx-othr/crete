@@ -13,7 +13,7 @@ const kernel = { package: 'crete.core', resource: resolve(here, '../../language/
 describe('Crete2T validation gate', () => {
     it('loadCreteModel accepts a valid model', async () => {
         const artifacts = await loadCreteModel(
-            [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')], [kernel]);
+            [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')], [kernel]);
         expect(artifacts.map(a => a.name)).toContain('university');
     });
 
@@ -37,7 +37,7 @@ describe('Crete2T validation gate', () => {
 
     it('generate requires a validated model (a raw, unvalidated artifact is rejected)', async () => {
         const { artifacts } = await loadModel(
-            [resolve(example, 'er.crete'), resolve(example, 'university.er.crete')], [kernel]);
+            [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')], [kernel]);
         // Detach the model from its document's validation results by asking for validation on an
         // artifact whose document has none: simulate via a fresh artifact with no document tree.
         const orphan = { name: 'orphan', $type: 'Artifact' } as never;

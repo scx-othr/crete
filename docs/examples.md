@@ -1,19 +1,21 @@
 # Worked examples and output artifacts
 
-Crete2T is best understood through the artifacts it produces. The corpus in [`../example`](../example)
-renders three kinds of model — the ER *university* schema, the two feature models *television* and
-*coffee-machine*, and the *shop* class model — through five specifications to four target notations
-(DDL, Mermaid, SysML v2, PlantUML). The
-generated files under [`../example/generated`](../example/generated) are **tracked in git**, so the outputs
-can be read without running the toolchain; the byte-for-byte tests in `packages/transform/test/` are what
-keep them honest.
+Crete2T is best understood through the artifacts it produces. The corpus in [`../example`](../example) is grouped by language: `example/er/`,
+`example/featuremodel/`, `example/classmodel/`, `example/statemachine/`, `example/usecasemodel/`,
+`example/crete2/`. Each language directory holds its metamodels and models; transformations live in a
+subdirectory per target (`example/er/sql/`, `example/classmodel/plantuml/`, …) with their generated
+output tracked under `out/` beside the specification, and previously published reference results under
+`reference/`. The corpus renders three kinds of model through five specifications to four target
+notations (DDL, Mermaid, SysML v2, PlantUML); the tracked outputs can be read without running the
+toolchain, and the byte-for-byte tests in `packages/transform/test/` keep them honest.
 
 ## The corpus
 
-`example/` holds fifteen `.crete` files plus the interpreters and specifications. Each language comes
-with a model written against it; these are sample files to read and edit, not a runtime library — the
-kernel that types them all lives in `packages/language/builtins/crete.crete`, and every file here
-reaches it with a path-less `import crete.core`.
+`example/` holds fifteen `.crete` files plus the interpreters and specifications, grouped by language
+into the directories above. Each language comes with a model written against it; these are sample
+files to read and edit, not a runtime library — the kernel that types them all lives in
+`packages/language/builtins/crete.crete`, and every file here reaches it with a path-less
+`import crete.core`.
 
 | File | Ontological level | Role |
 |---|---|---|
@@ -33,6 +35,15 @@ reaches it with a path-less `import crete.core`.
 | `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example |
 | `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
 
+### Invalid copies
+
+Three deliberately broken copies live beside the valid files — `featuremodel/featuremodel-invalid.crete`
+(metamodel level: reserved feature name, constraint without body, constraint without message, a child
+of a disallowed type, an extension of a final concept), `featuremodel/tv-invalid.featuremodel.crete`
+and `classmodel/shop-invalid.classmodel.crete` (instance level: constraint violation, requires-cycle,
+unnamed instance, duplicate names, mutually exclusive flags). `invalid-corpus.test.ts` pins their exact
+diagnostics; the valid-corpus regression and every count in the tool paper exclude `*-invalid.crete`.
+
 ### Interpreters
 
 A template produces text; an interpreter produces *behaviour*. Two ship with the corpus, and both
@@ -43,8 +54,8 @@ dynamics the metamodel deliberately leaves open:
   current state and the declared variables, you enter a trigger event with optional arguments
   (`turnCrank`, `refill 5`), and the machine fires the first matching transition whose guard holds —
   or reports the refusal and stays put. Nothing about the gumball machine is hardcoded; the model
-  file is the only input: `node example/statemachine.interpreter.mjs example/gumball.statemachine.crete --balls=2`
-- `app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
+  file is the only input: `node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=2`
+- `statemachine/app/fmconfigurator.html` is a browser-resident feature configurator; its interaction model and
   how it is checked are described under *Three targets, four specifications* below.
 
 ---
@@ -53,12 +64,12 @@ dynamics the metamodel deliberately leaves open:
 
 The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:
 
-- `er.crete` — the entity–relationship language, with the Acceleo `[query]`s as Crete `query` operations
+- `er/er.crete` — the entity–relationship language, with the Acceleo `[query]`s as Crete `query` operations
   (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, … — nine in
   all, the ninth being `diagramType`, added for the Mermaid target) and with `key` / `many` as **flags**
   rather than boolean attributes;
-- `university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
-- `sql/er2sql.crete2t.hbs` — one specification: thirteen declared templates, recursive partials with a
+- `er/university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
+- `er/sql/er2sql.crete2t.hbs` — one specification: thirteen declared templates, recursive partials with a
   threaded `prefix`, multi-file output.
 
 `packages/transform/test/er-to-sql.test.ts` asserts the generated `university.sql` **byte-for-byte**. It
@@ -71,29 +82,30 @@ For reference, the original Acceleo template is shared under `er/sql/reference/g
 
 The corpus renders the same models to four target notations, and adding them changed neither the engine,
 the CLI, nor the editor action. The **output artifact** column names the file each specification produces
-from its model; every one is tracked under [`../example/generated`](../example/generated).
+from its model; every one is tracked under its target's `out/` directory.
 
 | Specification | Model | Output artifact | Target | What the projection costs |
 |---|---|---|---|---|
-| `sql/er2sql.crete2t.hbs` | `university.er.crete` | [`university.sql`](../example/generated/university.sql) | DDL | nothing lost; the language was written for it |
-| `mermaid/er2mermaid.crete2t.hbs` | `university.er.crete` | [`university.mmd`](../example/generated/university.mmd) | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
-| `mermaid/fm2treeview.crete2t.hbs` | `tv.featuremodel.crete` | [`Television.mmd`](../example/generated/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
-| `sysml/fm2sysml.crete2t.hbs` | `tv.featuremodel.crete`, `coffee.featuremodel.crete` | [`Television.sysml`](../example/generated/Television.sysml), [`CoffeeMachineModel.sysml`](../example/generated/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
-| `plantuml/class2puml.crete2t.hbs` | `shop.classmodel.crete` | [`SHOP.puml`](../example/generated/SHOP.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
+| `er/sql/er2sql.crete2t.hbs` | `er/university.er.crete` | [`university.sql`](../example/er/sql/out/university.sql) | DDL | nothing lost; the language was written for it |
+| `er/mermaid/er2mermaid.crete2t.hbs` | `er/university.er.crete` | [`university.mmd`](../example/er/mermaid/out/university.mmd) | Mermaid `erDiagram` | ignores `isTableRelationship` (a diagram has no use for relational decomposition) and appends a relationship's attributes to the edge label; cannot show optionality, because the ER language records only `many` |
+| `featuremodel/mermaid/fm2treeview.crete2t.hbs` | `featuremodel/tv.featuremodel.crete` | [`Television.mmd`](../example/featuremodel/mermaid/out/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
+| `featuremodel/sysml/fm2sysml.crete2t.hbs` | `featuremodel/tv.featuremodel.crete`, `featuremodel/coffee.featuremodel.crete` | [`Television.sysml`](../example/featuremodel/sysml/out/Television.sysml), [`CoffeeMachineModel.sysml`](../example/featuremodel/sysml/out/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
+| `classmodel/plantuml/class2puml.crete2t.hbs` | `classmodel/shop.classmodel.crete` | [`shop.puml`](../example/classmodel/plantuml/out/shop.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
 
-The expected PlantUML listing is the output of a previously published class-diagram tool for this example
-(reference withheld while the companion paper is in double-blind review); the transform suite compares
-`SHOP.puml` to it line by line modulo whitespace, and asserts the tracked file itself byte for byte.
+The expected PlantUML listing is the output of a previously published class-diagram tool for this
+example (`example/classmodel/plantuml/reference/Shop.puml`; reference withheld while the companion
+paper is in double-blind review); the transform suite compares `shop.puml` to it line by line modulo
+whitespace, and asserts the tracked file itself byte for byte.
 
 The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
 product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
 mapping, so the specification projects the clauses as comments (`sysmlClause`) and their enforcement is
-the province of the **feature configurator** ([`../example/app`](../example/app)), which interprets
+the province of the **feature configurator** ([`../example/statemachine/app`](../example/statemachine/app)), which interprets
 `requires` / `excludes` live while a user configures. Generation and interpretation are the two ways to
 fill a gap the language leaves open — two independent targets of the same source, the first filling it by
 *transformation*, the second by *interpretation*:
 
-- one self-contained page, `example/app/fmconfigurator.html` (`node example/app/build.mjs` rebuilds it);
+- one self-contained page, `example/statemachine/app/fmconfigurator.html` (`node example/statemachine/app/build.mjs` rebuilds it);
 - the UI is minimal and upload-only: a `*.featuremodel.crete` file arrives through the file input, and the
   page offers validation and selection — no bundled models, no per-model file is ever generated;
 - the page parses and validates with the real Crete services, kernel embedded and registered as the
@@ -109,17 +121,17 @@ select `uhdp`, attempt `hd` (refused — `uhdp excludes hd`), attempt to clear `
 
 ## Regenerating the artifacts
 
-The files under `example/generated/` are committed so reviewers can read them; regenerate them from the
+The outputs under each target's `out/` directory are committed so reviewers can read them; regenerate them from the
 repository root (after `npm install && npm run langium:generate && npm run build`):
 
 ```bash
-node packages/transform/bin/crete2t.mjs example/university.er.crete     -t example/sql/er2sql.crete2t.hbs          -o example/generated
-node packages/transform/bin/crete2t.mjs example/university.er.crete     -t example/mermaid/er2mermaid.crete2t.hbs  -o example/generated
-node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/mermaid/fm2treeview.crete2t.hbs -o example/generated
-node packages/transform/bin/crete2t.mjs example/tv.featuremodel.crete   -t example/sysml/fm2sysml.crete2t.hbs      -o example/generated
-node packages/transform/bin/crete2t.mjs example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs    -o example/generated
-node packages/transform/bin/crete2t.mjs example/shop.classmodel.crete      -t example/plantuml/class2puml.crete2t.hbs -o example/generated
-node example/app/build.mjs                                                                                              # the configurator page
+node packages/transform/bin/crete2t.mjs example/er/university.er.crete         -t example/er/sql/er2sql.crete2t.hbs                 -o example/er/sql/out
+node packages/transform/bin/crete2t.mjs example/er/university.er.crete         -t example/er/mermaid/er2mermaid.crete2t.hbs         -o example/er/mermaid/out
+node packages/transform/bin/crete2t.mjs example/featuremodel/tv.featuremodel.crete     -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o example/featuremodel/mermaid/out
+node packages/transform/bin/crete2t.mjs example/featuremodel/tv.featuremodel.crete     -t example/featuremodel/sysml/fm2sysml.crete2t.hbs     -o example/featuremodel/sysml/out
+node packages/transform/bin/crete2t.mjs example/featuremodel/coffee.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs     -o example/featuremodel/sysml/out
+node packages/transform/bin/crete2t.mjs example/classmodel/shop.classmodel.crete       -t example/classmodel/plantuml/class2puml.crete2t.hbs  -o example/classmodel/plantuml/out
+node example/statemachine/app/build.mjs                                                                                                       # the configurator page
 ```
 
 See [Crete2T](crete2t.md) for the engine, the adapter, and the `{{#file}}` multi-file model behind these.
