@@ -54,12 +54,12 @@ Flags are *stereotypes with declared relationships* — the checks interpret the
 | `named` | An instance of a `@named` concept has no name | *Instance of named concept C must have a name.* |
 | `unnamed` | An instance of an `@unnamed` concept has a name | *Instance x of unnamed concept C must not have a name.* |
 | `uniqueNameInScope` | Two sibling artifacts share a name | *Duplicate name x in parent scope* |
-| `reservedFeatureName` | A metamodel declares a feature (`attribute`/`flag`/`clause`/`reference` on a concept) whose name is reserved by the object adapter (`ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`) | *"x" is a reserved name: every artifact already exposes "x" through the object adapter…* |
+| `reservedFeatureName` | A metamodel declares a feature (`attribute`/`flag`/`clause`/`reference` on a concept) whose name is reserved by the semantic adapter (`ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`) | *"x" is a reserved name: every artifact already exposes "x" through the semantic adapter…* |
 
 Exemption for `reservedFeatureName`: plain model instances (an ER `attribute name` inside an entity is a
 domain element, not a feature declaration). The kernel needs no exemption — the top-level permission flag
 is `@rootable`, so `a.root` has no flag to shadow, and one rule binds the built-in kernel, the custom
-`example/crete2.crete`, and every authored language alike.
+`example/crete2/crete2.crete`, and every authored language alike.
 
 ## 5. Containment (`child`)
 

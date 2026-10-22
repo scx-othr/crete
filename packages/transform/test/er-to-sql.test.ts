@@ -11,12 +11,12 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 
 /**
  * The university instance of the ER→SQL benchmark rendered to a single `university.sql` (the
- * previously published reference output sits in `example/benchmark/`). This is the acceptance test
+ * reference output sits in `example/er/sql/reference/`). This is the acceptance test
  * for the whole Crete2T pipeline — it exercises, end to
  * end: containment navigation (`childrenOf`), callable queries on the adapter (`this.hasKey`,
  * `this.sqlType`, `this.oppositeEntities`, …), recursive partials with a threaded `prefix`
  * argument, nested attributes, many-to-many relationship tables, multi-file output via `{{#file}}`,
- * and a single-file template specification (`example/sql/er2sql.crete2t.hbs`, one `{{#template}}` block
+ * and a single-file template specification (`example/er/sql/er2sql.crete2t.hbs`, one `{{#template}}` block
  * per declaration) — so the byte-for-byte assertion pins the whitespace rules of a specification too.
  */
 const EXPECTED_SQL = `CREATE TABLE University (name varchar(255) NOT NULL, PRIMARY KEY(name));

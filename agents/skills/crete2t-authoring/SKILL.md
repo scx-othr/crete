@@ -147,7 +147,7 @@ everything the model says:
 - Be explicit about what the notation cannot carry. A part structure says how a product is built, not which
   selections are legal, so the cross-tree clauses survive only as `//` comments — the *enforcement* of
   `requires` / `excludes` is not the transformation's job. Behaviour over a model is what an interpreter
-  adds (see the interpreter skills); the browser feature configurator (`example/statemachine/app/`) is the running
+  adds (see the interpreter skills); the browser feature configurator (`example/featuremodel/app/`) is the running
   example of that split — an interpreter target alongside, and independent of, this one.
 - A recursive target that indents its output threads a hash parameter down the partial calls and re-passes it
   at each level (`{{> partDecl this indent=(concat ../indent "    ")}}`) — an ancestor partial's hash is not

@@ -5,12 +5,13 @@
  * the CLI — which read from disk and therefore cannot load in a browser. This entry exports
  * everything that never touches the file system: the pure `generate` pipeline, the specification
  * splitter (feed it a source string), and the diagnostics readers. It is what an embedder runs
- * when the model arrives by upload and the output leaves by download — see `example/app/`, the
- * browser workbench of the tool paper, which renders its SysML v2 pane through these exports.
+ * when the model arrives by upload and the output leaves by download — see `example/featuremodel/app/`,
+ * the browser feature configurator of the tool paper, which parses and validates uploaded models
+ * through these exports.
  *
  * Note that `templates.js`'s disk loaders are still *linked* when bundling this module (the
  * ES module graph imports the file); they are never *called* from here. Browser bundles alias
- * `node:fs` away — see `example/app/build.mjs`.
+ * `node:fs` away — see `example/featuremodel/app/build.mjs`.
  */
 export { generate, type GenerateOptions } from './generate.js';
 export { OutputSink } from './output.js';

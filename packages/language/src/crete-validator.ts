@@ -125,7 +125,7 @@ export class CreteValidator {
     reservedFeatureName(artifact: Artifact, accept: ValidationAcceptor): void {
         // No exemption for the kernel: it declares the top-level-permission flag `@rootable`, not a
         // feature named `root`, so one and the same rule binds kernel, custom kernels such as
-        // `example/crete2.crete`, and every authored language.
+        // `example/crete2/crete2.crete`, and every authored language.
         // Only *metamodel feature declarations*: a flag/attribute/clause/reference that is a child of a
         // `concept`. Model instances are exempt --- an ER `attribute name` inside an `entity` is a domain
         // element whose identifier happens to be "name", not a custom feature that would be shadowed.
@@ -136,7 +136,7 @@ export class CreteValidator {
         const featureName = artifact.name;
         if (featureName && RESERVED_FEATURE_NAMES.includes(featureName)) {
             accept('error',
-                `"${featureName}" is a reserved name: every artifact already exposes "${featureName}" through the object adapter, which shadows a feature of the same name. Choose another name for this ${concept.name}.`,
+                `"${featureName}" is a reserved name: every artifact already exposes "${featureName}" through the semantic adapter, which shadows a feature of the same name. Choose another name for this ${concept.name}.`,
                 { node: artifact, property: 'name' });
         }
     }

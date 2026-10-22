@@ -9,13 +9,14 @@ const example = resolve(here, '../../../example');
 const kernelPath = resolve(here, '../../language/builtins/crete.crete');
 
 /**
- * The class-model → PlantUML target (`example/plantuml/class2puml.crete2t.hbs`): the shop
+ * The class-model → PlantUML target (`example/classmodel/plantuml/class2puml.crete2t.hbs`): the shop
  * instance of the class-modeling corpus rendered as a PlantUML class diagram.
  *
- * The expected listing is the output of a previously published class-diagram tool for this
- * example; the comparison ignores whitespace (per-line trailing blanks and blank lines),
+ * The expected listing is a reference artifact for this example
+ * (`example/classmodel/plantuml/reference/Shop.puml`); the comparison ignores whitespace (per-line
+ * trailing blanks and blank lines),
  * while the generated file itself is asserted byte for byte against the tracked
- * `example/generated/shop.puml`, which is written with clean whitespace throughout.
+ * `example/classmodel/plantuml/out/shop.puml`, which is written with clean whitespace throughout.
  *
  * What the mapping states:
  *  - only `class`es become blocks (interfaces and enums are not drawn);
@@ -89,7 +90,7 @@ describe('classmodel → PlantUML (class2puml)', () => {
         expect(normalize(out.get('shop.puml')!)).toEqual(normalize(EXPECTED_REFERENCE_TOOL));
     });
 
-    it('matches the tracked example/generated/shop.puml byte for byte', async () => {
+    it('matches the tracked example/classmodel/plantuml/out/shop.puml byte for byte', async () => {
         const out = await render();
         const tracked = readFileSync(resolve(example, 'classmodel', 'plantuml', 'out', 'shop.puml'), 'utf8');
         expect(out.get('shop.puml')).toBe(tracked);

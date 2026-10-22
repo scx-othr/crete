@@ -11,13 +11,13 @@ Requires a built workspace — `npm install && npm run langium:generate && npm r
 ## Command line
 
 ```bash
-npx crete2t example/er/university.er.crete -t example/er/sql -o example/sql/out
+npx crete2t example/er/university.er.crete -t example/er/sql/er2sql.crete2t.hbs -o example/er/sql/out
 
 # the other targets in the corpus, on the same models
-npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o example/mermaid/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o example/mermaid/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o example/generated
-npx crete2t example/coffee.featuremodel.crete -t example/sysml/fm2sysml.crete2t.hbs -o example/generated
+npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o example/er/mermaid/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o example/featuremodel/mermaid/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o example/featuremodel/sysml/out
+npx crete2t example/featuremodel/coffee.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o example/featuremodel/sysml/out
 ```
 
 The SysML target renders a feature model to a `.sysml` file of `part def`s. Which specification fits which
@@ -71,9 +71,9 @@ Problems go to the **Crete2T** output channel (full text) and the notification (
 ```js
 import { loadCreteModel, loadTemplates, generate } from 'crete-transform';
 
-const [model] = await loadCreteModel(['example/university.er.crete'],
+const [model] = await loadCreteModel(['example/er/university.er.crete'],
     [{ package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }]);
-const { entry, partials } = loadTemplates('example/sql');       // file or directory
+const { entry, partials } = loadTemplates('example/er/sql');    // file or directory
 const files = generate(model, { entry, partials });              // Map<path, content> — nothing written
 ```
 
@@ -94,7 +94,7 @@ const { artifacts, diagnostics } = await loadModel(files, builtins);   // {uri, 
 | `Duplicate output file: <path>` | two `{{#file}}` blocks render the same name (usually a loop bug); `--overwrite` makes the last one win |
 | `warning: no output files produced` | the specification has no `{{#file}}` in the entry path — check the entry template name |
 | `Could not resolve reference to Artifact named 'ofType'` | pre-`:` syntax in the model or metamodel — clauses use `:ofType` |
-| `"name" is a reserved name` (validation error, generation refused) | the metamodel declares a `flag`/`attribute`/`clause`/`reference` named `ast`/`name`/`concept`/`children`/`parent`/`root`/`toString` — the object adapter reserves these; rename the feature |
+| `"name" is a reserved name` (validation error, generation refused) | the metamodel declares a `flag`/`attribute`/`clause`/`reference` named `ast`/`name`/`concept`/`children`/`parent`/`root`/`toString` — the semantic adapter reserves these; rename the feature |
 | `Cannot find module 'crete-transform'` / `'crete-language'` | `npm run build` first; run from a directory where the workspace's `node_modules` resolves |
 | `Missing helper: <name>` | a query was called as `{{ q x }}` — write `{{ x.q }}` |
 

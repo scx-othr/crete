@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A generic interpreter for the Crete state-machine language (`example/statemachine.crete`).
+ * A generic interpreter for the Crete state-machine language (`example/statemachine/statemachine.crete`).
  *
  * Nothing here knows the gumball machine or any other concrete model: the script takes the path
  * of a `.statemachine.crete` model, validates it, and then runs it interactively. Each step
@@ -26,7 +26,7 @@
  *     to guard, action, entry and exit scripts of that step;
  *   - an action with only a `spec` prints the spec and executes nothing.
  *
- * Usage:  node example/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
+ * Usage:  node example/statemachine/interpreter/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
  * Commands at the prompt: an event name with optional arguments, `help`, or `quit`.
  */
 import { artifactProxy, runBody } from 'crete-language';

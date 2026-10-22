@@ -1,7 +1,7 @@
 /**
  * Browser stand-in for `node:vm`, aliased in by `../build.mjs`.
  *
- * The object adapter runs model-authored `{{ … }}` bodies through `node:vm` in Node: an isolated
+ * The semantic adapter runs model-authored `{{ … }}` bodies through `node:vm` in Node: an isolated
  * context with no host globals and a 500 ms wall-clock budget per body. A browser has no `node:vm`,
  * so this shim keeps the first property — the body sees an empty world apart from `self` and the
  * query parameters — and gives up the second: a `Function`-compiled body cannot be interrupted, so

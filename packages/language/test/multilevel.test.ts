@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeServices, build, registerKernel, diagnostics } from './helper.js';
 
-// A compact, statechart-flavoured three-level chain inspired by example/statemachine.crete:
+// A compact, statechart-flavoured three-level chain inspired by example/statemachine/statemachine.crete:
 //   L2 = the `crete.core` kernel (built in)
 //   L1 = a state-machine metamodel `sm`
 //   L0 = a concrete machine written in `sm`

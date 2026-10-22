@@ -3,7 +3,7 @@ import crete.core
 // An entity–relationship modeling language, faithful to the classic ER→SQL
 // Acceleo benchmark. The six Acceleo `[query]` operations are modeled here as
 // Crete `query` concepts (operations on their concept), with JavaScript bodies —
-// the Crete2T engine exposes them as callables on the object adapter.
+// the Crete2T engine exposes them as callables on the semantic adapter.
 
 core.package crete {
     core.package er {

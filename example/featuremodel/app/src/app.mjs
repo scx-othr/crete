@@ -3,14 +3,15 @@
  *
  * This is the dynamic-interpretation half of the tool paper's running example. The SysML v2
  * export of the same model is a separate target: run the standalone transformation
- * (`npx crete2t <model> -t example/sysml/fm2sysml.crete2t.hbs`). What lives here is only the
+ * (`npx crete2t <model> -t example/featuremodel/sysml/fm2sysml.crete2t.hbs`). What lives here is only the
  * configuration dialog:
  *
  *   1. the uploaded text is parsed by the real Crete services (Langium, in the browser, with
  *      the kernel registered from an embedded copy — the same built-in-registry mechanism the
  *      VS Code extension uses), together with the metamodel files it imports,
  *   2. validation runs — including the metamodel's own `constraint` bodies, through the same
- *      object adapter that serves the validator, the templates, and `example/gumball.interpreter.mjs`
+ *      semantic adapter that serves the validator, the templates, and
+ *      `example/statemachine/interpreter/statemachine.interpreter.mjs`
  *      (in the browser `node:vm` is replaced by a `Function`-based shim; see `vm-shim.mjs`),
  *   3. the configuration tree is built from the *model* through the adapter: the feature list,
  *      the modality of each feature, and its `requires` / `excludes` clauses are read, not baked in,
@@ -80,7 +81,7 @@ async function loadFiles(files, mainName) {
 }
 
 // ---------------------------------------------------------------------------
-// model reading — through the object adapter, never by re-parsing the text
+// model reading — through the semantic adapter, never by re-parsing the text
 // ---------------------------------------------------------------------------
 
 /** One feature as the configurator sees it: structure and clauses read through the adapter. */

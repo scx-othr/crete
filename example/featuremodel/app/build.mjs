@@ -1,7 +1,7 @@
 /**
  * Build the Crete feature configurator into a single self-contained HTML file.
  *
- *   node example/app/build.mjs          # → example/app/fmconfigurator.html
+ *   node example/featuremodel/app/build.mjs   # → example/featuremodel/app/fmconfigurator.html
  *
  * esbuild bundles `src/app.mjs` — the real `crete-language` services from `packages/` — for the
  * browser, with three small shims aliased in (`node:vm`, `path`, `node:fs`; see the files in
@@ -16,14 +16,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const example = resolve(here, '..');
+const lang = join(here, '..', 'featuremodel.crete');   // the metamodel the configurator embeds
+const kernel = resolve(here, '../../../packages/language/builtins/crete.crete');
 const src = join(here, 'src');
 
 const read = p => readFileSync(p, 'utf8');
 
 const embeds = {
-    'crete.crete': read(resolve(example, '../packages/language/builtins/crete.crete')),
-    'featuremodel.crete': read(join(example, 'featuremodel.crete'))
+    'crete.crete': read(kernel),
+    'featuremodel.crete': read(lang)
 };
 
 const embedsPlugin = {

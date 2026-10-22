@@ -1,6 +1,6 @@
 ---
 name: crete-metamodel-authoring
-description: Write or edit a Crete metamodel — a language at ontological level 1, such as example/statemachine.crete or example/er.crete. Covers declaring concepts, flags, attributes, children, clauses, references, queries and constraints against the crete.core kernel. Use when creating a modeling language, extending an existing one, or fixing validation errors in a .crete file that declares concepts.
+description: Write or edit a Crete metamodel — a language at ontological level 1, such as example/statemachine/statemachine.crete or example/er/er.crete. Covers declaring concepts, flags, attributes, children, clauses, references, queries and constraints against the crete.core kernel. Use when creating a modeling language, extending an existing one, or fixing validation errors in a .crete file that declares concepts.
 ---
 
 # Authoring a Crete metamodel
@@ -119,7 +119,7 @@ touching anything `example/` depends on.
 
 - `true` / `false` are reserved words: they cannot name an artifact, and `enabled = truex` is one
   identifier, not `true` + `x`.
-- **Seven names are reserved by the object adapter** and cannot name a `flag`, `attribute`, `clause` or
+- **Seven names are reserved by the semantic adapter** and cannot name a `flag`, `attribute`, `clause` or
   `reference`: `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`. The adapter resolves them
   before any feature, so a feature of that name would be unreachable through `self`; the validator reports
   `"X" is a reserved name`. `name` and `root` are included — read the identifier via `self.name` and the top
