@@ -14,7 +14,7 @@
     * cross-tree clauses survive only as a comment produced by the metamodel query
       `sysmlClause`: a part structure says how a product is built, not which selections
       are legal, and SysML v2 constraint expressions would be a second, larger mapping.
-      The clauses are *interpreted* instead — the browser workbench (`example/app/`)
+      The clauses are *interpreted* instead — the feature configurator (`example/featuremodel/app/`)
       enforces `requires` / `excludes` while a user configures.
 
   Definitions are emitted in pre-order, each at the top indentation level, so the package
@@ -28,7 +28,7 @@
       as `{{concat indent "}"}}`.
 
   The templates compute nothing — `sysmlName`, `sysmlClause`, and the `children` map come
-  through the object adapter; a template selects and formats, the metamodel decides.
+  through the semantic adapter; a template selects and formats, the metamodel decides.
 --}}
 
 {{#model featureModel}}

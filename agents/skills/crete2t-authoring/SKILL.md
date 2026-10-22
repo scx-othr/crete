@@ -132,4 +132,4 @@ cat /tmp/out/Television.sysml
   levels up: re-pass it at every level (`{{> featureNode this parentName=../parentName}}`).
 - `{{#if x}}}` is **one** `}}}` token, not `}}` + `}`. A branch whose text starts with a closing brace —
   Mermaid's left-side `}|` cardinality — must open with a space: `{{#if e.many}} }|{{else}} ||{{/if}}`
-  (whitespace between Mermaid tokens is insignificant).
+

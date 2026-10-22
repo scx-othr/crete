@@ -11,12 +11,12 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  * The diagram target of the corpus: two Mermaid specifications that consume models already in
  * `example/`, with no change to the engine, the CLI, or the editor action.
  *
- * `example/mermaid/fm2treeview.crete2t.hbs` renders the running example of the tool paper
+ * `example/featuremodel/mermaid/fm2treeview.crete2t.hbs` renders the running example of the tool paper
  * (`featuremodel.crete` / `tv.featuremodel.crete`) as a Mermaid `treeView-beta` diagram — the tree is
  * indentation, and the modal flags plus the authored `requires`/`excludes` clauses become `##`
  * description text, because the notation has nowhere else to put them.
  *
- * `example/mermaid/er2mermaid.crete2t.hbs` renders the Acceleo benchmark model as an `erDiagram`, and
+ * `example/er/mermaid/er2mermaid.crete2t.hbs` renders the Acceleo benchmark model as an `erDiagram`, and
  * deliberately *ignores* `isTableRelationship`: a diagram has no use for relational decomposition, so
  * the many-to-many relationship stays an edge where the SQL target turns it into a table.
  *

@@ -181,7 +181,7 @@ describe('validation: broken cross-references surface, not crash (item 7)', () =
     });
 });
 
-describe('validation: reserved feature names (shadowed by the object adapter)', () => {
+describe('validation: reserved feature names (shadowed by the semantic adapter)', () => {
     it('forbids a flag named after an adapter built-in', async () => {
         await fires('package p { concept K { flag children } }', 'reserved name');
     });
@@ -199,7 +199,7 @@ describe('validation: reserved feature names (shadowed by the object adapter)', 
     });
 });
 
-describe('object adapter: parent and root navigation', () => {
+describe('semantic adapter: parent and root navigation', () => {
     it('resolves self.parent to the containing artifact', async () => {
         await silent('package p { @named concept C :extends type { constraint { message = "wrong parent"\n body = {{ self.parent.name === "p" }} } }\n C child }');
     });

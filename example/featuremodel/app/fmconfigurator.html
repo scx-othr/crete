@@ -36173,7 +36173,7 @@ var CreteGeneratedModule = {
   parser: {}
 };
 
-// example/app/src/path-shim.mjs
+// example/featuremodel/app/src/path-shim.mjs
 function dirname(p) {
   const i = p.lastIndexOf("/");
   return i <= 0 ? "/" : p.slice(0, i);
@@ -36509,7 +36509,7 @@ var CreteSemanticTokenProvider = class extends AbstractSemanticTokenProvider {
   }
 };
 
-// example/app/src/vm-shim.mjs
+// example/featuremodel/app/src/vm-shim.mjs
 function createContext(obj = {}) {
   return obj;
 }
@@ -36625,7 +36625,7 @@ function isMany(propertyConcept) {
   return propertyConcept?.flags.some((f) => f.flag?.ref?.name === "many") ?? false;
 }
 function childMap(artifact) {
-  const map2 = {};
+  const map2 = /* @__PURE__ */ Object.create(null);
   const concept = artifact.concept?.ref;
   if (concept) {
     for (const feature of getAllConceptChildren(concept)) {
@@ -36839,7 +36839,7 @@ var CreteValidator = class {
       return;
     const featureName = artifact.name;
     if (featureName && RESERVED_FEATURE_NAMES.includes(featureName)) {
-      accept("error", `"${featureName}" is a reserved name: every artifact already exposes "${featureName}" through the object adapter, which shadows a feature of the same name. Choose another name for this ${concept.name}.`, { node: artifact, property: "name" });
+      accept("error", `"${featureName}" is a reserved name: every artifact already exposes "${featureName}" through the semantic adapter, which shadows a feature of the same name. Choose another name for this ${concept.name}.`, { node: artifact, property: "name" });
     }
   }
   uniqueNameInScope(artifact, accept) {
@@ -37295,7 +37295,7 @@ function documentDiagnostics(doc) {
   }));
 }
 
-// example/app/src/fs-shim.mjs
+// example/featuremodel/app/src/fs-shim.mjs
 function unavailable(name) {
   return () => {
     throw new Error(`crete workbench: ${name} is not available in the browser (nothing should read from disk)`);
@@ -37314,20 +37314,19 @@ core.package crete {
         @rootable @named concept featureModel {
             @mandatory child :ofType feature
             constraint {
-                message = "A feature model must declare exactly one root feature."
-                body = {{ self.children['feature'].length === 1 }}
+                message = "Root must be mandatory."
+                body = {{ self.children['feature'][0].mandatory }}
             }
         }
-
         @named concept feature {
             flag optional :excludes mandatory
             flag mandatory :excludes optional
             attribute comment :ofType string
             @many child :ofType feature
-            @many clause requires :ofType feature
-            @many clause excludes :ofType feature
+            @acyclic @many clause requires :ofType feature
+            @acyclic @many clause excludes :ofType feature
             query leaves :ofType feature {
-                spec = "features below this one that have no children"
+                spec = "features below not having children"
                 body = {{
                     self.children['feature'].length === 0
                         ? [self]
@@ -37356,7 +37355,7 @@ core.package crete {
 }
 ` };
 
-// example/app/src/app.mjs
+// example/featuremodel/app/src/app.mjs
 var services = createCreteServices({ ...EmptyFileSystem });
 var documentFactory = services.shared.workspace.LangiumDocumentFactory;
 var documentBuilder = services.shared.workspace.DocumentBuilder;

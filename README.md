@@ -158,7 +158,7 @@ checked the way a user would experience it*.
 
 Crete models are not only *checked* — they are *generated from*. `packages/transform` renders a model
 of any ontological level to text with [Handlebars](https://handlebarsjs.com) templates, in the spirit of
-Acceleo for EMF. The model is exposed through the very same object adapter that powers `constraint`
+Acceleo for EMF. The model is exposed through the very same semantic adapter that powers `constraint`
 bodies, so a template navigates it directly:
 
 ```hbs
@@ -234,7 +234,7 @@ See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 ## Interpreters
 
 Generation projects a model into another notation; *interpretation runs it*. An interpreter is an
-ordinary JavaScript program that reads the live model through the **object proxy** (`artifactProxy`)
+ordinary JavaScript program that reads the live model through the **semantic adapter** (`artifactProxy`)
 — the same adapter that evaluates `constraint` and `query` bodies against `self` and feeds Crete2T
 templates — and supplies the dynamics the metamodel deliberately leaves open:
 
@@ -261,7 +261,7 @@ follows; every command in them has been executed against this repository.
 |---|---|
 | `crete-metamodel-authoring` | write or edit a language — a metamodel at ontological level 1 |
 | `crete-model-authoring` | write or edit a model — an instance at ontological level 0 |
-| `crete-interpreter-authoring` | write a model interpreter: JavaScript over the `artifactProxy` adapter |
+| `crete-interpreter-authoring` | write a model interpreter: JavaScript over the semantic adapter (`artifactProxy`) |
 | `crete-interpreter-execution` | run an interpreter against a model |
 | `crete2t-authoring` | write or edit a `*.crete2t.hbs` transformation specification |
 | `crete2t-execution` | run a transformation — CLI, VS Code actions, or programmatically |

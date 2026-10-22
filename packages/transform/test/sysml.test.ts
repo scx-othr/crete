@@ -19,7 +19,7 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  *    when the `optional` flag is set — the projection of modality onto SysML multiplicities;
  *  - cross-tree clauses survive only as the `sysmlClause` comment: the notation's part
  *    structure states how a product is built, not which selections are legal, so clause
- *    *enforcement* lives in the dynamic interpreter (`example/statemachine/app/`), not in this target.
+ *    *enforcement* lives in the dynamic interpreter (`example/featuremodel/app/`), not in this target.
  */
 async function render(modelFile: string): Promise<Map<string, string>> {
     const [, model] = await loadCreteModel(

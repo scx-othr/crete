@@ -26,7 +26,7 @@ core.package crete {
             @acyclic @many clause requires :ofType feature
             @acyclic @many clause excludes :ofType feature
 
-            // Problem 1: `ast` is a reserved name of the object adapter.
+            // Problem 1: `ast` is a reserved name of the semantic adapter.
             attribute ast :ofType core.string
 
             // Problem 2: a constraint must declare a body as a {{ … }} script.

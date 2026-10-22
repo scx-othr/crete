@@ -3,7 +3,7 @@ import { type Artifact, isArtifact } from './generated/ast.js';
 import { getAllConceptChildren } from './crete-scoping.js';
 
 /**
- * The object adapter that exposes a Crete {@link Artifact} as an ordinary JavaScript object.
+ * The semantic adapter that exposes a Crete {@link Artifact} as an ordinary JavaScript object.
  *
  * It backs two consumers:
  *   - the validator's `constraint` bodies (`self`), and

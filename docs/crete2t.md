@@ -4,7 +4,7 @@
 transformation language. It combines two things that already exist and are well understood:
 
 - **Crete** — a self-hosting meta-modeling language. A model is an `Artifact` tree; its meaning is
-  already reachable as JavaScript through the *same* object adapter that evaluates `constraint`
+  already reachable as JavaScript through the *same* semantic adapter that evaluates `constraint`
   bodies (`self`).
 - **[Handlebars](https://handlebarsjs.com)** — a logic-light, widely known textual template engine.
 
@@ -32,7 +32,7 @@ The counter-position is Acceleo/EMF, whose `[query]` / `[file]` / `[for]` machin
 and much larger. Crete2T deliberately occupies the small end: enough to render real artifacts (the
 canonical ER→SQL benchmark is reproduced byte-for-byte), small enough to hold in your head.
 
-## The object adapter
+## The semantic adapter
 
 Templates navigate the model exactly as a constraint's `self` does. `artifactProxy` resolves, in order:
 

@@ -8,7 +8,7 @@ const repo = resolve(here, '../../..');
 const interpreter = resolve(repo, 'example/statemachine/interpreter/statemachine.interpreter.mjs');
 
 /**
- * The generic state-machine interpreter (`example/statemachine.interpreter.mjs`) driven
+ * The generic state-machine interpreter (`example/statemachine/interpreter/statemachine.interpreter.mjs`) driven
  * non-interactively: the gumball machine is just the data — the interpreter hard-codes nothing
  * about it, so these assertions are about the interpreter reading *the model's* declarations:
  * trigger matching, guard order and blocking, the staying-put rule on refusal, entry actions
