@@ -1,135 +1,67 @@
 ---
 name: crete-metamodel-authoring
-description: Write or edit a Crete metamodel — a language at ontological level 1, such as example/statemachine/statemachine.crete or example/er/er.crete. Covers declaring concepts, flags, attributes, children, clauses, references, queries and constraints against the crete.core kernel. Use when creating a modeling language, extending an existing one, or fixing validation errors in a .crete file that declares concepts.
+description: Write or edit a Crete metamodel — a language declaration at ontological level 1. Concepts, flags, attributes, children, clauses, references, queries and constraints against the crete.core kernel, and fixing validation errors in a .crete file that declares concepts.
 ---
 
 # Authoring a Crete metamodel
 
-A metamodel is a model of the kernel: it contains *instances of `core.concept`*, written in the one
-grammar every Crete file uses (`packages/language/src/crete.langium`). The kernel is
-`packages/language/builtins/crete.crete` (81 lines — read it first; it is the entire vocabulary).
+A metamodel is a model of the kernel: instances of `core.concept`, in the grammar every `.crete` file shares. The kernel is `packages/language/builtins/crete.crete` — 81 lines, the whole vocabulary. Read it first.
 
 ## Shape
 
 ```crete
 import crete.core.*
-
-core.package crete {                       // one @rootable artifact at the unit root
-    package statemachine {                 // a namespace is nesting: one identifier per level
-        @rootable @named concept stateMachine {
-            @many child :ofType state
-            @many child :ofType transition
-            @mandatory reference initial :ofType state
+core.package crete {                    // exactly one @rootable artifact at the root
+    package mylang {                    // namespaces nest, one identifier per level
+        @rootable @named concept rootThing {
+            @many child :ofType item
+            @mandatory reference start :ofType item
         }
-
-        @named concept state {
-            flag final
-            child :ofType entry
-        }
+        @named concept item { flag final }
     }
 }
 ```
 
-- Every file has exactly **one** top-level artifact and it must instantiate a `@rootable` concept
-  (`error: Artifact of type X is not allowed as root` otherwise). Nest everything else inside it.
-- An artifact name is **one identifier**, never dotted: `Expecting token of type 'EOF' but found \`.\``
-  is what a `package a.b { … }` produces. Build a namespace by nesting packages.
-- Nothing is `;`-terminated. `@` introduces a **flag**, `:` introduces a **clause**. A metamodel
-  written with the old `@ofType` syntax parses but fails with
-  `Could not resolve reference to Artifact named 'ofType'` — that message means *migrate to `:`*.
+Nothing is `;`-terminated; `@` is a flag, `:` a clause. Pre-`:` syntax (`@ofType`) parses and then reports `Could not resolve reference to Artifact named 'ofType'` — it means *migrate to `:`*.
 
 ## Imports
 
-| Need | Write |
-|---|---|
-| the kernel, no path (built-in registry) | `import crete.core.*` |
-| another metamodel, by file | `import crete.classmodel from "classmodel.crete"` |
-| every exported name of a file | `import crete.classmodel.types.* from "classmodel.types.crete"` |
+`import crete.core.*` (built-in registry, no path) · `import crete.other.M from "other.crete"` (one artifact) · `import crete.other.* from "other.crete"` (all names it exports). One artifact per import; a failing path-less import means the built-in is not registered in that run.
 
-Imports name **one** artifact each (no comma lists). Path-less imports resolve from the registry; if one
-fails, the built-in was not registered — in a headless run you must pass it (see *Check it*).
+## Constructs
 
-## Choosing a kernel construct
+- **concept** — `:extends` is multiple and `@acyclic`; `@abstract`/`@final` are read off the declaration itself, so a concrete subclass of an abstract concept is legal; `@rootable`, `@named`/`@unnamed` are inherited transitively.
+- **flag** — boolean defaulting to false; flags relate through `:requires` / `:excludes`.
+- **attribute** — literal data: `string`, `number`, `boolean`, `script`.
+- **child** — containment, the edge that **defines scope**; may be `@unnamed`.
+- **clause** — cross-reference beside the declaration (`:rel Target`), for what the syntax carries; **reference** — cross-reference as an assignment (`start = Target`), for what the language names.
 
-| Construct | Syntax | Use for |
-|---|---|---|
-| `concept` | `@abstract concept typed` | a kind of thing in the language |
-| `flag` | `flag final` inside a concept | a boolean that defaults to false — model writes `@final` |
-| `attribute` | `attribute spec :ofType string` | literal data: `string`, `number`, `boolean`, `script` |
-| `child` | `@many child :ofType state` | containment: a tree edge that **defines scope**; unnamed instances allowed |
-| `clause` | `@mandatory clause fromState :ofType state` | a syntactical concise reference preceding the artifact's declaration body: `:fromState S` |
-| `reference` | `@mandatory reference initial :ofType state` | a language-given cross-reference resolved by qualified name: `initial = S` |
-| `query` | see below | behavior that belongs to the model, callable from templates and constraints |
-| `constraint` | see below | well-formedness the validator enforces |
-
-Do not conflate the last three: `child` is *containment*, `reference` and `clause` are *cross-references*.
-For syntactically concise relations such as typing or inheritance, clauses should be preferred. Syntactical difference in instances:
-```
-@flag thing x :crossReferencesViaClause y {
-  crossReferenceViaReference: z
-}
-```
-
-Cardinality comes from `core.cardinality` flags: `@mandatory`, `@many`, `@unique :requires many`.
-`conceptTypedProperty` adds `@reflexive` and `@acyclic`. Concept flags `root`, `named`, `unnamed`
-resolve **transitively**; `abstract` and `final` are read from the declaration itself — a concrete
-subclass of an abstract concept is legal, so put a new flag on the right side deliberately.
-`flag unnamed :excludes named` and `flag unique :requires many` are how flag interactions are declared.
+Cardinality is flags, not numbers: `@mandatory`, `@many`, `@unique` (kernel: `@unique :requires many`). `@reflexive`, `@acyclic` belong to clause and reference.
 
 ## Behavior
 
-```crete
-@named concept state {
-    @many query outgoing :ofType transition {
-        spec = "transitions leaving this state"
-        body = {{ self.root.transition.filter(t => t.fromState.name === self.name) }}
-    }
+A **query** has `:ofType` a type, optional `parameter` children, `spec` (prose) and `body` (script). It runs with `self` bound to the receiver — `self.parent`, `self.root`, `self.children['item']`, flags, clauses, other queries — and is callable from constraints, interpreters and templates.
 
-    constraint {
-        message = "A final state must have no outgoing transitions."
-        body = {{ !self.final || self.outgoing().length === 0 }}
-    }
-}
-```
+A **constraint** states the rule and fires when its body is **falsy**. `message` is required (missing → warning), a non-script body is an error, `@weak` downgrades a violation to a warning.
 
-- A `query` has `:ofType` a type, optional `parameter` children, a `spec` string and a `body`
-  of type `script`. Its body runs with `self` bound to the receiver; `self.root`, `self.parent`,
-  child collections and other queries are all reachable.
-- A `constraint` body states the **rule** and fires when it evaluates **falsy**. `message` is
-  required (missing → warning); a body with no `{{ … }}` at all is an error. Bodies run in `node:vm`,
-  500 ms each, no `require`/`process`/globals — keep them cheap and total.
-- `@weak constraint` downgrades a *rule violation* to a warning; a body that throws or times out is an
-  error regardless.
+Both run in `node:vm`, 500 ms per evaluation, over `self` and nothing else — no `require`, `process`, globals. Throwing or timing out is an error whatever `@weak` says: keep bodies cheap and total.
 
 ## Run diagnostics
 
 ```bash
-node -e "
-import('crete-transform').then(async ({ loadModel }) => {
-  const { diagnostics } = await loadModel(['example/statemachine/statemachine.crete'],
-    [{ package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }]);
-  for (const d of diagnostics) console.log(\`\${['','error','warning','info','hint'][d.severity]}:\${d.line} \${d.message}\`);
-});"
+node -e "import('crete-transform').then(async ({loadModel}) => {
+  const {diagnostics} = await loadModel(['path/to/lang.crete'],
+      [{package:'crete.core', resource:'packages/language/builtins/crete.crete'}]);
+  for (const d of diagnostics) console.log(d.severity, d.line, d.message); });"
 ```
 
-`line` is already 1-based; `loadModel` follows the file's `from`-imports transitively. In VS Code, press
-F5 (**Run Extension**) and open the file — the same rules appear as diagnostics. `npm test` runs the
-corpus regression (`test/corpus.test.ts`): a kernel or metamodel regression shows up there, so run it after
-touching anything `example/` depends on.
+Needs a built workspace (`npm install && npm run langium:generate && npm run build`). `line` is 1-based; `from`-imports build with the file. In VS Code, F5 (**Run Extension**). `npm test` rebuilds all of `example/` — run it after touching the kernel.
 
 ## Traps
 
-- `true` / `false` are reserved words: they cannot name an artifact, and `enabled = truex` is one
-  identifier, not `true` + `x`.
-- **Seven names are reserved by the semantic adapter** and cannot name a `flag`, `attribute`, `clause` or
-  `reference`: `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`. The adapter resolves them
-  before any feature, so a feature of that name would be unreachable through `self`; the validator reports
-  `"X" is a reserved name`. `name` and `root` are included — read the identifier via `self.name` and the top
-  artifact via `self.root`; do not declare a feature with those names. (This is about *declarations* on a
-  `concept`; a model instance may still be named `name`, see model authoring.)
-- A `{{ … }}` body cannot end in braces that serve both the object and the delimiter —
-  `{{ return { a: { b: 1 }}}}` is broken input; write `{{ ({ a: { b: 1 } }) }}`.
-- An attribute and a reference look identical (`x = v`). Right side an identifier ⇒ reference, a
-  literal ⇒ attribute; a quoted string where a reference belongs reads as an unresolved reference.
-- Names may repeat across ontological levels (`core.type` vs `classmodel.type`) and resolution is
-  level-relative; qualify when in doubt.
+- `true` / `false` are reserved words and lex greedily: `x = truex` is one identifier.
+- `ast`, `name`, `concept`, `children`, `parent`, `root`, `toString` are reserved by the semantic adapter and may not name a feature — they resolve first, so the feature would be unreachable (`"x" is a reserved name`). Instance identifiers are exempt.
+- Inside a concept, its own feature names shadow concepts of the same name: qualify, `core.reference entity :ofType crete.er.entity`.
+- A script cannot end in braces shared with the delimiter: `{{ ({ a: 1 }) }}`, not `{{ return { a: 1 }}}`.
+- `x = v` is an attribute when the right side is a literal, a reference when it is an identifier.
+- One root artifact, and `@rootable` (`Artifact of type X is not allowed as root.`); names are single identifiers — `package a.b { }` gives `Expecting token of type 'EOF' but found '.'`.

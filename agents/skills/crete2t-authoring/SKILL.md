@@ -1,135 +1,82 @@
 ---
 name: crete2t-authoring
-description: Write or edit a Crete2T model-to-text specification — a *.crete2t.hbs file of Handlebars templates that renders a Crete model to files (code, SQL, docs). Covers the template specification format, the model context exposed by artifactProxy, the built-in helpers, {{#file}} multi-file output, query calls, and whitespace control. Use when creating a generator, adding an output format, or debugging template output.
+description: Write or edit a Crete2T model-to-text specification — a *.crete2t.hbs file of Handlebars templates that renders a Crete model to files (code, SQL, markup, docs). The specification format, the model context the semantic adapter exposes, the built-in helpers, {{#file}} output, calling metamodel queries, whitespace control.
 ---
 
 # Authoring a Crete2T specification
 
-One file, declared templates, read top to bottom — the Acceleo `.mtl` shape. Reference
-implementations, all in `example/`: `er/sql/er2sql.crete2t.hbs` (13 templates, ER→SQL, byte-for-byte by
-`er-to-sql.test.ts`), `mermaid/er2mermaid.crete2t.hbs` and `mermaid/fm2treeview.crete2t.hbs` (Mermaid
-targets, `mermaid.test.ts`), and `sysml/fm2sysml.crete2t.hbs` (feature model → SysML v2 text,
-`sysml.test.ts`). Rationale: `docs/crete2t.md`.
+One file of named templates, read top to bottom — the Acceleo `.mtl` shape. Worked specifications under `example/<language>/<target>/`, rationale in `docs/crete2t.md`.
 
 ```hbs
-{{!-- Header text outside declarations is never output — explain the transformation here. --}}
+{{!-- Outside declarations, text is never output: header comments live here. --}}
+{{#model rootThing}}
 {{#template main}}
-{{#file (concat this.name ".sql")}}
-{{#each (childrenOf this "entity")}}{{> generateEntity}}{{newline}}{{/each}}
+{{#file (concat this.name ".txt")}}
+{{#each (childrenOf this "item")}}{{name}}{{#if note}} — {{note}}{{/if}}{{newline}}{{/each}}
 {{/file}}
-{{/template}}
-
-{{#template generateEntity}}
-CREATE TABLE {{name}} (
-    {{~> generateAttributeList this prefix=""~}}
-);
 {{/template}}
 ```
 
-## The format
+## Format
 
-- Suffix **`.crete2t.hbs`**. Each `{{#template name}} … {{/template}}` becomes a partial; the template
-  named `main` is the entry (`entryName` / `--entry` picks another).
-- **Declare what you transform**, once per concept, outside the templates: `{{#model featureModel}}`. It has
-  no closing tag, is read before the templates are split, and is what the editor's *Generate from this
-  Model…* action filters on — a model fits when any artifact in it carries that concept. No declaration means
-  "offered for every model"; the CLI ignores declarations entirely.
-- Declarations do **not** nest, must balance, and are ignored inside `{{!-- … --}}` comments. An
-  unbalanced or duplicated declaration is a load-time error, not silent truncation.
-- One template per file still works (a declaration-free file is a single partial named after the file);
-  `loadTemplates(path)` takes a file *or* a directory, and the styles mix.
-- Templates are **trusted code**: `Handlebars.compile` uses `new Function` and is not sandboxed, unlike
-  constraint bodies.
+- Suffix **`.crete2t.hbs`**. Each `{{#template name}} … {{/template}}` becomes a partial; `main` is the entry (`--entry` / `entryName`).
+- `{{#model Concept}}` (outside the templates) declares what it transforms — a declaration, not a block: no closing tag, stripped before the split. A model is *suitable* when any artifact at any depth carries that concept, which is what *Generate from this Model…* filters on. None declared → offered for every model; the CLI ignores declarations.
+- Declarations do not nest, must balance, and are ignored inside `{{!-- … --}}`. Declaration-free files still work — one partial named after the file — and `loadTemplates(path)` takes a file *or* a directory, styles mixed.
+- Templates are **trusted code** — compiled with `new Function`, not sandboxed, unlike constraint bodies.
 
 ## The context is the model
 
-The entry template's context is `artifactProxy(model)`; navigation is the same as inside a constraint's
-`self`:
-
-> **The introspection names are reserved.** `ast`, `name`, `concept`, `children`, `parent`, `root`,
-> `toString` resolve before any feature and cannot be shadowed, so a metamodel may not declare a
-> `flag`/`attribute`/`clause`/`reference` with one of them. In a template you always get the built-in.
+The entry template's context is `artifactProxy(model)`: exactly what a constraint's `self` sees.
 
 | Expression | Resolves to |
 |---|---|
-| `{{name}}`, `{{concept}}`, `{{children}}`, `{{parent}}`, `{{root}}` | introspection (`{{ast}}` escapes to the raw AST node) |
-| `{{key}}` | `true` when the flag is set, `undefined` otherwise — so `{{#if key}}` is the test |
-| `{{spec}}` | an attribute's value (array when `@many`) |
-| `{{fromState}}`, `{{initial}}` | clause / reference target proxy (or list) |
-| `{{entity}}`, `{{attribute}}` | child collection by declared `:ofType` concept name — **always an array**, subtypes included |
-| `{{sqlType}}`, `(this.hasKey)` | a `query` from the metamodel, callable |
+| `{{name}}` `{{children}}` `{{parent}}` `{{root}}` `{{ast}}` | introspection — these seven (`ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`) resolve before any feature and cannot be shadowed |
+| `{{flag}}` · `{{attribute}}` | `true` when set, else absent (`{{#if flag}}` is the test) · literal value, array when `@many` |
+| `{{clause}}` · `{{reference}}` | target proxy, or list when `@many` |
+| `{{conceptName}}` · `{{this.q}}` | child collection by declared `:ofType` name, always an array, subtypes in · a metamodel `query`, callable |
 
-Put domain logic in the metamodel as `query` operations, not in helpers. The built-in helpers are
-deliberately domain-free: `concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`.
+Domain logic belongs in the metamodel as `query` operations; the built-ins stay domain-free — `concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`.
 
-## Queries
+## Calling queries
 
-Handlebars invokes a function **found at a path**, and parses a bare name plus argument as a *helper*
-call:
+Handlebars invokes a function found **at a path** but reads a bare name plus argument as a helper call:
 
 ```hbs
-{{e.sqlType}}            {{!✓ calls the query with e as self }}
-{{#if (e.hasKey)}}       {{!✓ subexpression → the boolean }}
-{{#if e.hasKey}}         {{!✗ always true — the function object }}
-{{ hasKey e }}           {{!✗ Missing helper: hasKey }}
-{{concat ind e.sqlType}} {{!✗ stringifies the callable's source into the output }}
+{{e.sqlType}}            ✓  calls the query with e as self
+{{#if (e.hasKey)}}       ✓  subexpression → the boolean
+{{#if e.hasKey}}         ✗  always true — the function object
+{{ hasKey e }}           ✗  Missing helper: hasKey
+{{concat ind e.sqlType}} ✗  writes the callable's source into the output
 ```
 
-The last form is the silent one: **a query passed as a helper argument is resolved to its function value, not
-run**, so the generated file contains the adapter's source. Reach a query through a mustache path or a
-subexpression, and pass only strings, flags and lists to helpers. Related: inside `{{#each}}` a partial's
-`key=value` params are one context level up, so `{{indent}}` there is `undefined` — write `{{../indent}}`.
+The last is the silent one: **a query passed as a helper argument never runs**, its source landing in the output. Use a path or subexpression for queries; pass only strings, flags and lists to helpers.
 
-## Multi-file output
+## Output and whitespace
 
-`{{#file path}}…{{/file}}` renders its body into the output sink and emits nothing inline; `generate()`
-returns `Map<path, content>` and writes nothing (multi-file output is not a Handlebars concept — it is our
-`[file(path)]` analogue). Emitting no `{{#file}}` at all produces an empty result, which the CLI reports as
-`warning: no output files produced`. Two blocks writing the same path fail with
-`Duplicate output file: <path>` unless `overwrite` is set.
+`{{#file path}}…{{/file}}` renders its body into the sink, emitting nothing inline; `generate()` returns `Map<path, content>` and writes nothing. No `{{#file}}` on the entry path → empty result. Two blocks writing one path → `Duplicate output file: <path>` unless overwrite.
 
-## Whitespace
-
-Handlebars is whitespace-significant. Four facts cover a specification:
-
-| written | effect |
+| Written | Effect |
 |---|---|
-| `{{#template n}}` … `{{/template}}` | the break after the open tag and before the close tag belong to the declaration |
+| `{{#template n}}` … `{{/template}}` | the break after the open and before the close tag belongs to the declaration |
 | a block tag alone on a line | that line disappears |
-| `{{~> frag this prefix=""~}}` | eats whitespace greedily on the side the `~` is — how a continuation line contributes only the fragment |
-| `{{newline}}` | a break that **is** output: a mustache is never trimmed, so "one line per item" is `{{#each …}}{{> item}}{{newline}}{{/each}}` |
+| `{{~> frag this prefix=""~}}` | `~` eats whitespace greedily on its side |
+| `{{newline}}` | a break that **is** output — mustaches are never trimmed, so "one line per item" is `{{#each xs}}{{> row}}{{newline}}{{/each}}` |
 
-`{{#each}}` has **no** `separator` option: `{{#unless @last}}, {{/unless}}` inside the loop.
-Templates run with `{ noEscape: true }` — no HTML escaping.
-
-For a target whose lines *are* the structure (Mermaid's indentation-based `treeView-beta`, line-per-column
-output), write one template line per output line and terminate each with `{{newline}}` instead of threading
-`~` through nested tags — see `example/featuremodel/mermaid/fm2treeview.crete2t.hbs`, whose whole recursion is one line.
+`{{#each}}` has no `separator` — use `{{#unless @last}}, {{/unless}}`. Templates run with `{ noEscape: true }`. Where lines *are* the structure, write one template line per output line, each ending in `{{newline}}`, instead of threading `~` through nested tags.
 
 ## Run diagnostics
 
 ```bash
-npx crete2t example/er/university.er.crete -t example/er/sql -o /tmp/out && cat /tmp/out/*.sql
-
-# other targets on the same models (no engine change was needed to add them)
-npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o /tmp/out
-cat /tmp/out/Television.sysml
+npx crete2t path/to/model.crete -t path/to/spec.crete2t.hbs -o /tmp/out && cat /tmp/out/*
 ```
+
+Needs a built workspace (`npm install && npm run langium:generate && npm run build`). Read the generated file, not just the exit code: layout bugs are invisible otherwise, and `--strict` turns a misspelled feature name into an error. After a metamodel change, run the transformation **and** `npm test` — tracked outputs under `example/` are asserted byte for byte.
+
 ## Traps
 
-- **A reference that shares its concept's name shadows it.** `end.entity` in scope means a clause target
-  must be qualified: `core.reference entity :ofType crete.er.entity`.
-- An Ecore-style enum maps to a **concept plus its instances** (`attributeType integer`), because a
-  `:ofType X` clause wants an *instance* of `X`.
-- `hasElements`, not truthiness: an empty array is truthy in Handlebars.
-- Dynamic dispatch is `{{> (kindOf this)}}` — a subexpression naming the partial.
-- **Do not name a partial parameter `parent`, `root`, `ast`, `name`, `concept`, `children` or
-  `toString`.** Those are `artifactProxy` introspection properties, and a partial hash silently shadows
-  them. Carry a tree node's place down as `parentName`, not `parent`.
-- A partial's hash is visible in that partial's own body, **not** from inside a nested `{{#each}}` two
-  levels up: re-pass it at every level (`{{> featureNode this parentName=../parentName}}`).
-- `{{#if x}}}` is **one** `}}}` token, not `}}` + `}`. A branch whose text starts with a closing brace —
-  Mermaid's left-side `}|` cardinality — must open with a space: `{{#if e.many}} }|{{else}} ||{{/if}}`
-
+- **Never name a partial parameter** `parent`, `root`, `ast`, `name`, `concept`, `children`, `toString` — a partial hash silently shadows the adapter property. Carry a node's place as `parentName`.
+- A partial's hash is visible in its own body, not inside a nested `{{#each}}`: re-pass it at every level and read loop-relative values as `../x`.
+- An empty array is truthy in Handlebars: test lists with `{{#if (hasElements …)}}`.
+- `{{#if x}}}` is **one** `}}}` token: a branch whose text starts with a closing brace needs a leading space (`{{#if x}} }{{else}}{{/if}}`).
+- Dynamic dispatch is `{{> (kindOf this)}}`: every concept it can produce needs a partial of that exact name.
+- A feature named like its concept shadows it in scope, so clause targets may need qualifying; an Ecore-style enumeration maps to a **concept plus its instances**, since `:ofType X` wants an instance.

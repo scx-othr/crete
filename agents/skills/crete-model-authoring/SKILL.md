@@ -1,100 +1,64 @@
 ---
 name: crete-model-authoring
-description: Write or edit a Crete model — an instance at ontological level 0 of a metamodel, such as example/statemachine/gumball.statemachine.crete or example/classmodel/shop.classmodel.crete. Covers instantiating concepts, setting attributes and references, writing clauses, flags, children and {{ }} script bodies, and fixing validation errors. Use when adding or changing a .crete file that is an instance of a language rather than a declaration of one.
+description: Write or edit a Crete model — an instance at ontological level 0 of some metamodel. Instantiating concepts, attributes and references, clauses, flags, children and {{ }} script bodies, and fixing validation errors in a .crete file that is an instance rather than a declaration.
 ---
 
 # Authoring a Crete model
 
-A model instantiates a **metamodel**, and reaches the kernel only through it. The grammar is the same one
-used by metamodels — only the ontological level differs — so the surface rules (prefixes, no terminators,
-`{{ }}` scripts) are identical; see `/skill:crete-metamodel-authoring` for the shared vocabulary.
-
-Worked examples to copy from: `example/statemachine/gumball.statemachine.crete`, `example/classmodel/shop.classmodel.crete`,
-`example/er/university.er.crete`, `example/featuremodel/tv.featuremodel.crete`.
-
-## Shape
+A model instantiates a **metamodel** and reaches the kernel only through it. Same grammar as a metamodel, different ontological level — same surface rules, so see `/skill:crete-metamodel-authoring`. Worked instances under `example/<language>/`.
 
 ```crete
-import crete.statemachine.* from "statemachine.crete"
-import crete.classmodel.types.* from "classmodel.types.crete"
-
-stateMachine GumballMachine {          // one @rootable instance at the unit root
-    initial = NoQuarter               // reference: assigned by name
-    variable balls :ofType Integer    // typed child
-
-    state NoQuarter {
-        entry { body = {{ console.log("Please insert coin..."); }} }
-    }
-    @final state TheEnd               // flag, set on the instance
-
-    transition :fromState NoQuarter :toState HasQuarter {
-        trigger insertQuarter
-        action { spec = "Print a message indicating that the money was accepted." }
-    }
+import crete.mylang.* from "mylang.crete"
+rootThing Example {              // one @rootable instance at the root
+    start = First                // reference
+    item First { @final }        // child · flag
+    item Second :rel First       // clause
 }
 ```
 
-## The four ways to put something in an instance
+## The six ways to put something in an instance
 
 | Metamodel declares | Model writes | Notes |
 |---|---|---|
-| `attribute spec :ofType string` | `spec = "text"` | literal; `@many` ⇒ `spec = ["a", "b"]` |
-| `attribute body :ofType script` | `body = {{ … }}` | one JavaScript body; see traps |
-| `reference initial :ofType state` | `initial = NoQuarter` | resolved by qualified name; qualify if ambiguous |
-| `clause fromState :ofType state` | `:fromState NoQuarter` | `@many` ⇒ `:rel [A, B]` |
-| `flag final` | `@final state TheEnd` | nothing to write when it does not hold |
-| `child :ofType state` | `state S { … }` | containment; `@unnamed` concepts need no name |
+| `attribute p :ofType string` | `p = "text"` | `@many` ⇒ `["a","b"]` |
+| `attribute b :ofType script` | `b = {{ … }}` | see *Scripts* |
+| `reference r :ofType item` | `r = First` | name or qualified name |
+| `clause rel :ofType item` | `:rel First` | `@many` ⇒ `:rel [A, B]` |
+| `flag f` | `@f item X` | absent means false |
+| `child :ofType item` | `item X { … }` | containment; `@unnamed` needs no name |
 
-An attribute or reference with no `@many` takes exactly one value: `x = v` appends a single element, so
-`:extends A B` is one target **plus** a stray top-level artifact `B` — brackets are not optional for
-multiples.
+Without `@many` every occurrence *appends*: `:rel A B` is one target **plus a stray top-level artifact `B`**. Brackets are not optional.
 
-## Scripts in a model
+## Scripts
 
-`{{ … }}` bodies are *declarations of behavior*, not code the validator runs — with one exception: a
-`constraint` body executes (it states the rule and fires when falsy). Everything else (`guard`, `action`,
-`entry`, `exit`, derived property bodies) waits for an interpreter or a template, which decides what `self`
-is and what the body may reach.
+`{{ … }}` bodies declare behavior; the only body the validator runs is a `constraint` one. Guard, action and derived-property bodies wait for an interpreter or a template, which decide what `self` is and what a body may reach.
 
-- `spec = "…"` is **documentation prose** for a human or a generator;
-  `body = {{ … }}` is **executable** by an interpreter.
-- A body cannot end in a brace run shared with the delimiter: `{{ ({ a: { b: 1 } }) }}`, not
-  `{{ return { a: { b: 1 }}}}`.
-- A body is a program: `{{ expr }}` is fine, a top-level `return` is not (the engine wraps bodies in an
-  IIFE — write `{{ return x }}` only where the language says so, e.g. query bodies).
+- `spec = "…"` is prose for a human or a generator; `body = {{ … }}` is executable, stored **with** its delimiters (whoever runs it strips them).
+- The runner wraps a body in an IIFE and prepends `return` only when the source has neither `;` nor `return`: `{{ self.n > 1 }}` yields a value, a multi-statement body must `return`.
+- A body sees `self` plus what the interpreter or template passes; nothing is imported into it.
 
-## Levels and names
+## Names and levels
 
-- The file is an *instance* of its metamodel and a *sentence of the same grammar*. Names may legitimately
-  repeat across levels (`crete.core.type` and `crete.classmodel.type` coexist); qualify when you refer
-  across a namespace boundary.
-- A model file has exactly one top-level artifact, and it must instantiate a `@rootable` concept of the
-  imported metamodel — `error: Artifact of type X is not allowed as root` means the concept is not
-  `@rootable` or you wrote a declaration where an instance belongs.
-- `Could not resolve reference to Artifact named 'Y'` almost always means a missing or over-narrow import,
-  or that `Y` is declared after being referenced in a file that was not built together with this one.
-- **Reserved names apply to metamodel *declarations*, not to instance identifiers.** A model artifact may be
-  named anything, including a name the adapter reserves: an ER model's `entity E { attribute name }` is
-  legal and `{{ this.name }}` reads its identifier. The `reservedFeatureName` rule fires only when a
-  `concept` *declares* a `flag`/`attribute`/`clause`/`reference` named `ast`/`name`/`concept`/`children`/
-  `parent`/`root`/`toString`.
-- Keep a metamodel and its models in **separate files**. At the unit root, siblings are visible
-  unqualified but their *descendants* only under a qualified prefix — so an instance in the same file as
-  `core.package tmp { package lang { concept state … } }` cannot see `state`, and reports
-  `Could not resolve reference to Artifact named 'state'`. Import the file and refer to the name.
+- One top-level artifact, instantiating a `@rootable` concept of the imported metamodel. `Artifact of type X is not allowed as root.` means it is not `@rootable` — or a declaration was written where an instance belongs.
+- `Could not resolve reference to Artifact named 'Y'`: a missing or too-narrow import (a wildcard needs `.*`), or `Y` in a file not built with this one.
+- Naming goes both ways — `Instance of named concept X must have a name.` / `Instance X of unnamed concept Y must not have a name.`
+- Reserved adapter names bind **declarations**, not instances: an artifact may be called `name`, and `{{ this.name }}` still reads its identifier.
+- Keep language and model in **separate files**: at the unit root siblings are visible unqualified, their descendants only qualified — a model sharing a file with its language cannot see the concepts nested in it.
 
 ## Run diagnostics
 
 ```bash
-node -e "
-import('crete-transform').then(async ({ loadModel }) => {
-  const { diagnostics } = await loadModel(['example/statemachine/gumball.statemachine.crete'],
-    [{ package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }]);
-  for (const d of diagnostics) console.log(\`\${['','error','warning','info','hint'][d.severity]}:\${d.line} \${d.message}\`);
-});"
+node -e "import('crete-transform').then(async ({loadModel}) => {
+  const {diagnostics} = await loadModel(['path/to/model.crete'],
+      [{package:'crete.core', resource:'packages/language/builtins/crete.crete'}]);
+  for (const d of diagnostics) console.log(d.severity, d.line, d.message); });"
 ```
 
-`loadModel` follows the `from`-imports transitively, so the metamodel builds with the model;
-`loadCreteModel` is the same thing but throws on errors. `npm test` includes the whole `example/` corpus
-with a resolved-reference fingerprint — if your edit legitimately changes what resolves, update the
-fingerprint deliberately and say why in the commit message.
+`loadModel` follows `from`-imports, so the metamodel builds with the model and its errors show too; `loadCreteModel` throws instead. `npm test` builds all of `example/` and pins how many references resolve — change that number deliberately, and say why.
+
+## Traps
+
+- A flag alone on a line binds to the artifact that *follows* it.
+- Child collections are keyed by **concept name** (`self.children['item']`, `(childrenOf this "item")`), always arrays, subtypes included.
+- Unqualified names resolve to the nearest scope: features of enclosing concepts and top-level siblings shadow imports.
+- A constraint violation is reported on the artifact carrying the constraint, not on the child the rule complains about.
