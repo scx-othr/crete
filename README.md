@@ -22,6 +22,14 @@ Crete has exactly **one** declaration construct, `Artifact`, and **one** *semi-c
 }
 ```
 
+This corresponds to the natural-language syntax pattern:
+```
+<adjective>* <noun> <name>? <:verb object>* { 
+  <detailed statement>*
+}
+```
+
+
 ### Linguistic vs. ontological
 
 Two relations are in play — *sentence of* and *instance of* — and telling them apart is the whole idea.
