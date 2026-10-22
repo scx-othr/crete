@@ -3,7 +3,7 @@
 **Crete2T** is a small, pragmatic model-to-text (code-generation) facility. It is not a new
 transformation language. It combines two things that already exist and are well understood:
 
-- **Crete** — a self-hosting meta-modeling language. A model is an `Artifact` tree; its meaning is
+- **Crete** — the metamodeling language. A model is an `Artifact` tree; its meaning is
   already reachable as JavaScript through the *same* semantic adapter that evaluates `constraint`
   bodies (`self`).
 - **[Handlebars](https://handlebarsjs.com)** — a logic-light, widely known textual template engine.

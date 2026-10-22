@@ -1,12 +1,12 @@
 # Crete
 
-**Crete is a self-hosting meta-modeling language.** It is a DSL for declaring the *languages of models*: you use Crete to define concepts, their properties, their relationships and their consistency rules, and then you write models in the resulting language — in the very same syntax.
+**Crete is a kernel-based metamodeling language with semi-concrete textual syntax.** It is a DSL for declaring the *languages of models*: you use Crete to define concepts, their properties, their relationships and their consistency rules, and then you write models in the resulting language — in the very same syntax. The syntax is *semi-concrete*: the language definition offers specific declaration types (notably *flags* and *clauses*) that make the language *almost as readable as individual concrete syntax* while offering the generality and flexibility of an abstract-syntax based modeling environment.
 
 Crete is implemented with [Langium](https://langium.org), the TypeScript language workbench that descends from Eclipse Xtext. Its distinguishing claim is a **single concrete syntax across every ontological level**: the kernel, a metamodel written in it, and a model written in *that* are spelled identically and edited with the same tooling. See the [metamodel diagram](docs/crete-kernel.md); readers coming from EMF will also find a [terminology crosswalk](docs/emf.md).
 
 ---
 
-## con·**crete**
+## con·crete
 
 The name is the thesis. Where most frameworks split the job — one notation for metamodels, a fresh grammar or editor for every model language — Crete refuses the split and lets one *concrete* syntax carry all of it. The etymology fits: Latin *creta*, "chalk" — probably borrowed from the island, whose white cliffs gave it its name — is the root of *Cretaceous*. A stratum of chalk, in which one finds the fossils of metamodels, is a fitting image for the project.
 

@@ -59,6 +59,6 @@ node -e "import('crete-transform').then(async ({loadModel}) => {
 ## Traps
 
 - A flag alone on a line binds to the artifact that *follows* it.
-- Child collections are keyed by **concept name** (`self.children['item']`, `(childrenOf this "item")`), always arrays, subtypes included.
+- Child collections are keyed by **concept name** (`self.children['item']`), always arrays, subtypes included.
 - Unqualified names resolve to the nearest scope: features of enclosing concepts and top-level siblings shadow imports.
 - A constraint violation is reported on the artifact carrying the constraint, not on the child the rule complains about.
