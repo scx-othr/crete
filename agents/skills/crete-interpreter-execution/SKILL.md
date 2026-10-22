@@ -19,35 +19,6 @@ npm install && npm run langium:generate && npm run build    # once per clone
 repository root**: `crete-language` resolves from the workspace's `node_modules`, and the reference
 interpreter derives the kernel path from its own file.
 
-## The reference interpreter
-
-```bash
-node example/statemachine/interpreter/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
-node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=2
-```
-
-The interpreter is interactive: every step prints the current state and the declared variables, then
-accepts a trigger event with optional positional arguments (`turnCrank`, `refill 5`), `help` (the
-events available in the current state) or `quit`. A refused event — no matching transition, or every
-matching guard false — prints the reason and leaves the machine where it is.
-
-Arguments: the model path is required (the interpreter hardcodes no concrete machine);
-`--name=value` seeds a variable the model declares, starting from 0 otherwise.
-
-Reading the output:
-
-```
-GumballMachine in NoQuarter
-  │ Turning crank...            ← written by the MODEL (an action body), labelled by the interpreter
-  turnCrank ⟶ Sold   [balls=2]  ← written by the INTERPRETER: event, new state, runtime store
-  · Print a message …           ← a prose `spec` step: reported, deliberately not executed
-Stopped in SoldOut (final state)
-```
-
-The machine starts in `initial`, variables start at 0 unless seeded, and a `dispense` with no guard
-satisfied prints `blocked — every guard evaluated false in Sold` and stays put. Exit code is 0 for a
-finished run and non-zero when something throws — it is an ordinary Node process.
-
 ## Driving one from a test or another program
 
 ```js

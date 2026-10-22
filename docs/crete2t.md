@@ -224,17 +224,3 @@ VS Code are the ones `packages/transform/test/` already pins down.
 The ER → SQL benchmark and the full set of output artifacts are documented in
 [examples.md](examples.md), which maps each specification to the model it transforms and the generated
 file it produces, and explains how to regenerate the tracked files under each target's `out/` directory.
-
-The same two models render to three targets through four specifications, and adding them changed neither
-the engine, the CLI, nor the editor action. A projection loses what its target cannot represent --- the
-Mermaid targets drop relational decomposition, optionality, modality, and cross-tree clauses --- and the
-HTML configuration dialog is where the pattern pays off most visibly, generating a self-contained
-interactive page whose constraint-propagation rules live in the specification, not in the engine.
-
-## Why this is enough
-
-Handlebars is a *view* technology and Crete already provides the *model* and its *operations*. Joining
-them yields a generator that is easy to read (the template looks like the output), easy to test (a pure
-function over a model), and honest about where logic belongs (the metamodel). It will not replace a
-full transformation suite for very large codebases — that is not the point. As the 96-test suite shows,
-it turns a model into a project's worth of text with a few dozen lines of template.

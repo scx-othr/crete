@@ -123,15 +123,3 @@ registered for both — one method per kind, diagnostics differing only in the n
 `customConstraints` is not a fixed rule but the **interpreter** of whatever constraints the
 metamodel declares; bodies run against the `self` proxy (`artifactProxy`) with no host globals.
 See [the kernel reference](crete-kernel.md), section *Constraints and `self`*.
-
----
-
-## Maintenance notes
-
-- **Adding a rule**: add a method to `CreteValidator`, register it in `registerValidationChecks`,
-  and always pass `{ node, property, index }` to `accept` so the diagnostic range is precise.
-- **Tests**: structural rules are covered by `packages/language/test/validation.test.ts`; the
-  `@weak`-warning and reference-count assertions by `corpus.test.ts`. If you add or remove a check,
-  this page and the paper's counts (`../modelsward27-crete`) must move with it.
-- **Severity is fixed per call site** — the only author-controlled severity is `@weak` on user
-  constraints.

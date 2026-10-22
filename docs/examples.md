@@ -60,28 +60,10 @@ dynamics the metamodel deliberately leaves open:
 
 ---
 
-## The benchmark: ER → SQL
+## Model-to-text transformations
 
-The classic Acceleo **ER → SQL** example is the acceptance test. It lives entirely in `example/`:
-
-- `er/er.crete` — the entity–relationship language, with the Acceleo `[query]`s as Crete `query` operations
-  (`isNested`, `sqlType`, `hasKey`, `keyAttributes`, `isTableRelationship`, `oppositeEntities`, … — nine in
-  all, the ninth being `diagramType`, added for the Mermaid target) and with `key` / `many` as **flags**
-  rather than boolean attributes;
-- `er/university.er.crete` — the university instance (`@key attribute name`, `@many end { … }`);
-- `er/sql/er2sql.crete2t.hbs` — one specification: thirteen declared templates, recursive partials with a
-  threaded `prefix`, multi-file output.
-
-`packages/transform/test/er-to-sql.test.ts` asserts the generated `university.sql` **byte-for-byte**. It
-exercises, end to end: containment navigation, callable queries, recursive partials with arguments, nested
-attributes, many-to-many relationship tables, and file fan-out.
-
-For reference, the original Acceleo template is shared under `er/sql/reference/generateSql.mtl`.
-
-## Four targets, five specifications
-
-The corpus renders the same models to four target notations, and adding them changed neither the engine,
-the CLI, nor the editor action. The **output artifact** column names the file each specification produces
+The corpus renders the same models to four target notations. 
+The **output artifact** column names the file each specification produces
 from its model; every one is tracked under its target's `out/` directory.
 
 | Specification | Model | Output artifact | Target | What the projection costs |
@@ -91,33 +73,6 @@ from its model; every one is tracked under its target's `out/` directory.
 | `featuremodel/mermaid/fm2treeview.crete2t.hbs` | `featuremodel/tv.featuremodel.crete` | [`Television.mmd`](../example/featuremodel/mermaid/out/Television.mmd) | Mermaid `treeView-beta` | the notation carries neither modality nor cross-tree clauses, so they become `## ` annotation text |
 | `featuremodel/sysml/fm2sysml.crete2t.hbs` | `featuremodel/tv.featuremodel.crete`, `featuremodel/coffee.featuremodel.crete` | [`Television.sysml`](../example/featuremodel/sysml/out/Television.sysml), [`CoffeeMachineModel.sysml`](../example/featuremodel/sysml/out/CoffeeMachineModel.sysml) | SysML v2 text | modality survives as multiplicity (`optional` → `[0..1]`); cross-tree clauses have no place in a part structure and survive only as `//` comments |
 | `classmodel/plantuml/class2puml.crete2t.hbs` | `classmodel/shop.classmodel.crete` | [`shop.puml`](../example/classmodel/plantuml/out/shop.puml) | PlantUML class diagram | interfaces and enums are not drawn, so declared behavior and literal vocabularies drop out, and the enum-typed attribute with them; member visibility collapses to public, constructors print as `Class(...) : undefined` |
-
-The expected PlantUML listing is the output of a previously published class-diagram tool for this
-example (`example/classmodel/plantuml/reference/Shop.puml`; reference withheld while the companion
-paper is in double-blind review); the transform suite compares `shop.puml` to it line by line modulo
-whitespace, and asserts the tracked file itself byte for byte.
-
-The last row is the one worth the space, because of what it *does not* carry. A part definition says how a
-product is built, not which selections are legal; SysML v2 constraint expressions would be a second, larger
-mapping, so the specification projects the clauses as comments (`sysmlClause`) and their enforcement is
-the province of the **feature configurator** ([`../example/featuremodel/app`](../example/featuremodel/app)), which interprets
-`requires` / `excludes` live while a user configures. Generation and interpretation are the two ways to
-fill a gap the language leaves open — two independent targets of the same source, the first filling it by
-*transformation*, the second by *interpretation*:
-
-- one self-contained page, `example/featuremodel/app/fmconfigurator.html` (`node example/featuremodel/app/build.mjs` rebuilds it);
-- the UI is minimal and upload-only: a `*.featuremodel.crete` file arrives through the file input, and the
-  page offers validation and selection — no bundled models, no per-model file is ever generated;
-- the page parses and validates with the real Crete services, kernel embedded and registered as the
-  `crete.core` built-in, then builds the configuration tree through the object adapter and refuses
-  selections with the clause that refuses them;
-- where Node runs model bodies in an isolated `node:vm`, the browser runs them through a `Function`-based
-  shim (`app/src/vm-shim.mjs`): the same empty world, no timeout.
-
-The configurator's interaction rules were checked in a headless browser: upload `tv.featuremodel.crete`,
-select `uhdp`, attempt `hd` (refused — `uhdp excludes hd`), attempt to clear `standby` (refused —
-`standby is required by power`). The tracked `.sysml` output is asserted by the transform suite
-(`packages/transform/test/sysml.test.ts`), against the standalone pipeline, not the page.
 
 ## Regenerating the artifacts
 

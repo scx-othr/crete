@@ -1,6 +1,6 @@
 # Crete and the Eclipse Modeling Framework
 
-Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocabulary and re-implements its core idea (models, metamodels, and machine-checkable well-formedness) outside the Eclipse/JAVA stack, on Langium and TypeScript. This page maps the two systems onto each other, and states honestly where each is ahead.
+Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocabulary and re-implements its core idea (models, metamodels, and machine-checkable well-formedness) outside the Eclipse/Java stack, on Langium and TypeScript. This page maps the two systems onto each other, and states honestly where each is ahead.
 
 ---
 
@@ -9,14 +9,14 @@ Crete is not merely *like* EMF — it deliberately reuses EMF's conceptual vocab
 | | EMF / Ecore | Crete |
 |---|---|---|
 | Home | Eclipse, Java | npm, TypeScript |
-| Language workbench | Xtext (+ Xcore) | Langium |
-| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `packages/language/builtins/crete.crete`, user-editable, written in itself |
-| Textual syntax for metamodels | Xcore (separate language) | the same language used everywhere |
+| Language workbench | Xtext | Langium |
+| Kernel metamodel | `Ecore.ecore`, fixed, hand-bootstrapped | `crete.crete`, written in itself |
+| Textual syntax for metamodels | Xcore, EMFText (separate languages) | the same language used everywhere |
 | Textual syntax for models | per-language grammar (Xtext) or generated/Sirius editor | free — the same syntax, at every ontological level |
 | Constraint language | none built in; OCL via OCLinEcore / EMF Validation | JavaScript in `{{ … }}`, declared inline |
-| Extension mechanism | `EAnnotation`, UML profiles | `flag`, `clause` as first-class concepts |
+| Extension mechanism | `EAnnotation`, UML profiles | New metametamodel can extend `crete.crete` concepts |
 | Well-formedness | `EcoreValidator` + hand-written or OCL constraints | generic interpreter of metamodel declarations |
-| Realized instances | `EObject`s in memory, reflective API | none — Crete stops at the model |
+| Runtime instances | `EObject`s in memory, reflective API | Semantic adapter |
 
 The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-level modeling, on Langium.**
 
@@ -35,7 +35,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `attribute` | `EAttribute` | typed by a `primitive`; lexical type of the literal checked |
 | `child` | containment `EReference` (`containment=true`) | anonymous children allowed; defines nesting + scoping |
 | `reference` | non-containment `EReference` | resolved by qualified name |
-| `clause` | *(no counterpart)* | a metamodel-authored relation kind |
+| `clause` | non-containment `EReference` | specific semi-concrete syntax |
 | `:oppositeOf` | `EReference.eOpposite` | Crete enforces symmetry at every level |
 | `@many` | `upperBound = -1` (or `> 1`) | |
 | `@mandatory` | `lowerBound ≥ 1` | |
@@ -46,11 +46,11 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `spec` / `body` | the `body`/`spec` `EAnnotation`s, `EOperation.eBody` | Crete: natural language vs executable JS |
 | `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
 | `extends` clause | `EClassifier.eSuperTypes` / `EGenericType` | multiple inheritance supported |
-| `flag` | `EAnnotation`, UML stereotype | but typed, and relationally constrained |
+| `flag` | boolean `EAttribute` | specific semi-concrete syntax |
 | `@rootable` | *(none)* | EMF permits any `EClass` as resource root |
 | `@acyclic` | *(none; only inheritance cycles are rejected)* | |
-| `EGenericType`, `ETypeParameter` | *(none)* | Crete has no generics |
-| `EObject`, reflective `eGet`/`eSet` | *(none)* | Crete has no runtime object layer, only an AST + proxy for constraints |
+| *(none)* | `EGenericType`, `ETypeParameter` |  Crete has no generics |
+| Semantic adapter (read-only) | `EObject`, reflective `eGet`/`eSet`  | AST + proxy for constraints |
 
 ---
 
@@ -73,9 +73,9 @@ Crete repeats the pattern with different materials:
 
 | | EMF | Crete |
 |---|---|---|
-| Kernel *declared* as | `Ecore.ecore` | `packages/language/builtins/crete.crete` |
+| Kernel *declared* as | `Ecore.ecore` | `crete.crete` |
 | Kernel *given meaning* by | hand-written Java bootstrap + `EcoreValidator` | `crete.langium` + `crete-scoping.ts` + `crete-validator.ts` |
-| Kernel *editable in itself*? | representable, not practically editable | yes — the file is an ordinary model, and the editor validates it |
+| Kernel *editable in itself*? | representable, not practically editable | built-in kernel concepts can be extended |
 | Level above the kernel | *(none; Ecore is the top)* | `crete.crete` is itself validated as a model of itself |
 
 This is why the kernel validator must be *generic*: it cannot be generated from the kernel, because the kernel is what generates the meaning. The same argument forces EMF's hand-written bootstrap.

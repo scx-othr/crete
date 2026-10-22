@@ -175,10 +175,6 @@ core.package crete {
 }
 ```
 
-Note that `concept` extends `type` and has, among its children, a `flag`, a `clause` and a
-`child :ofType concept` — the declaration of typing applies to itself. A metamodel one level up can
-declare a concept *named* `type` without collision: names are resolved relative to their level.
-
 ---
 
 ## 4. Kernel concepts
@@ -230,8 +226,7 @@ annotated artifact; falsy reports `message` as an error, or as a warning when th
 }
 ```
 
-The proxy exposes a deliberately small navigation surface, which doubles as the language's object
-protocol — the same one used by query bodies and by Crete2T templates:
+The proxy exposes a navigation surface — the same one used by query bodies and by Crete2T templates:
 
 | Expression | Meaning |
 |---|---|

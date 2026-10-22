@@ -5,21 +5,11 @@ description: Write a model interpreter for Crete — a JavaScript program that r
 
 # Writing a Crete interpreter
 
-A metamodel gives structure; the validator checks it; **nothing in Crete executes it**. `guard`, `action`,
-`entry`, `exit`, derived bodies and `query` results are declarations waiting for an interpreter to decide
-what they mean and when they run. An interpreter is an ordinary Node program:
+A metamodel gives structure; the validator checks it. An interpreter is an ordinary Node program executing a model:
 
 ```js
 import { artifactProxy, runBody } from 'crete-language';
 import { loadCreteModel } from 'crete-transform';
-```
-
-**Read the reference implementation first:** `example/statemachine/interpreter/statemachine.interpreter.mjs` — a generic,
-interactive interpreter for any model of `example/statemachine/statemachine.crete` (nothing about a concrete
-machine is hardcoded), runnable against the corpus instance:
-
-```bash
-node example/statemachine/interpreter/statemachine.interpreter.mjs example/statemachine/gumball.statemachine.crete --balls=2
 ```
 
 ## Reading structure: the adapter
@@ -126,3 +116,7 @@ for (const step of schedule(model, state)) {         // reads structure: childre
   rather than mocking the proxy.
 - Run `npm test` before committing: the corpus test builds every `example/` file, so if your interpreter
   added a metamodel feature, that is where the fallout appears.
+
+## Reference implementation
+`example/statemachine/interpreter/statemachine.interpreter.mjs` — a generic,
+interactive interpreter for any state machine being instance of `example/statemachine/statemachine.crete`

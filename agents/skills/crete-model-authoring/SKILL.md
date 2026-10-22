@@ -41,7 +41,7 @@ stateMachine GumballMachine {          // one @rootable instance at the unit roo
 | `attribute spec :ofType string` | `spec = "text"` | literal; `@many` ⇒ `spec = ["a", "b"]` |
 | `attribute body :ofType script` | `body = {{ … }}` | one JavaScript body; see traps |
 | `reference initial :ofType state` | `initial = NoQuarter` | resolved by qualified name; qualify if ambiguous |
-| `clause fromState :ofType state` | `:fromState NoQuarter` | `@many` ⇒ `:rel A B` or `:rel [A, B]` |
+| `clause fromState :ofType state` | `:fromState NoQuarter` | `@many` ⇒ `:rel [A, B]` |
 | `flag final` | `@final state TheEnd` | nothing to write when it does not hold |
 | `child :ofType state` | `state S { … }` | containment; `@unnamed` concepts need no name |
 
@@ -54,11 +54,10 @@ multiples.
 `{{ … }}` bodies are *declarations of behavior*, not code the validator runs — with one exception: a
 `constraint` body executes (it states the rule and fires when falsy). Everything else (`guard`, `action`,
 `entry`, `exit`, derived property bodies) waits for an interpreter or a template, which decides what `self`
-is and what the body may reach. That is why `example/statemachine/gumball.statemachine.crete` can write
-`self.balls--` even though a Crete model has no mutable state of its own.
+is and what the body may reach.
 
-- Two flavours, and the difference is semantic: `spec = "…"` is **prose** for a human or a generator;
-  `body = {{ … }}` is **executable** by an interpreter. Give an action one or the other, and say which.
+- `spec = "…"` is **documentation prose** for a human or a generator;
+  `body = {{ … }}` is **executable** by an interpreter.
 - A body cannot end in a brace run shared with the delimiter: `{{ ({ a: { b: 1 } }) }}`, not
   `{{ return { a: { b: 1 }}}}`.
 - A body is a program: `{{ expr }}` is fine, a top-level `return` is not (the engine wraps bodies in an
@@ -84,7 +83,7 @@ is and what the body may reach. That is why `example/statemachine/gumball.statem
   `core.package tmp { package lang { concept state … } }` cannot see `state`, and reports
   `Could not resolve reference to Artifact named 'state'`. Import the file and refer to the name.
 
-## Check it
+## Run diagnostics
 
 ```bash
 node -e "

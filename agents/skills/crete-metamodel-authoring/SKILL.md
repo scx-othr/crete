@@ -54,17 +54,21 @@ fails, the built-in was not registered — in a headless run you must pass it (s
 | Construct | Syntax | Use for |
 |---|---|---|
 | `concept` | `@abstract concept typed` | a kind of thing in the language |
-| `flag` | `flag final` inside a concept | a boolean that defaults to false — model writes `@final`, says nothing when it does not hold |
+| `flag` | `flag final` inside a concept | a boolean that defaults to false — model writes `@final` |
 | `attribute` | `attribute spec :ofType string` | literal data: `string`, `number`, `boolean`, `script` |
 | `child` | `@many child :ofType state` | containment: a tree edge that **defines scope**; unnamed instances allowed |
-| `clause` | `@mandatory clause fromState :ofType state` | a *named relation your language authors*: model writes `:fromState S` |
+| `clause` | `@mandatory clause fromState :ofType state` | a syntactical concise reference preceding the artifact's declaration body: `:fromState S` |
 | `reference` | `@mandatory reference initial :ofType state` | a language-given cross-reference resolved by qualified name: `initial = S` |
 | `query` | see below | behavior that belongs to the model, callable from templates and constraints |
 | `constraint` | see below | well-formedness the validator enforces |
 
-Do not conflate the last three: `child` is containment, `reference` is language-given, `clause` is a
-relation kind introduced *by this metamodel* and its semantics is yours to define. New relation
-semantics belongs on `clause`.
+Do not conflate the last three: `child` is *containment*, `reference` and `clause` are *cross-references*.
+For syntactically concise relations such as typing or inheritance, clauses should be preferred. Syntactical difference in instances:
+```
+@flag thing x :crossReferencesViaClause y {
+  crossReferenceViaReference: z
+}
+```
 
 Cardinality comes from `core.cardinality` flags: `@mandatory`, `@many`, `@unique :requires many`.
 `conceptTypedProperty` adds `@reflexive` and `@acyclic`. Concept flags `root`, `named`, `unnamed`
@@ -97,9 +101,7 @@ subclass of an abstract concept is legal, so put a new flag on the right side de
 - `@weak constraint` downgrades a *rule violation* to a warning; a body that throws or times out is an
   error regardless.
 
-## Check it
-
-Diagnostics without VS Code (`npm run build` first; run from the repository root):
+## Run diagnostics
 
 ```bash
 node -e "

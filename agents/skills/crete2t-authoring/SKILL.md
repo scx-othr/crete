@@ -62,7 +62,7 @@ The entry template's context is `artifactProxy(model)`; navigation is the same a
 Put domain logic in the metamodel as `query` operations, not in helpers. The built-in helpers are
 deliberately domain-free: `concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`.
 
-## Queries: the one rule that costs time
+## Queries
 
 Handlebars invokes a function **found at a path**, and parses a bare name plus argument as a *helper*
 call:
@@ -106,6 +106,17 @@ For a target whose lines *are* the structure (Mermaid's indentation-based `treeV
 output), write one template line per output line and terminate each with `{{newline}}` instead of threading
 `~` through nested tags — see `example/featuremodel/mermaid/fm2treeview.crete2t.hbs`, whose whole recursion is one line.
 
+## Run diagnostics
+
+```bash
+npx crete2t example/er/university.er.crete -t example/er/sql -o /tmp/out && cat /tmp/out/*.sql
+
+# other targets on the same models (no engine change was needed to add them)
+npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
+npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o /tmp/out
+cat /tmp/out/Television.sysml
+```
 ## Traps
 
 - **A reference that shares its concept's name shadows it.** `end.entity` in scope means a clause target
@@ -122,39 +133,3 @@ output), write one template line per output line and terminate each with `{{newl
 - `{{#if x}}}` is **one** `}}}` token, not `}}` + `}`. A branch whose text starts with a closing brace —
   Mermaid's left-side `}|` cardinality — must open with a space: `{{#if e.many}} }|{{else}} ||{{/if}}`
   (whitespace between Mermaid tokens is insignificant).
-
-## Check it
-
-```bash
-npx crete2t example/er/university.er.crete -t example/er/sql -o /tmp/out && cat /tmp/out/*.sql
-
-# other targets on the same models (no engine change was needed to add them)
-npx crete2t example/er/university.er.crete -t example/er/mermaid/er2mermaid.crete2t.hbs -o /tmp/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/mermaid/fm2treeview.crete2t.hbs -o /tmp/out
-npx crete2t example/featuremodel/tv.featuremodel.crete -t example/featuremodel/sysml/fm2sysml.crete2t.hbs -o /tmp/out
-cat /tmp/out/Television.sysml
-```
-
-## What a projection carries, and what it gives up
-
-A specification renders a model into another notation; it decides which facts survive the trip.
-`example/featuremodel/sysml/fm2sysml.crete2t.hbs` is the pattern to copy for a target whose notation cannot say
-everything the model says:
-
-- Project what the target notation has a home for — here the feature tree becomes `part def`s, and modality
-  becomes SysML multiplicity (`optional` → `[0..1]`). Derived strings the notation wants go in the metamodel
-  as queries (`sysmlName`, `sysmlClause`), never in helpers.
-- Be explicit about what the notation cannot carry. A part structure says how a product is built, not which
-  selections are legal, so the cross-tree clauses survive only as `//` comments — the *enforcement* of
-  `requires` / `excludes` is not the transformation's job. Behaviour over a model is what an interpreter
-  adds (see the interpreter skills); the browser feature configurator (`example/statemachine/app/`) is the running
-  example of that split — an interpreter target alongside, and independent of, this one.
-- A recursive target that indents its output threads a hash parameter down the partial calls and re-passes it
-  at each level (`{{> partDecl this indent=(concat ../indent "    ")}}`) — an ancestor partial's hash is not
-  visible under a nested `{{#each}}`. Do not call it `parent`: that is an adapter introspection property.
-- A literal `}` right after a mustache reads as a triple-stache close; emit closing braces as
-  `{{concat indent "}"}}`.
-
-The model must validate or the run stops with exit 1 and nothing written. For anything you keep, add a
-test in `packages/transform/test/` that compares the generated file byte-for-byte — that is how
-reformatting a specification becomes a loud failure instead of a silent one.

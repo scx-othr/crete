@@ -14,10 +14,12 @@ The name is the thesis. Where most frameworks split the job — one notation for
 
 ## The core idea
 
-Crete has exactly **one** declaration construct, `Artifact`, and **one** concrete syntax for it:
+Crete has exactly **one** declaration construct, `Artifact`, and **one** *semi-concrete* syntax for it:
 
 ```
-[@flag …] concept [name] [:clause target …] { attributes, references, children }
+<@flag>* <concept> <name>? <:clause target>* { 
+  <attribute | reference | child>*
+}
 ```
 
 ### Linguistic vs. ontological
