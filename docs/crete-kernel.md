@@ -37,7 +37,7 @@ flowchart TD
     INST -->|instance of| META
 ```
 
-The self-application is *ontological*, not operational: the kernel file is parsed by `crete.langium`
+The self-application is *ontological*: the kernel file is parsed by `crete.langium`
 and checked by the same generic rules as any other file. The **ontological metamodel** of a file —
 what a valid model at that level looks like — is not fixed by the tool; it is whatever the file above
 happens to declare.

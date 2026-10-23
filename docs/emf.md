@@ -33,24 +33,25 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `concept` | `EClass` | Crete adds `@final`, `@rootable`, `@named`/`@unnamed` |
 | `primitive` | `EDataType` | `string`, `number`, `boolean`, `script` |
 | `attribute` | `EAttribute` | typed by a `primitive`; lexical type of the literal checked |
+| `flag` | boolean `EAttribute` | specific semi-concrete syntax resebling natural-language "adjectives" |
 | `child` | containment `EReference` (`containment=true`) | anonymous children allowed; defines nesting + scoping |
-| `reference` | non-containment `EReference` | resolved by qualified name |
-| `clause` | non-containment `EReference` | specific semi-concrete syntax |
+| `reference` | non-containment `EReference` | cross-reference resolved by qualified name |
+| `clause` | non-containment `EReference` | specific semi-concrete syntax resembling natural-language "verbs" |
+| `enum`, `literal` | `EEnum`, `EEnumLiteral` | domain-level, not kernel-level in Crete |
+| `query`, `parameter` | `EOperation`, `EParameter` | |
+| `spec` / `body` | the `body`/`spec` `EAnnotation`s, `EOperation.eBody` | Crete: natural language vs executable JS |
+| `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
 | `:oppositeOf` | `EReference.eOpposite` | Crete enforces symmetry at every level |
 | `@many` | `upperBound = -1` (or `> 1`) | |
 | `@mandatory` | `lowerBound ≥ 1` | |
 | `@unique` | `unique = true` | Crete's `@unique` additionally `:requires many` |
 | `@ordered` (absent) | `ordered = true` | Crete has no ordering notion — sets only implicitly |
-| `enum`, `literal` | `EEnum`, `EEnumLiteral` | domain-level, not kernel-level in Crete |
-| `query`, `parameter` | `EOperation`, `EParameter` | |
-| `spec` / `body` | the `body`/`spec` `EAnnotation`s, `EOperation.eBody` | Crete: natural language vs executable JS |
-| `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
-| `extends` clause | `EClassifier.eSuperTypes` / `EGenericType` | multiple inheritance supported |
-| `flag` | boolean `EAttribute` | specific semi-concrete syntax |
 | `@rootable` | *(none)* | EMF permits any `EClass` as resource root |
 | `@acyclic` | *(none; only inheritance cycles are rejected)* | |
+| `:extends` clause | `EClassifier.eSuperTypes` / `EGenericType` | multiple inheritance supported |
+| `:ofType` clause | `ETypedElement.eType` | primitives for attributes, concepts for references/clauses |
 | *(none)* | `EGenericType`, `ETypeParameter` |  Crete has no generics |
-| Semantic adapter (read-only) | `EObject`, reflective `eGet`/`eSet`  | AST + proxy for constraints |
+| Semantic adapter (read-only) | runtime `EObject`, reflective `eGet`/`eSet`  | read-only AST access and proxy for constraints/transformations/interpreters |
 
 ---
 
