@@ -2,8 +2,14 @@
     "name": "vscode-crete",
     "license": "MIT",
     "description": "The extension specific package",
-    "version": "0.0.1",
+    "version": "0.1.0",
     "displayName": "crete",
+    "publisher": "scx-othr",
+    "icon": "icon.png",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/scx-othr/crete.git"
+    },
     "type": "module",
     "engines": {
         "vscode": "^1.91.0"

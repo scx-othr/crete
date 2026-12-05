@@ -1,5 +1,8 @@
 # Crete
 
+> **VS Code extension:** prebuilt builds live in [`release/`](release/) — the current one is
+> [`vscode-crete-0.1.0.vsix`](release/vscode-crete-0.1.0.vsix).
+
 **Crete is a kernel-based metamodeling language with semi-concrete textual syntax.** It is a language for declaring the *languages of models*: you use Crete to define concepts, their properties, their relationships and their consistency rules, and then you write models in the resulting language — in the very same syntax. See the [metamodel diagram](docs/crete-kernel.md); readers coming from EMF will also find a [terminology crosswalk](docs/emf.md).
 
 The syntax is *semi-concrete*: the language definition offers specific declaration types (notably *flags* and *clauses*) that make the language *almost as readable as individual concrete syntax, inspired by natural language* while offering the generality and flexibility of an abstract-syntax based modeling environment.

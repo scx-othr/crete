@@ -9,3 +9,4 @@ packages/extension/builtins/
 **/src/generated
 *.tsbuildinfo
 *.vsix
+!release/*.vsix

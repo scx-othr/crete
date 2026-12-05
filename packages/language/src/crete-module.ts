@@ -1,11 +1,12 @@
 import { DocumentState, type LangiumDocument, type Module, inject, URI } from 'langium';
-import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
+import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices, type PartialLangiumSharedServices } from 'langium/lsp';
 import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/module.js';
 import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
 import { CreteTokenBuilder } from './crete-script-token.js';
 import { CreteSemanticTokenProvider } from './crete-tokens.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
+import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
 
 /**
@@ -74,9 +75,17 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
     shared: LangiumSharedServices,
     Crete: CreteServices
 } {
+    // Shared LSP service override: pre-loads path-imported files into the workspace index so that
+    // imports resolve even when the referenced file has never been opened in the editor.
+    const sharedPathImports: Module<LangiumSharedServices, PartialLangiumSharedServices> = {
+        lsp: {
+            DocumentUpdateHandler: (services) => new CreteDocumentUpdateHandler(services)
+        }
+    };
     const shared = inject(
         createDefaultSharedModule(context),
-        CreteGeneratedSharedModule
+        CreteGeneratedSharedModule,
+        sharedPathImports
     );
     const Crete = inject(
         createDefaultModule({ shared }),
@@ -94,8 +103,11 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
         // build, so documents that were already linked against an empty registry must be sent back through
         // linking, or their "Could not resolve reference to Artifact named 'crete.core'" markers would stay
         // red until the user touched the file.
-        context.connection.onNotification(CRETE_REGISTER_BUILTINS_METHOD, async (params: CreteBuiltinContribution[]) => {
-            const entries = (params ?? []).map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
+        // vscode-jsonrpc spreads array params into the handler's arguments (positional JSON-RPC params),
+        // so the notification arrives as (...contributions); a single wrapped array is accepted too.
+        context.connection.onNotification(CRETE_REGISTER_BUILTINS_METHOD, async (...args: unknown[]) => {
+            const contributions = (args.length === 1 && Array.isArray(args[0]) ? args[0] : args) as CreteBuiltinContribution[];
+            const entries = contributions.map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
             await Crete.crete.builtinRegistry.register(entries);
             await relinkPathlessImports(shared, Crete);
         });
