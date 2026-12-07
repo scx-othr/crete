@@ -1,7 +1,7 @@
 {
     "name": "vscode-crete",
     "license": "MIT",
-    "description": "The extension specific package",
+    "description": "Crete language support: syntax highlighting, semantic validation, and Crete2T code generation.",
     "version": "0.1.0",
     "displayName": "crete",
     "publisher": "scx-othr",
