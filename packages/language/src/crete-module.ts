@@ -8,6 +8,7 @@ import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
+import { dirname, join } from 'node:path';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -109,7 +110,7 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
             const contributions = (args.length === 1 && Array.isArray(args[0]) ? args[0] : args) as CreteBuiltinContribution[];
             const entries = contributions.map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
             await Crete.crete.builtinRegistry.register(entries);
-            await relinkPathlessImports(shared, Crete);
+            await relinkBuiltinDependents(shared, Crete);
         });
     } else {
         // We don't run inside a language server
@@ -120,7 +121,13 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
 }
 
 /**
- * Re-link and re-validate every document that imports a built-in without a path (`import crete.core`).
+ * Re-link and re-validate every document whose scope depends on the built-in registry.
+ *
+ * That is the documents importing a built-in without a path (`import crete.core`) — and, transitively,
+ * every document importing one of those by file path. The latter matter because their scopes are
+ * computed from the *resolved* references of the imported file (e.g. flag/clause scopes match on the
+ * resolved meta-concept names inside it): an L2 file linked against an empty registry hands its L3
+ * importers empty scopes, and relinking only the L2 file would leave the L3 markers stale.
  *
  * `DocumentBuilder.build(…, { validation: true })` alone is not enough: it resets a validated document
  * to `IndexedReferences`, which is *past* linking, so the stale unresolved-reference diagnostic is
@@ -129,19 +136,38 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
  * language server and an embedded host end up with the same result: a path-less import resolves without
  * the kernel being part of the workspace, and without the user editing anything.
  */
-async function relinkPathlessImports(shared: LangiumSharedServices, services: CreteServices): Promise<void> {
-    const affected = shared.workspace.LangiumDocuments.all
-        .filter(doc => usesPathlessImport(doc))
-        .toArray();
-    if (affected.length === 0) return;
-    for (const doc of affected) {
-        services.references.Linker.unlink(doc);
-        doc.diagnostics = undefined;
-        if (doc.state > DocumentState.ComputedScopes) {
-            doc.state = DocumentState.ComputedScopes;
+async function relinkBuiltinDependents(shared: LangiumSharedServices, services: CreteServices): Promise<void> {
+    const all = shared.workspace.LangiumDocuments.all.toArray();
+    const relinked = new Set<LangiumDocument>();
+    // Wave 1: the documents importing a built-in directly. Each following wave holds the documents
+    // importing one of the previous wave by file path. Waves are built one after the other, because
+    // `build` runs each phase over the whole set: an importer linked in the same call as its imported
+    // file would compute its scopes while the imported file's references are still being re-resolved.
+    let wave = all.filter(doc => usesPathlessImport(doc));
+    while (wave.length > 0) {
+        const importers: LangiumDocument[] = [];
+        for (const doc of all) {
+            if (relinked.has(doc)) continue;
+            const unit = doc.parseResult?.value;
+            if (!isUnit(unit)) continue;
+            const dir = dirname(doc.uri.path);
+            const importsWave = unit.imports.some(i => {
+                const file = i.file;
+                return file !== undefined && wave.some(d => d.uri.toString() === doc.uri.with({ path: join(dir, file) }).toString());
+            });
+            if (importsWave) importers.push(doc);
         }
+        for (const doc of wave) {
+            services.references.Linker.unlink(doc);
+            doc.diagnostics = undefined;
+            if (doc.state > DocumentState.ComputedScopes) {
+                doc.state = DocumentState.ComputedScopes;
+            }
+            relinked.add(doc);
+        }
+        await shared.workspace.DocumentBuilder.build(wave, { validation: true });
+        wave = importers;
     }
-    await shared.workspace.DocumentBuilder.build(affected, { validation: true });
 }
 
 /** True when the document contains at least one import without a `from` path. */

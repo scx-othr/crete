@@ -68,6 +68,28 @@ describe('built-in registry over the LSP wire', () => {
         expect((doc.parseResult.value as Unit).imports[0].artifact.ref?.name).toBe('core');
     });
 
+    it('re-links documents importing a re-linked document by path (L3 through L2)', async () => {
+        // The startup scenario from the bug report: an L3 instance (university.er.crete) imports an L2
+        // metamodel (er.crete), which imports the kernel path-less. The initial build runs while the
+        // registry is still empty, so er.crete's core references fail — and university's flag/clause
+        // scopes, computed from er.crete's *resolved* children, come up empty too. Relinking only the
+        // path-less importers would leave university's markers stale until the user edits it.
+        const { connection, notify } = fakeConnection();
+        const { shared } = createCreteServices({ connection, ...NodeFileSystem });
+
+        const er = await shared.workspace.LangiumDocuments.getOrCreateDocument(
+            URI.file(resolve(repo, 'example/er/er.crete')));
+        const university = await shared.workspace.LangiumDocuments.getOrCreateDocument(
+            URI.file(resolve(repo, 'example/er/university.er.crete')));
+        await shared.workspace.DocumentBuilder.build([er, university], { validation: true });
+        expect(has(diagnostics(university), unresolvedNeedle)).toBe(true);
+
+        await notify(CRETE_REGISTER_BUILTINS_METHOD, [{ package: 'crete.core', resource: KERNEL_URI.toString() }]);
+
+        expect(diagnostics(university).filter(d => d.message.includes(unresolvedNeedle))).toEqual([]);
+        expect(diagnostics(er).filter(d => d.message.includes(unresolvedNeedle))).toEqual([]);
+    });
+
     it('ignores a notification without contributions instead of clearing nothing', async () => {
         const { connection, notify } = fakeConnection();
         const { shared, Crete } = createCreteServices({ connection, ...NodeFileSystem });
