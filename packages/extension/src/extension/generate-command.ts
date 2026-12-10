@@ -66,7 +66,7 @@ async function fromSpecification(
         const model = await pickModel('Transform which model with ' + basename(spec.fsPath) + '?');
         if (!model) return;
         const roots = await read(model, kernelOf(context));
-        await run(context, output, spec, roots, join(dirname(model.fsPath), 'out'));
+        await run(context, output, spec, roots, dirname(model.fsPath));
     } catch (err) {
         report(output, err);
     }
@@ -102,7 +102,7 @@ async function fromModel(
             : await offerAllSpecifications(candidates, model, roots);
         if (!chosen) return;
 
-        await run(context, output, Uri.file(chosen), roots, join(dirname(model.fsPath), 'out'));
+        await run(context, output, Uri.file(chosen), roots, dirname(model.fsPath));
     } catch (err) {
         report(output, err);
     }
@@ -160,9 +160,9 @@ async function run(
     output: OutputChannel,
     spec: Uri,
     roots: Artifact[],
-    defaultOutDir: string,
+    modelDir: string,
 ): Promise<void> {
-    const outDir = await askOutputDirectory(defaultOutDir);
+    const outDir = await askOutputDirectory(modelDir);
     if (!outDir) return;
 
     const written = await window.withProgress(
@@ -276,12 +276,11 @@ async function pickModel(placeHolder: string): Promise<Uri | undefined> {
  * dialog cannot create it. A relative answer is resolved against the directory the default came from —
  * the model's folder, whichever side the action was started from.
  */
-async function askOutputDirectory(defaultOutDir: string): Promise<string | undefined> {
-    const anchor = dirname(defaultOutDir);
+async function askOutputDirectory(anchor: string): Promise<string | undefined> {
     const answer = await window.showInputBox({
         title: 'Crete2T output directory',
         prompt: `Generated files go here (relative to ${label(anchor)})`,
-        value: label(defaultOutDir),
+        value: 'out',
         ignoreFocusOut: true,
     });
     if (!answer || answer.trim() === '') return undefined;
