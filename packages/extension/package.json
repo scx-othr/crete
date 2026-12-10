@@ -2,7 +2,7 @@
     "name": "vscode-crete",
     "license": "MIT",
     "description": "Crete language support: syntax highlighting, semantic validation, and Crete2T code generation.",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "displayName": "crete",
     "publisher": "scx-othr",
     "icon": "icon.png",
@@ -75,9 +75,6 @@
             "resource": "./builtins/crete.crete"
         }]
     },
-    "activationEvents": [
-        "onLanguage:crete"
-    ],
     "main": "./out/extension/main.cjs",
     "scripts": {
         "clean": "shx rm -fr *.tsbuildinfo out syntaxes builtins",
