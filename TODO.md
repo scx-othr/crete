@@ -15,7 +15,7 @@
 
 ### Other tasks
 4. ~~Clean all comments~~ — done, scoped by Felix to *grammar comments only*: stripped from `packages/language/src/crete.langium` (the lexer rationale lives on in `crete-script-token.ts`). Example reference grammars (`example/*/reference/*.langium`) left untouched.
-5. Define release script (increment version based on arg: bugfix, minor, major).
+5. ~~Define release script~~ — done: `npm run release -- <bugfix|minor|major>` (`scripts/release.mjs`) bumps all sub-packages to a consistent version, updates workspace dependency pins, builds, and packages the VSIX into `release/`. First run: vscode-crete 0.2.0.
 
 ### Phase 3 (revised 2026-02)
 - ~~Hover~~ — done (uncommitted): `CreteHoverProvider` in `src/crete-hover.ts` — declaration signatures without `{}` bodies (e.g. `@rootable concept package :extends modelElement`), feature types on attribute hovers, Markdown preview for DOC literals. Tests in `test/hover.test.ts`.
