@@ -2,7 +2,7 @@
     "name": "crete-transform",
     "license": "MIT",
     "description": "Crete2T — model-to-text for Crete, built on Handlebars",
-    "version": "0.0.1",
+    "version": "0.2.0",
     "type": "module",
     "engines": {
         "node": ">=22.0.0",
@@ -45,7 +45,7 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "crete-language": "0.0.1",
+        "crete-language": "0.2.0",
         "handlebars": "~4.7.8",
         "langium": "~4.4.0"
     },

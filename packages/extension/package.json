@@ -2,7 +2,7 @@
     "name": "vscode-crete",
     "license": "MIT",
     "description": "Crete language support: syntax highlighting, semantic validation, and Crete2T code generation.",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "displayName": "crete",
     "publisher": "scx-othr",
     "icon": "icon.png",
@@ -86,8 +86,8 @@
         "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
     },
     "dependencies": {
-        "crete-language": "0.0.1",
-        "crete-transform": "0.0.1",
+        "crete-language": "0.2.0",
+        "crete-transform": "0.2.0",
         "vscode-languageclient": "~10.1.2",
         "vscode-languageserver": "~10.1.2"
     },
