@@ -93,6 +93,30 @@ function execResult(text: string, start: number, end: number): RegExpExecArray {
 }
 
 /**
+ * Strip the common minimum indentation from the lines of a `""" … """` Markdown literal, so
+ * documentation can be indented inside the model file while its content reads as top-level
+ * Markdown (a heading at column 0 is a heading, not an indented code block). The delimiters are
+ * kept; only the lines *after* a line break are de-indented — the first line (the one starting
+ * right after the opening `"""`) is never touched. Whitespace-only lines do not count towards the
+ * minimum and are emitted bare. Idempotent: a value that is already flush is returned unchanged.
+ *
+ * The DOC token keeps the verbatim source (like `SCRIPT` keeps `{{ }}`) — Chevrotain advances the
+ * lexer by the matched image length, so a token may not be shorter than its source range — and the
+ * semantic adapter applies this stripper when a doc value is resolved.
+ */
+export function stripDocIndent(value: string): string {
+    if (!value.startsWith('"""') || !value.endsWith('"""') || !value.includes('\n')) return value;
+    const lines = value.slice(3, -3).split('\n');
+    let min = Infinity;
+    for (let i = 1; i < lines.length; i++) {
+        if (lines[i].trim() !== '') min = Math.min(min, lines[i].length - lines[i].trimStart().length);
+    }
+    if (min === Infinity || min === 0) return value;
+    const body = [lines[0], ...lines.slice(1).map(line => (line.trim() === '' ? '' : line.slice(min)))].join('\n');
+    return '"""' + body + '"""';
+}
+
+/**
  * Token builder that swaps the regex `SCRIPT` pattern for {@link scriptPattern}. Everything else is
  * Langium's default behaviour.
  */

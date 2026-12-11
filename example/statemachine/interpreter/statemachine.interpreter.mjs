@@ -29,7 +29,7 @@
  * Usage:  node example/statemachine/interpreter/statemachine.interpreter.mjs <model.statemachine.crete> [--var=value …]
  * Commands at the prompt: an event name with optional arguments, `help`, or `quit`.
  */
-import { artifactProxy, runBody } from 'crete-language';
+import { artifactProxy, runBody, stripDocIndent } from 'crete-language';
 import { loadCreteModel } from 'crete-transform';
 import { createInterface } from 'node:readline/promises';
 import { dirname, resolve } from 'node:path';
@@ -117,8 +117,9 @@ function runAll(owners, extra = {}) {
         const body = owner.body;
         if (typeof body === 'string') evaluate(body, extra);
         else if (owner.spec) {
-            // The `"""` delimiters come with a doc value verbatim, as `{{ }}` does with a script.
-            const text = String(owner.spec).trim().replace(/^"""/, '').replace(/"""$/, '').trim();
+            // The `"""` delimiters come with a doc value verbatim, as `{{ }}` does with a script;
+            // stripDocIndent also removes the common indent of doc lines written indented.
+            const text = stripDocIndent(String(owner.spec)).trim().replace(/^"""/, '').replace(/"""$/, '').trim();
             console.log(`  · ${text}`);
             spoken.push(text);
         }

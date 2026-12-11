@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Artifact, Unit } from '../src/index.js';
 import { isAttribute, isReference, isClause, isFlag } from '../src/index.js';
 import { makeServices, build } from './helper.js';
+import { stripDocIndent } from '../src/crete-script-token.js';
 
 // Parse without validation and return the single top-level artifact of the (first) document.
 async function parse(text: string) {
@@ -181,5 +182,38 @@ describe('terminal DOC (multiline `""" … """` Markdown literals)', () => {
         expect(doc.parseResult.parserErrors).toHaveLength(0);
         expect(doc.parseResult.lexerErrors ?? []).toHaveLength(0);
         expect(topArtifact(doc).attributes[0].values[0]).toBe('plain');
+    });
+
+    it('keeps the verbatim source in the AST, indented or not', async () => {
+        // The token image may not be shorter than its source range (Chevrotain advances by image
+        // length), so de-indenting happens downstream — in the semantic adapter (stripDocIndent).
+        const doc = await parse('concept C { spec = """\n    # Title\n\n    body text\n    """ }');
+        expect(doc.parseResult.parserErrors).toHaveLength(0);
+        expect(doc.parseResult.lexerErrors ?? []).toHaveLength(0);
+        expect(topArtifact(doc).attributes[0].values[0]).toBe('"""\n    # Title\n\n    body text\n    """');
+    });
+});
+
+describe('stripDocIndent (the semantic adapter de-indents doc values)', () => {
+    it('strips the common minimum indent from the lines after a line break', () => {
+        // Whitespace-only lines (the blank one and the closing indent) do not count towards the
+        // minimum and come out bare.
+        expect(stripDocIndent('"""\n    # Title\n\n    body text\n    """')).toBe('"""\n# Title\n\nbody text\n"""');
+    });
+
+    it('never touches the first line after the opening delimiters', () => {
+        expect(stripDocIndent('"""# Title\n      indented body"""')).toBe('"""# Title\nindented body"""');
+    });
+
+    it('leaves single-line and flush values untouched, and is idempotent', () => {
+        expect(stripDocIndent('"""one line"""')).toBe('"""one line"""');
+        const stripped = stripDocIndent('"""\n  # H\n  b\n"""');
+        expect(stripped).toBe('"""\n# H\nb\n"""');
+        expect(stripDocIndent(stripped)).toBe(stripped);
+    });
+
+    it('passes non-doc strings through', () => {
+        expect(stripDocIndent('"plain"')).toBe('"plain"');
+        expect(stripDocIndent('{{ body }}')).toBe('{{ body }}');
     });
 });

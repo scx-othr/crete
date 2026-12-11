@@ -1,6 +1,7 @@
 import { Script, createContext } from 'node:vm';
 import { type Artifact, isArtifact } from './generated/ast.js';
 import { getAllConceptChildren } from './crete-scoping.js';
+import { stripDocIndent } from './crete-script-token.js';
 
 /**
  * The semantic adapter that exposes a Crete {@link Artifact} as an ordinary JavaScript object.
@@ -59,7 +60,10 @@ export function artifactProxy(artifact: Artifact | undefined): unknown {
         // 3. attributes (literal-valued)
         const attribute = artifact.attributes.find(a => a.attribute?.ref?.name === prop);
         if (attribute) {
-            return { found: true, value: isMany(attribute.attribute?.ref) ? attribute.values : attribute.values[0] };
+            // DOC literals are de-indented by the token scanner; stripping here as well keeps the
+            // adapter's output clean for any value that entered the AST without going through it.
+            const values = attribute.values.map(docValue);
+            return { found: true, value: isMany(attribute.attribute?.ref) ? values : values[0] };
         }
 
         // 4. clauses (user-authored relations)
@@ -138,6 +142,11 @@ function rootOf(artifact: Artifact): Artifact {
 
 function isMany(propertyConcept: Artifact | undefined): boolean {
     return propertyConcept?.flags.some(f => f.flag?.ref?.name === 'many') ?? false;
+}
+
+/** De-indent a `""" … """` Markdown literal; any other value passes through unchanged. */
+function docValue(value: unknown): unknown {
+    return typeof value === 'string' ? stripDocIndent(value) : value;
 }
 
 /**

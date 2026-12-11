@@ -221,4 +221,9 @@ describe('semantic adapter: parent and root navigation', () => {
         // the top-level permission flag is `@rootable`: `self.root.name` is the package name.
         await silent('package p { @named concept C :extends type { constraint { message = "self.root is the root artifact"\n body = {{ self.root.name === "p" }} } }\n C child }');
     });
+    it('exposes de-indented doc values', async () => {
+        // The doc literal is indented inside the model; through the adapter the lines after a
+        // line break arrive flush, so Markdown consumers see a heading, not an indented code block.
+        await silent('package p { @named concept C :extends type { attribute note :ofType doc\n constraint { message = "doc not de-indented"\n body = {{ !self.note.includes("\\n    ") }} } }\n C c { note = """\n    # Heading\n    body\n    """ } }');
+    });
 });

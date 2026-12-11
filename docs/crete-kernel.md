@@ -214,7 +214,15 @@ they are typed by `type`, so a query may return a primitive.
 `modelElement` is the abstract base of the nine element concepts — `package`, `concept`, `flag`,
 `attribute`, `clause`, `reference`, `child`, `query` and `constraint` all extend it — and contributes
 their one shared feature: `doc`, a `""" … """` Markdown documentation string (the `doc` primitive).
-A query's `spec` is typed by the same primitive.
+A query's `spec` is typed by the same primitive. Doc literals may be indented inside the model file:
+the semantic adapter strips the common minimum indent from the lines after a line break (`stripDocIndent`),
+so the Markdown consumers see starts at column 0 — a heading stays a heading, not an indented code block.
+The editor agrees: the crete TextMate grammar highlights the body of a `""" … """` literal with its own
+indentation-tolerant Markdown rules — headings, lists, quotes, fenced code blocks, thematic breaks, escapes,
+inline emphasis, links and URLs — rather than delegating to the stock Markdown grammar, so a heading is
+highlighted as a heading at any indent instead of collapsing into an indented code block. One caveat:
+a fenced code block must be closed — an unclosed fence leaves the rest of the file highlighted as code,
+because TextMate does not end an outer region while a nested one is open.
 
 The eleven kernel flags: `rootable`, `named`, `unnamed`, `abstract`, `final` (on `concept`);
 `mandatory`, `many`, `unique` (on `cardinality`); `reflexive`, `acyclic` (on

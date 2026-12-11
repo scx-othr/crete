@@ -43,6 +43,8 @@ terminal SCRIPT: /{{[\s\S]*?}}/;
 // Multiline Markdown literal. The lazy match ends at the first `"""`. STRING would claim the
 // leading `"` first (Chevrotain is first-match-wins), so CreteTokenBuilder registers DOC as a
 // LONGER_ALT of STRING; then `""" … """` lexes as one DOC token, never as `""` plus junk.
+// The value stays verbatim (like SCRIPT's `{{ }}`); docs may be indented inside the model — the
+// semantic adapter strips the common minimum indent via stripDocIndent (crete-script-token.ts).
 terminal DOC: /"""[\s\S]*?"""/;
 
 hidden terminal WS: /\s+/;

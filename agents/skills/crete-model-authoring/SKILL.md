@@ -22,7 +22,7 @@ rootThing Example {              // one @rootable instance at the root
 |---|---|---|
 | `attribute p :ofType string` | `p = "text"` | `@many` ⇒ `["a","b"]` |
 | `attribute b :ofType script` | `b = {{ … }}` | see *Scripts* |
-| `attribute d :ofType doc` | `d = """ … """` | multiline Markdown; delimiters come with the value |
+| `attribute d :ofType doc` | `d = """ … """` | multiline Markdown; delimiters come with the value, common indent of indented lines is stripped |
 | `reference r :ofType item` | `r = First` | name or qualified name |
 | `clause rel :ofType item` | `:rel First` | `@many` ⇒ `:rel [A, B]` |
 | `flag f` | `@f item X` | absent means false |
