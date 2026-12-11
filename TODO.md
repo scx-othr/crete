@@ -14,7 +14,7 @@
 - Not done: "create missing concept" quick fix (semantics ambiguous — the reference may be an instance usage, not a declaration).
 
 ### Other tasks
-4. Clean all comments.
+4. ~~Clean all comments~~ — done, scoped by Felix to *grammar comments only*: stripped from `packages/language/src/crete.langium` (the lexer rationale lives on in `crete-script-token.ts`). Example reference grammars (`example/*/reference/*.langium`) left untouched.
 5. Define release script (increment version based on arg: bugfix, minor, major).
 
 ### Phase 3 (revised 2026-02)
