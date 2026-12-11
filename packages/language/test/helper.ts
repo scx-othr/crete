@@ -48,6 +48,11 @@ export async function build(
     const docs = Object.entries(files).map(([uri, text]) =>
         ctx.shared.workspace.LangiumDocumentFactory.fromString(text, toUri(uri))
     );
+    // Index the documents like the language server does, so workspace-wide services
+    // (`LangiumDocuments`, used e.g. by the rename provider) behave as in production.
+    for (const doc of docs) {
+        ctx.shared.workspace.LangiumDocuments.addDocument(doc);
+    }
     await ctx.shared.workspace.DocumentBuilder.build(docs, { validation: options.validation ?? true });
     return docs;
 }

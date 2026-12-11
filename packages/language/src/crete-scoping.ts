@@ -125,6 +125,62 @@ export class CreteScopeProvider extends DefaultScopeProvider {
         }    
     }
 
+    /**
+     * Completion fallback for flags whose artifact has no (resolved) concept yet: the flags declared
+     * on every artifact visible from the current position, including inherited ones.
+     */
+    private getVisibleFlagsScope(context: ReferenceInfo): Scope {
+        const byName = new Map<string, AstNodeDescription>();
+        for (const artifact of this.collectVisibleArtifacts(context.container)) {
+            for (const child of getAllConceptChildren(artifact)) {
+                if (child.concept?.ref?.name === 'flag' && child.name && !byName.has(child.name)) {
+                    byName.set(child.name, this.descriptions.createDescription(child, child.name));
+                }
+            }
+        }
+        return this.createScope([...byName.values()]);
+    }
+
+    /**
+     * The artifact nodes visible from `current`, mirroring the visibility rules of
+     * {@link addArtifactScopes}: the artifact subtree, every ancestor artifact, and — at unit level —
+     * the unit's artifacts and wildcard-imported trees.
+     */
+    private collectVisibleArtifacts(current: AstNode): Artifact[] {
+        const result = new Set<Artifact>();
+        const addTree = (artifact: Artifact): void => {
+            result.add(artifact);
+            for (const child of artifact.children) {
+                addTree(child);
+            }
+        };
+        let node: AstNode | undefined = current;
+        while (node !== undefined && !isUnit(node)) {
+            if (isArtifact(node)) {
+                addTree(node);
+            }
+            node = node.$container;
+        }
+        if (isUnit(node)) {
+            for (const artifact of node.artifacts) {
+                addTree(artifact);
+            }
+            for (const imp of node.imports) {
+                const a = imp.artifact.ref;
+                if (!a) {
+                    continue;
+                }
+                addTree(a);
+                if (imp.wildcard) {
+                    for (const c of a.children) {
+                        addTree(c);
+                    }
+                }
+            }
+        }
+        return [...result];
+    }
+
     private addQualifiedScope(root: Artifact, prefix: string, astNodeDescriptions: AstNodeDescription[]) {
         if (root.name) {
             astNodeDescriptions.push(this.descriptions.createDescription(root, prefix + root.name));
@@ -139,6 +195,13 @@ export class CreteScopeProvider extends DefaultScopeProvider {
         const parentArtifact = context.container.$container as Artifact;
         const parentConcept = parentArtifact?.concept?.ref as Artifact;
         if (!parentConcept) {
+            // Flags precede the concept reference in the grammar (`@named concept C`), so while the
+            // user types `@…` the concept is usually not known yet. Instead of offering nothing, fall
+            // back to every flag visible in the surrounding scope — completion suggests, validation
+            // still enforces which flags the eventual concept actually allows.
+            if (childMetaType === 'flag') {
+                return this.getVisibleFlagsScope(context);
+            }
             return EMPTY_SCOPE;
         }
         // Match on the *resolved* meta-concept name, not a textual prefix of the reference:

@@ -4,6 +4,9 @@ import { CreteGeneratedModule, CreteGeneratedSharedModule } from './generated/mo
 import { CreteScopeComputation, CreteScopeProvider } from './crete-scoping.js';
 import { CreteTokenBuilder } from './crete-script-token.js';
 import { CreteSemanticTokenProvider } from './crete-tokens.js';
+import { CreteRenameProvider } from './crete-rename.js';
+import { CreteCodeActionProvider } from './crete-code-action.js';
+import { CreteHoverProvider } from './crete-hover.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
@@ -44,7 +47,13 @@ export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAd
         ScopeProvider: (services) => new CreteScopeProvider(services, services.crete.builtinRegistry)
     },
     lsp: {
-        SemanticTokenProvider: (services) => new CreteSemanticTokenProvider(services)
+        SemanticTokenProvider: (services) => new CreteSemanticTokenProvider(services),
+        // Qualified references (`a.Person`) keep their import prefix when renamed — see crete-rename.ts.
+        RenameProvider: (services) => new CreteRenameProvider(services),
+        // Quick fix: import an artifact that is declared in another file of the workspace.
+        CodeActionProvider: (services) => new CreteCodeActionProvider(services),
+        // Declaration signatures on hover; Markdown preview for DOC literals — see crete-hover.ts.
+        HoverProvider: (services) => new CreteHoverProvider(services)
     },
     validation: {
         CreteValidator: () => new CreteValidator()
