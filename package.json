@@ -12,7 +12,8 @@
         "build:clean": "npm run clean && npm run build",
         "langium:generate": "npm run --workspace packages/language langium:generate",
         "langium:watch": "npm run --workspace packages/language langium:watch",
-        "test": "npm test --workspaces --if-present"
+        "test": "npm test --workspaces --if-present",
+        "release": "node scripts/release.mjs"
     },
     "devDependencies": {
         "@types/node": "~22.20.5",
