@@ -35,7 +35,7 @@ package crete {
         }
 
         @unnamed concept action {
-            attribute spec :ofType string
+            attribute spec :ofType doc
             attribute body :ofType script
         }
 
@@ -49,7 +49,7 @@ package crete {
         @named concept parameter :extends typed
 
         @unnamed concept guard {
-            attribute spec :ofType string
+            attribute spec :ofType doc
             attribute condition :ofType script
         }
     }

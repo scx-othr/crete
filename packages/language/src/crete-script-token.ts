@@ -79,6 +79,11 @@ function skipBlockComment(text: string, start: number): number {
     return end === -1 ? text.length : end + 2;
 }
 
+/** The `LONGER_ALT` option as an array, whether Chevrotain stored it as one token or many. */
+function asArray(longerAlt: unknown): any[] {
+    return longerAlt === undefined ? [] : (Array.isArray(longerAlt) ? longerAlt : [longerAlt]);
+}
+
 /** Build the array-shaped result Chevrotain reads (`[0]` is the token image). */
 function execResult(text: string, start: number, end: number): RegExpExecArray {
     const result = [text.slice(start, end)] as unknown as RegExpExecArray;
@@ -98,6 +103,11 @@ export class CreteTokenBuilder extends DefaultTokenBuilder {
      * could match more text via `LONGER_ALT` — but it discovers that relationship by reading the
      * terminal's *regex source*, which a function pattern does not have. Without this patch, the `{`
      * keyword of the body wins and `{{ … }}` never reaches the scanner.
+     *
+     * The same patch serves `STRING` and `DOC`: Chevrotain's lexer is first-match-wins (see the
+     * `longerAlt` branch of its scan loop), so the earlier `STRING` terminal would claim the leading
+     * `"` of a `""" … """` literal as an empty string. Declaring `DOC` as a longer alternative of
+     * `STRING` lets the lexer prefer the full Markdown literal whenever it matches.
      */
     override buildTokens(grammar: Grammar, options?: { caseInsensitive?: boolean }): ReturnType<DefaultTokenBuilder['buildTokens']> {
         const tokens = super.buildTokens(grammar, options);
@@ -105,10 +115,12 @@ export class CreteTokenBuilder extends DefaultTokenBuilder {
             const script = tokens.find(token => token.name === 'SCRIPT');
             const brace = tokens.find(token => token.name === '{');
             if (script && brace) {
-                const alternatives = brace.LONGER_ALT
-                    ? (Array.isArray(brace.LONGER_ALT) ? brace.LONGER_ALT : [brace.LONGER_ALT])
-                    : [];
-                brace.LONGER_ALT = [...alternatives, script];
+                brace.LONGER_ALT = [...asArray(brace.LONGER_ALT), script];
+            }
+            const doc = tokens.find(token => token.name === 'DOC');
+            const str = tokens.find(token => token.name === 'STRING');
+            if (doc && str) {
+                str.LONGER_ALT = [...asArray(str.LONGER_ALT), doc];
             }
         }
         return tokens;

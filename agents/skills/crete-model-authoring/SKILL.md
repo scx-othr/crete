@@ -16,12 +16,13 @@ rootThing Example {              // one @rootable instance at the root
 }
 ```
 
-## The six ways to put something in an instance
+## The seven ways to put something in an instance
 
 | Metamodel declares | Model writes | Notes |
 |---|---|---|
 | `attribute p :ofType string` | `p = "text"` | `@many` ⇒ `["a","b"]` |
 | `attribute b :ofType script` | `b = {{ … }}` | see *Scripts* |
+| `attribute d :ofType doc` | `d = """ … """` | multiline Markdown; delimiters come with the value |
 | `reference r :ofType item` | `r = First` | name or qualified name |
 | `clause rel :ofType item` | `:rel First` | `@many` ⇒ `:rel [A, B]` |
 | `flag f` | `@f item X` | absent means false |

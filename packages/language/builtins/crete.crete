@@ -1,19 +1,27 @@
 core.package crete {
     package core {
-        @final @rootable concept package {
+        @final @rootable concept package :extends modelElement {
             @many child :ofType package
             @many child :ofType type
         }
 
         @abstract concept type
 
+        // The base of every model element: a documentation string in Markdown.
+        // The qualified `core.doc` keeps the `:ofType` target on the primitive — an unqualified
+        // `doc` here would resolve to the feature being declared, whose name shadows the concept.
+        @abstract concept modelElement {
+            attribute doc :ofType core.doc
+        }
+
         @final @named concept primitive :extends type
         primitive string
         primitive number
         primitive boolean
         primitive script
+        primitive doc
 
-        @final concept concept :extends type {
+        @final concept concept :extends [type, modelElement] {
             flag rootable
             flag unnamed :excludes named
             flag named :excludes unnamed
@@ -26,7 +34,7 @@ core.package crete {
             @many child :ofType constraint
         }
 
-        @final @named concept flag {
+        @final @named concept flag :extends modelElement {
             @many clause requires :ofType flag
             @many @reflexive clause excludes :ofType flag
         }
@@ -39,7 +47,7 @@ core.package crete {
 
         @abstract concept property :extends cardinality
 
-        @final concept attribute :extends property {
+        @final concept attribute :extends [property, modelElement] {
             @mandatory clause ofType :ofType primitive
         }
 
@@ -49,22 +57,22 @@ core.package crete {
             @mandatory clause ofType :ofType concept
         }
 
-        @final concept clause :extends conceptTypedProperty {
+        @final concept clause :extends [conceptTypedProperty, modelElement] {
             clause oppositeOf :ofType clause
         }
 
-        @final concept reference :extends conceptTypedProperty {
+        @final concept reference :extends [conceptTypedProperty, modelElement] {
             clause oppositeOf :ofType reference
         }
 
-        @final @unnamed concept child :extends property {
+        @final @unnamed concept child :extends [property, modelElement] {
             @mandatory clause ofType :ofType concept
         }
 
-        @final @named concept query :extends cardinality {
+        @final @named concept query :extends [cardinality, modelElement] {
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
-            attribute spec :ofType string
+            attribute spec :ofType doc
             attribute body :ofType script
         }
 
@@ -72,7 +80,7 @@ core.package crete {
             @mandatory clause ofType :ofType type
         }
 
-        @final concept constraint {
+        @final concept constraint :extends modelElement {
             flag weak
             attribute message :ofType string
             @mandatory attribute body :ofType script

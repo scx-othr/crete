@@ -20,17 +20,17 @@ import crete.classmodel.types.* from "classmodel.types.crete"
         @public class Shop :implements [CustomerRepository, ArticleRepository] {
             @public operation registerCustomer :ofType Boolean {
                 @in parameter customer :ofType Customer                
-                spec = "If a customer with the same email already exists, do not add and return false.
-                    Otherwise add the customer and return true."
+                spec = """If a customer with the same email already exists, do not add and return false.
+                    Otherwise add the customer and return true."""
             }
             @public operation findCustomer :ofType Customer {
                 parameter email :ofType String
-                spec = "Return the customer matching the provided email address."
+                spec = """Return the customer matching the provided email address."""
                 body = {{ customers.find(c => c.email === email) }}
             }
             @public operation findArticle :ofType Article {
                 parameter ean :ofType String
-                spec = "Return the article matching the provided ean."
+                spec = """Return the article matching the provided ean."""
                 body = {{ articles.find(a => a.ean === ean) }}
             }
         }
@@ -42,14 +42,14 @@ import crete.classmodel.types.* from "classmodel.types.crete"
             @public constructor {
                 parameter name :ofType String
                 parameter email :ofType String                
-                spec = "Create a new Customer with given name and email.
-                    If the provided email address is not valid, raise an exception."
+                spec = """Create a new Customer with given name and email.
+                    If the provided email address is not valid, raise an exception."""
             }
             @public operation placeOrder :ofType Boolean {
                 @in parameter order :ofType Order
-                spec = "For every item of the order, check if enough items are in stock.
+                spec = """For every item of the order, check if enough items are in stock.
                     If so, add to orders and update the items in stock by subtracting the chosen quantity.
-                    Return whether order was added."
+                    Return whether order was added."""
             }
         }
 
@@ -57,16 +57,16 @@ import crete.classmodel.types.* from "classmodel.types.crete"
             @public property orderID :ofType String
             @public property status :ofType OrderStatus
             @public @derived property totalPrice :ofType Decimal {
-                spec = "Return the sum of the products of prices and quantity of all referenced order items."
+                spec = """Return the sum of the products of prices and quantity of all referenced order items."""
                 body = {{ return self.items.map(i => i.quantity * i.article.currentPrice).reduce((s, c) => {return s + c}, 0); }}
             }
             @public constructor {
-                spec = "Create a new order and generate a random UUID for its ID."
+                spec = """Create a new order and generate a random UUID for its ID."""
             }
             @public operation addItem :ofType Boolean {
                 @in parameter item :ofType OrderItem
-                spec = "If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
-                    Otherwise, add the order item to the current order."
+                spec = """If an item referring to the same article already exists in the order, reuse that one and increment its quantity accordingly.
+                    Otherwise, add the order item to the current order."""
             }            
         }
 
@@ -79,8 +79,8 @@ import crete.classmodel.types.* from "classmodel.types.crete"
                 parameter ean :ofType String
                 parameter name :ofType String
                 parameter price :ofType Decimal                
-                spec = "Create a new article from the provided EAN, name, and price.
-                    The provided ean must be a fully qualified EAN code according to the official definition."
+                spec = """Create a new article from the provided EAN, name, and price.
+                    The provided ean must be a fully qualified EAN code according to the official definition."""
                 body = {{
                     if (!validateEan) {
                         throw new Error("invalid EAN: " + ean);
@@ -93,7 +93,7 @@ import crete.classmodel.types.* from "classmodel.types.crete"
             }
             @private @static operation validateEan :ofType Boolean {
                 parameter ean :ofType String
-                spec = "return whether the provided EAN is fully qualified EAN code according to the official definition."
+                spec = """return whether the provided EAN is fully qualified EAN code according to the official definition."""
             }
         }
 

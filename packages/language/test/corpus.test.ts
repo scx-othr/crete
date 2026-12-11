@@ -72,14 +72,18 @@ describe('example corpus (regression)', () => {
         expect(warnings).toHaveLength(0);
     });
 
-    // 667 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
+    // 680 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
     // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; the
     // `pumlModelName` query of `classmodel`; plus the
     // self-hosting custom kernel `crete2.crete` and its language `usecasemodel.crete2.crete`,
     // which together with `plusplus.usecasemodel.crete2.crete` carry the second-kernel demo).
+    // 680 accounts for the DOC extension of the custom kernel `crete2.crete`: its `modelElement`
+    // concept, the `doc` attribute with its `:ofType core.doc`, the `primitive doc`, and the
+    // `:extends modelElement` targets on package/flag/constraint plus the widened extends clauses
+    // of concept/attribute/clause/reference/child/query.
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (667)', async () => {
+    it('produces the expected resolved-reference fingerprint (680)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -91,7 +95,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(667);
+        expect(refs).toBe(680);
     });
 });
 

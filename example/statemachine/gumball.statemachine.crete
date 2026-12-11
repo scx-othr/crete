@@ -15,7 +15,7 @@ stateMachine GumballMachine {
 
     state SoldOut {
         entry { body = {{ console.log("Machine is sold out."); }} }
-        exit { spec = "Print a message indicating that the machine is getting refilled now." }
+        exit { spec = """Print a message indicating that the machine is getting refilled now.""" }
     }
 
     @final state TheEnd {
@@ -24,7 +24,7 @@ stateMachine GumballMachine {
 
     transition :fromState NoQuarter :toState HasQuarter {
         trigger insertQuarter
-        action { spec = "Print a message indicating that the machine is ready and the money was accepted." }
+        action { spec = """Print a message indicating that the machine is ready and the money was accepted.""" }
     }
 
     transition :fromState HasQuarter :toState NoQuarter {
@@ -41,7 +41,7 @@ stateMachine GumballMachine {
         trigger refill {
             parameter amount :ofType Integer
         }
-        action { spec = "add the amount of the balls variable and print a message that the Machine has been refilled to $amount Gumballs." }
+        action { spec = """add the amount of the balls variable and print a message that the Machine has been refilled to $amount Gumballs.""" }
     }
 
     transition :fromState Sold :toState NoQuarter {

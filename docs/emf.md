@@ -31,7 +31,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `package` | `EPackage` | Crete packages nest and are the only legal root |
 | `type` | `EClassifier` | abstract parent of `concept` and `primitive` |
 | `concept` | `EClass` | Crete adds `@final`, `@rootable`, `@named`/`@unnamed` |
-| `primitive` | `EDataType` | `string`, `number`, `boolean`, `script` |
+| `primitive` | `EDataType` | `string`, `number`, `boolean`, `script`, `doc` |
 | `attribute` | `EAttribute` | typed by a `primitive`; lexical type of the literal checked |
 | `flag` | boolean `EAttribute` | specific semi-concrete syntax resebling natural-language "adjectives" |
 | `child` | containment `EReference` (`containment=true`) | anonymous children allowed; defines nesting + scoping |

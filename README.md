@@ -219,10 +219,10 @@ Tests run on Vitest:
 npm test
 ```
 
-143 tests in three suites comprise:
-- **Language (95 tests)** — parsing, scoping and validation of the kernel and of every example
+150 tests in three suites comprise:
+- **Language (102 tests)** — parsing, scoping and validation of the kernel and of every example
   language and model. A corpus test loads all fifteen `example/` files as one workspace and asserts
-  408 artifacts, 667 resolved references, and no errors or warnings.
+  411 artifacts, 680 resolved references, and no errors or warnings.
 - **Transformation (48 tests)** — every `*.crete2t.hbs` specification is run against its models
   and the output is compared byte-for-byte with the tracked files under each target's `out/` directory
   (the ER→SQL benchmark included).

@@ -18,7 +18,7 @@ core.package crete {
             @many core.child :ofType type
             @many core.child :ofType association
             core.query pumlModelName :ofType core.string {
-                spec = "Name for the PlantUML output: this package, descending through a single nested package that holds all the content."
+                spec = """Name for the PlantUML output: this package, descending through a single nested package that holds all the content."""
                 body = {{
                     let p = self;
                     while (true) {
@@ -36,7 +36,7 @@ core.package crete {
         }
 
         @abstract @named core.concept type :extends visibility {
-            core.attribute spec :ofType core.string
+            core.attribute spec :ofType core.doc
             @weak core.constraint {
                 message = "Type names should be uppercase"
                 body = {{ self.name[0] === self.name[0].toUpperCase() }}
@@ -85,7 +85,7 @@ core.package crete {
         @final core.concept property :extends [typed, visibility] {
             core.flag static
             core.flag derived
-            core.attribute spec :ofType core.string
+            core.attribute spec :ofType core.doc
             core.attribute body :ofType core.script
             core.constraint {
                 message = "interface properties must not be static."
@@ -132,7 +132,7 @@ core.package crete {
 
         @abstract core.concept behavioralFeature :extends visibility {
             @many core.child :ofType parameter
-            core.attribute spec :ofType core.string
+            core.attribute spec :ofType core.doc
             core.attribute body :ofType core.script
         }
 

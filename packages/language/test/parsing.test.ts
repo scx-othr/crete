@@ -155,3 +155,31 @@ describe('terminal SCRIPT (brace-balanced `{{ … }}`) is scanned by the token b
         expect(topArtifact(doc).attributes).toHaveLength(1);
     });
 });
+
+describe('terminal DOC (multiline `""" … """` Markdown literals)', () => {
+    it('lexes a multiline Markdown literal as one value', async () => {
+        const doc = await parse('concept C { spec = """# Title\n\nSome **text** with a list:\n- one\n- two""" }');
+        expect(doc.parseResult.parserErrors).toHaveLength(0);
+        expect(doc.parseResult.lexerErrors ?? []).toHaveLength(0);
+        const value = topArtifact(doc).attributes[0].values[0] as string;
+        expect(value.startsWith('"""# Title')).toBe(true);
+        expect(value.endsWith('- two"""')).toBe(true);
+    });
+
+    it('does not end the token at quotes or `{{ }}` inside the doc', async () => {
+        // The leading `"""` must beat the STRING terminal (LONGER_ALT), and the lazy scan must
+        // run to the closing `"""` even though the body carries quotes and script delimiters.
+        const doc = await parse('concept C { spec = """He said "hi" and {{ 1 < 2 }}.""" }');
+        expect(doc.parseResult.parserErrors).toHaveLength(0);
+        const values = topArtifact(doc).attributes[0].values;
+        expect(values).toHaveLength(1);
+        expect(values[0]).toBe('"""He said "hi" and {{ 1 < 2 }}."""');
+    });
+
+    it('leaves ordinary STRING values untouched', async () => {
+        const doc = await parse('concept C { message = "plain" }');
+        expect(doc.parseResult.parserErrors).toHaveLength(0);
+        expect(doc.parseResult.lexerErrors ?? []).toHaveLength(0);
+        expect(topArtifact(doc).attributes[0].values[0]).toBe('plain');
+    });
+});

@@ -9,6 +9,9 @@
       "include": "#comments"
     },
     {
+      "include": "#embedded-markdown"
+    },
+    {
       "include": "#embedded-javascript"
     },
     {
@@ -75,6 +78,27 @@
     "string-character-escape": {
       "name": "constant.character.escape.crete",
       "match": "\\\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\\{[0-9A-Fa-f]+\\}|[0-2][0-7]{0,2}|3[0-6][0-7]?|37[0-7]?|[4-7][0-7]?|.|$)"
+    },
+    "embedded-markdown": {
+      "name": "meta.embedded.block.markdown",
+      "begin": "\"\"\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.crete"
+        }
+      },
+      "end": "\"\"\"",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.crete"
+        }
+      },
+      "contentName": "meta.embedded.block.markdown",
+      "patterns": [
+        {
+          "include": "text.html.markdown"
+        }
+      ]
     },
     "embedded-javascript": {
       "name": "meta.embedded.block.javascript",

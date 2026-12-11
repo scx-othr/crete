@@ -117,7 +117,8 @@ function runAll(owners, extra = {}) {
         const body = owner.body;
         if (typeof body === 'string') evaluate(body, extra);
         else if (owner.spec) {
-            const text = String(owner.spec);
+            // The `"""` delimiters come with a doc value verbatim, as `{{ }}` does with a script.
+            const text = String(owner.spec).trim().replace(/^"""/, '').replace(/"""$/, '').trim();
             console.log(`  · ${text}`);
             spoken.push(text);
         }

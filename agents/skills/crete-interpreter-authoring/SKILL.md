@@ -12,7 +12,7 @@ An interpreter is an ordinary Node program (`artifactProxy`, `runBody` from `cre
 `artifactProxy(artifact)` exposes a node as a plain object; resolution order, first match wins:
 
 1. `ast` (raw node, the escape hatch), `name`, `concept`, `children` (map of child concept name → list), `parent`, `root`, `toString` — **reserved**, they beat any same-named feature, which is why a metamodel may not declare one
-2. flags (`true` when set) · attributes (array when `@many`; a `script` arrives as raw source **including** `{{ }}`)
+2. flags (`true` when set) · attributes (array when `@many`; a `script` arrives as raw source **including** `{{ }}`, a `doc` **including** `"""`)
 3. clauses, then references → target proxy or list
 4. child collections by declared `:ofType` concept name → **always an array**, subtypes included
 5. queries → callables taking the declared parameters

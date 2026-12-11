@@ -22,8 +22,8 @@ Clause:
                                  | targets+=[Artifact:QName]);
 
 Attribute:
-    attribute=[Artifact:QName] '=' ('[' values+=(STRING|NUMBER|BOOL|SCRIPT) (',' values+=(STRING|NUMBER|BOOL|SCRIPT))* ']'
-                                    | values+=(STRING|NUMBER|BOOL|SCRIPT));
+    attribute=[Artifact:QName] '=' ('[' values+=(STRING|NUMBER|BOOL|SCRIPT|DOC) (',' values+=(STRING|NUMBER|BOOL|SCRIPT|DOC))* ']'
+                                    | values+=(STRING|NUMBER|BOOL|SCRIPT|DOC));
 
 Reference:
     reference=[Artifact:QName] '=' ('[' targets+=[Artifact:QName] (',' targets+=[Artifact:QName])* ']'
@@ -40,6 +40,10 @@ terminal ID: /[_a-zA-Z][\w_]*/;
 terminal STRING: /"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/;
 // Balanced `{{ … }}` scanning is installed by CreteTokenBuilder; see src/crete-script-token.ts.
 terminal SCRIPT: /{{[\s\S]*?}}/;
+// Multiline Markdown literal. The lazy match ends at the first `"""`. STRING would claim the
+// leading `"` first (Chevrotain is first-match-wins), so CreteTokenBuilder registers DOC as a
+// LONGER_ALT of STRING; then `""" … """` lexes as one DOC token, never as `""` plus junk.
+terminal DOC: /"""[\s\S]*?"""/;
 
 hidden terminal WS: /\s+/;
 hidden terminal ML_COMMENT: /\/\*[\s\S]*?\*\//;

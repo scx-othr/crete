@@ -1,6 +1,6 @@
 # The Crete kernel
 
-`packages/language/builtins/crete.crete` is the whole of Crete's built-in semantics: fifteen concepts
+`packages/language/builtins/crete.crete` is the whole of Crete's built-in semantics: sixteen concepts
 and eleven flags, declared *in Crete itself*. Everything the tool understands about concepts,
 properties, relationships and constraints is in that one file; this page maps it out.
 
@@ -89,25 +89,33 @@ qualified name; the corresponding cross-references (`concept`, `artifact`, `flag
 
 ## 3. The kernel, in full
 
-The kernel is an ordinary sentence of the same grammar, declaring fifteen concepts:
+The kernel is an ordinary sentence of the same grammar, declaring sixteen concepts:
 
 ```crete
 core.package crete {
     package core {
-        @final @rootable concept package {
+        @final @rootable concept package :extends modelElement {
             @many child :ofType package
             @many child :ofType type
         }
 
         @abstract concept type
 
+        // The base of every model element: a documentation string in Markdown.
+        // The qualified `core.doc` keeps the `:ofType` target on the primitive — an unqualified
+        // `doc` here would resolve to the feature being declared, whose name shadows the concept.
+        @abstract concept modelElement {
+            attribute doc :ofType core.doc
+        }
+
         @final @named concept primitive :extends type
         primitive string
         primitive number
         primitive boolean
         primitive script
+        primitive doc
 
-        @final concept concept :extends type {
+        @final concept concept :extends [type, modelElement] {
             flag rootable
             flag unnamed :excludes named
             flag named :excludes unnamed
@@ -120,7 +128,7 @@ core.package crete {
             @many child :ofType constraint
         }
 
-        @final @named concept flag {
+        @final @named concept flag :extends modelElement {
             @many clause requires :ofType flag
             @many @reflexive clause excludes :ofType flag
         }
@@ -133,7 +141,7 @@ core.package crete {
 
         @abstract concept property :extends cardinality
 
-        @final concept attribute :extends property {
+        @final concept attribute :extends [property, modelElement] {
             @mandatory clause ofType :ofType primitive
         }
 
@@ -143,22 +151,22 @@ core.package crete {
             @mandatory clause ofType :ofType concept
         }
 
-        @final concept clause :extends conceptTypedProperty {
+        @final concept clause :extends [conceptTypedProperty, modelElement] {
             clause oppositeOf :ofType clause
         }
 
-        @final concept reference :extends conceptTypedProperty {
+        @final concept reference :extends [conceptTypedProperty, modelElement] {
             clause oppositeOf :ofType reference
         }
 
-        @final @unnamed concept child :extends property {
+        @final @unnamed concept child :extends [property, modelElement] {
             @mandatory clause ofType :ofType concept
         }
 
-        @final @named concept query :extends cardinality {
+        @final @named concept query :extends [cardinality, modelElement] {
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
-            attribute spec :ofType string
+            attribute spec :ofType doc
             attribute body :ofType script
         }
 
@@ -166,7 +174,7 @@ core.package crete {
             @mandatory clause ofType :ofType type
         }
 
-        @final concept constraint {
+        @final concept constraint :extends modelElement {
             flag weak
             attribute message :ofType string
             @mandatory attribute body :ofType script
@@ -183,7 +191,8 @@ core.package crete {
 |---|---|---|
 | `package` | `@final @rootable` | Namespace of nested packages and types; the only legal root of a file |
 | `type` | `@abstract` | Abstract parent of everything nameable as a type |
-| `primitive` | `@final @named` | Scalar value type; built-ins `string`, `number`, `boolean`, `script` |
+| `modelElement` | `@abstract` | Base of the nine element concepts (`package`, `concept`, `flag`, `attribute`, `clause`, `reference`, `child`, `query`, `constraint`); contributes the `doc` attribute |
+| `primitive` | `@final @named` | Scalar value type; built-ins `string`, `number`, `boolean`, `script`, `doc` |
 | `concept` | `@final` | A declared type: named or unnamed, abstract or final, extending others acyclically |
 | `flag` | `@final @named` | Boolean modifier with `:requires` / `:excludes` relationships |
 | `cardinality` | `@abstract` | Carries `@mandatory`, `@many`, `@unique` |
@@ -193,7 +202,7 @@ core.package crete {
 | `reference` | `@final` | Cross-reference typed by a `concept`, language-given |
 | `clause` | `@final` | Cross-reference whose *kind* is authored by the metamodel — `:extends`, `:includes`, `:requires` are clauses, not built-ins |
 | `conceptTypedProperty` | `@abstract @named` | Shared parent of `clause` and `reference`; adds `@reflexive`, `@acyclic` |
-| `query` | `@final @named` | Behavior: `spec` in words, `body` in `{{ … }}` scripts |
+| `query` | `@final @named` | Behavior: `spec` in Markdown (`""" … """`), `body` in `{{ … }}` scripts |
 | `parameter` | `@final @named` | Query parameter, typed by any `type` |
 | `constraint` | `@final` | `message` plus a mandatory `body` script; `@weak` downgrades to a warning |
 
@@ -201,6 +210,11 @@ core.package crete {
 `@unique` apply uniformly to attributes, children, references and clauses. `query` and `parameter`
 extend `cardinality` rather than `property`: they get bounds but none of the feature machinery, and
 they are typed by `type`, so a query may return a primitive.
+
+`modelElement` is the abstract base of the nine element concepts — `package`, `concept`, `flag`,
+`attribute`, `clause`, `reference`, `child`, `query` and `constraint` all extend it — and contributes
+their one shared feature: `doc`, a `""" … """` Markdown documentation string (the `doc` primitive).
+A query's `spec` is typed by the same primitive.
 
 The eleven kernel flags: `rootable`, `named`, `unnamed`, `abstract`, `final` (on `concept`);
 `mandatory`, `many`, `unique` (on `cardinality`); `reflexive`, `acyclic` (on

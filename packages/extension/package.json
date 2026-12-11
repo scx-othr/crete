@@ -29,7 +29,8 @@
             "scopeName": "source.crete",
             "path": "syntaxes/crete.tmLanguage.json",
             "embeddedLanguages": {
-                "meta.embedded.block.javascript": "javascript"
+                "meta.embedded.block.javascript": "javascript",
+                "meta.embedded.block.markdown": "markdown"
             }
         }],
         "commands": [

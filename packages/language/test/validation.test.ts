@@ -97,6 +97,15 @@ describe('validation: attributes (allowed type / many / unique)', () => {
     it('rejects a value of the wrong literal type', async () => {
         await fires('package p { concept C { attribute level :ofType number }\n C c { level = "oops" } }', 'Incompatible type for value');
     });
+    it('accepts a """ … """ value on a doc-typed attribute', async () => {
+        await silent('package p { concept C :extends type { attribute spec :ofType doc\n doc = """# Heading\n\n**text**""" } }');
+    });
+    it('accepts doc on the kernel model elements (concept, query)', async () => {
+        await silent('package p { concept C :extends type { doc = """concept doc"""\n query q :ofType type { doc = """query doc"""\n spec = """spec doc"""\n body = {{ return 1 }} } } }');
+    });
+    it('rejects a plain string where DOC is expected', async () => {
+        await fires('package p { concept C :extends type { attribute spec :ofType doc }\n C c { spec = "oops" } }', 'Incompatible type for value');
+    });
     it('rejects multiple values on a non-many attribute', async () => {
         await fires('package p { concept C { attribute n :ofType number }\n C c { n = [1, 2] } }', 'Multiple values for non-many attribute');
     });

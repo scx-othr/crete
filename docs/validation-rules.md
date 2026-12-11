@@ -76,7 +76,7 @@ inheritance- and subtype-aware (`getAllConceptChildren`, `isCompatibleConcept`).
 
 | Check | Reported when | Message |
 |---|---|---|
-| `allowedAttributeType` | A value's JavaScript type differs from the attribute's `:ofType` (`script` accepts `{{ … }}` strings) | *Incompatible type for value v of attribute a: expected T but got U.* |
+| `allowedAttributeType` | A value's JavaScript type differs from the attribute's `:ofType` (`script` accepts `{{ … }}` strings, `doc` accepts `""" … """` strings) | *Incompatible type for value v of attribute a: expected T but got U.* |
 | `manyAttribute` | More than one value on a non-`@many` attribute | *Multiple values for non-many attribute a.* |
 | `uniqueAttributeValues` | Duplicate values on a `@unique` attribute | *No duplicate values are allowed for unique attribute a.* |
 | `mandatoryAttribute` | An `@mandatory` attribute carries no value | *No values for mandatory attribute type a.* |

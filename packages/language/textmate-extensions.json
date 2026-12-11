@@ -1,10 +1,26 @@
 {
   "patterns": [
+    { "include": "#embedded-markdown" },
     { "include": "#embedded-javascript" },
     { "include": "#clause" },
     { "include": "#flag" }
   ],
   "repository": {
+    "embedded-markdown": {
+      "name": "meta.embedded.block.markdown",
+      "begin": "\"\"\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.section.embedded.begin.crete" }
+      },
+      "end": "\"\"\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.section.embedded.end.crete" }
+      },
+      "contentName": "meta.embedded.block.markdown",
+      "patterns": [
+        { "include": "text.html.markdown" }
+      ]
+    },
     "embedded-javascript": {
       "name": "meta.embedded.block.javascript",
       "begin": "{{",
