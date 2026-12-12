@@ -70,6 +70,12 @@
                 "title": "Diagram",
                 "category": "Crete",
                 "icon": "$(type-hierarchy-sub)"
+            },
+            {
+                "command": "crete.diagram.reveal",
+                "title": "Reveal in Diagram",
+                "category": "Crete",
+                "icon": "$(eye)"
             }
         ],
         "menus": {
@@ -95,6 +101,11 @@
                     "command": "crete2t.generateFromModel",
                     "when": "resourceExtname == .crete",
                     "group": "navigation@1"
+                },
+                {
+                    "command": "crete.diagram.reveal",
+                    "when": "editorLangId == crete",
+                    "group": "navigation@2"
                 }
             ],
             "editor/title": [

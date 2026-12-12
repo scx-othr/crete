@@ -10,11 +10,13 @@
  */
 import ELKDefault from 'elkjs/lib/elk.bundled.js';
 import { type ElkEdgeSection, type ElkExtendedEdge, type ElkNode } from 'elkjs';
-import type { DiagramModel, DiagramNode } from 'crete-language';
+import type { DiagramModel, DiagramNode, DiagramRange } from 'crete-language';
 
 /** Layout constants, in px. */
 const PAD_X = 14;
 const HEADER_H = 28;
+/** Height of the italic flags line; a header without flags is just {@link HEADER_H}. */
+const FLAGS_H = 20;
 const ROW_H = 19;
 const PAD_BOTTOM = 10;
 const MIN_W = 130;
@@ -50,11 +52,20 @@ const vscodeApi = (window as unknown as {
 // --------------------------------------------------------------------------- messages
 
 window.addEventListener('message', (event: MessageEvent) => {
-    const msg = event.data as { type?: string; model?: DiagramModel; message?: string } | undefined;
+    const msg = event.data as {
+        type?: string;
+        model?: DiagramModel;
+        message?: string;
+        position?: { line: number; character: number };
+    } | undefined;
     if (msg?.type === 'model' && msg.model !== undefined) {
         void render(msg.model, ++generation);
     } else if (msg?.type === 'error') {
         note(msg.message ?? 'Diagram unavailable.');
+    } else if (msg?.type === 'highlight' && msg.position !== undefined) {
+        // Text → diagram sync: remember the cursor until the model of this document is on screen.
+        pendingHighlight = msg.position;
+        applyHighlight();
     }
 });
 
@@ -62,22 +73,51 @@ window.addEventListener('message', (event: MessageEvent) => {
 
 interface Size { width: number; height: number }
 
+/** Height of a node's header: the italic flags line only when flags are present. */
+function headerHeight(node: DiagramNode): number {
+    return (node.flags !== undefined && node.flags.length > 0 ? FLAGS_H : 0) + HEADER_H;
+}
+
 /** Content box of a node: header plus compartment rows. */
 function contentSize(node: DiagramNode): Size {
+    let width = headerWidth(node);
     measure.font = font;
-    let width = measure.measureText(node.header).width;
     for (const row of node.rows) {
         width = Math.max(width, measure.measureText(row).width);
     }
     return {
         width: Math.max(MIN_W, Math.ceil(width) + PAD_X * 2),
-        height: HEADER_H + node.rows.length * ROW_H + PAD_BOTTOM
+        height: headerHeight(node) + node.rows.length * ROW_H + PAD_BOTTOM
     };
+}
+
+/** Width of the header: the italic flags line against the bold concept + plain name line. */
+function headerWidth(node: DiagramNode): number {
+    let main = 0;
+    if (node.concept !== undefined) {
+        main += measureFont(`bold ${font}`, node.concept) + 4;
+    }
+    if (node.name !== undefined) {
+        main += measureFont(font, node.name);
+    }
+    const flags = node.flags !== undefined && node.flags.length > 0
+        ? measureFont(`italic ${font}`, node.flags.join(' '))
+        : 0;
+    return Math.max(main, flags);
+}
+
+function measureFont(fontSpec: string, text: string): number {
+    measure.font = fontSpec;
+    return measure.measureText(text).width;
 }
 
 async function render(model: DiagramModel, gen: number): Promise<void> {
     readFont();
     viewport.replaceChildren();
+    highlighted = undefined;
+    nodeGroups.clear();
+    drawnSizes.clear();
+    modelById.clear();
     collapsedNote.hidden = !model.collapsed;
     if (model.nodes.length === 0) {
         emptyNote.textContent = EMPTY_TEXT;
@@ -86,7 +126,7 @@ async function render(model: DiagramModel, gen: number): Promise<void> {
     }
     emptyNote.hidden = true;
 
-    const byId = new Map<string, DiagramNode>();
+    const byId = modelById;
     const sizes = new Map<string, Size>();
     const parentOf = new Map<string, string>();
     const index = (node: DiagramNode): void => {
@@ -121,9 +161,9 @@ async function render(model: DiagramModel, gen: number): Promise<void> {
                 targets: [edge.target],
                 labels: [{
                     id: `e${i}#label`,
-                    text: edge.label,
-                    width: measureTextWidth(edge.label),
-                    height: EDGE_LABEL_H
+                    text: edge.reverseLabel === undefined ? edge.label : `${edge.label}\n${edge.reverseLabel}`,
+                    width: Math.max(measureTextWidth(edge.label), edge.reverseLabel === undefined ? 0 : measureTextWidth(edge.reverseLabel)),
+                    height: edge.reverseLabel === undefined ? EDGE_LABEL_H : EDGE_LABEL_H * 2
                 }]
             }))
         ]
@@ -143,6 +183,7 @@ async function render(model: DiagramModel, gen: number): Promise<void> {
     if (!userMoved) {
         fit();
     }
+    applyHighlight();
 }
 
 /**
@@ -180,7 +221,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Attrs = Record<string, string | number | undefined>;
 
-function el(tag: string, attrs: Attrs, ...children: SVGElement[]): SVGElement {
+function el(tag: string, attrs: Attrs, ...children: (SVGElement | Text)[]): SVGElement {
     const node = document.createElementNS(SVG_NS, tag);
     for (const [key, value] of Object.entries(attrs)) {
         if (value !== undefined) {
@@ -226,7 +267,8 @@ function draw(
     svg.querySelector('#arrow path')?.setAttribute('fill', palette.edgeColor);
 
     // Absolute positions: ELK reports child coordinates relative to their parent.
-    const positions = new Map<string, { x: number; y: number }>();
+    const positions = drawnPositions;
+    positions.clear();
     const collect = (node: ElkNode, ax: number, ay: number): void => {
         positions.set(node.id, { x: ax, y: ay });
         for (const child of node.children ?? []) {
@@ -258,23 +300,34 @@ function draw(
             .join(' ');
         if (path !== undefined && path !== '') {
             edgeLayer.append(el('path', {
-                d: path, fill: 'none', stroke: palette.edgeColor, 'stroke-width': 1.5, 'marker-end': 'url(#arrow)'
+                d: path, fill: 'none', stroke: palette.edgeColor, 'stroke-width': 1.5, 'marker-end': 'url(#arrow)',
+                // Bidirectional clauses get a head at both ends; `auto-start-reverse` (see the marker
+                // definition in the host HTML) orients the same marker backwards at the path start.
+                'marker-start': edge.reverseLabel === undefined ? undefined : 'url(#arrow)'
             }));
         }
         const label = placedEdge.labels?.[0];
         if (label !== undefined && label.x !== undefined && label.y !== undefined) {
-            edgeLayer.append(svgText(label.text ?? '', {
-                x: label.x + origin.x + (label.width ?? 0) / 2,
-                y: label.y + origin.y + (label.height ?? 0) / 2,
-                'text-anchor': 'middle',
-                'dominant-baseline': 'central',
-                fill: palette.rowColor,
-                'font-size': 12,
-                'paint-order': 'stroke',
-                stroke: palette.pageBg,
-                'stroke-width': 4,
-                'stroke-linejoin': 'round'
-            }));
+            const lx = label.x;
+            const ly = label.y;
+            // Merged bidirectional edges carry two labels, stacked at the midpoint.
+            const lines = (label.text ?? '').split('\n');
+            const lineHeight = (label.height ?? EDGE_LABEL_H) / lines.length;
+            lines.forEach((line, i) => {
+                edgeLayer.append(svgText(line, {
+                    x: lx + origin.x + (label.width ?? 0) / 2,
+                    y: ly + origin.y + lineHeight * (i + 0.5),
+                    'text-anchor': 'middle',
+                    'dominant-baseline': 'central',
+                    fill: palette.rowColor,
+                    'font-size': 12,
+                    'font-style': 'italic',
+                    'paint-order': 'stroke',
+                    stroke: palette.pageBg,
+                    'stroke-width': 4,
+                    'stroke-linejoin': 'round'
+                }));
+            });
         }
     });
 
@@ -330,6 +383,7 @@ function drawNode(
     const pos = positions.get(placed.id) ?? { x: placed.x ?? 0, y: placed.y ?? 0 };
     const stub = modelNode?.stub === true;
     const border = stub ? palette.stubColor : palette.boxBorder;
+    drawnSizes.set(placed.id, size);
 
     const group = el('g', {});
     if (modelNode?.uri !== undefined) {
@@ -348,20 +402,40 @@ function drawNode(
         fill: palette.boxFill, stroke: border, 'stroke-width': stub ? 1 : 1.25,
         'stroke-dasharray': stub ? '5,4' : undefined
     }));
+    nodeGroups.set(placed.id, group);
     if (modelNode !== undefined) {
-        group.append(svgText(modelNode.header, {
-            x: pos.x + size.width / 2, y: pos.y + HEADER_H / 2,
+        const head = headerHeight(modelNode);
+        const flags = modelNode.flags ?? [];
+        if (flags.length > 0) {
+            group.append(svgText(flags.join(' '), {
+                x: pos.x + size.width / 2, y: pos.y + FLAGS_H / 2,
+                'text-anchor': 'middle', 'dominant-baseline': 'central',
+                fill: stub ? palette.stubColor : palette.headerColor, 'font-size': 12, 'font-style': 'italic'
+            }));
+        }
+        // Main header line: bold concept, plain name — tspans keep mixed weights in one centered line.
+        const main = el('text', {
+            x: pos.x + size.width / 2, y: pos.y + (flags.length > 0 ? FLAGS_H : 0) + HEADER_H / 2,
             'text-anchor': 'middle', 'dominant-baseline': 'central',
-            fill: stub ? palette.stubColor : palette.headerColor, 'font-size': 12, 'font-weight': 600
-        }));
+            fill: stub ? palette.stubColor : palette.headerColor, 'font-size': 12
+        });
+        if (modelNode.concept !== undefined) {
+            main.append(el('tspan', { 'font-weight': 600 }, document.createTextNode(modelNode.concept)));
+        }
+        if (modelNode.name !== undefined) {
+            main.append(el('tspan', {}, document.createTextNode(
+                modelNode.concept !== undefined ? ` ${modelNode.name}` : modelNode.name
+            )));
+        }
+        group.append(main);
         if (modelNode.rows.length > 0) {
             group.append(el('line', {
-                x1: pos.x, y1: pos.y + HEADER_H, x2: pos.x + size.width, y2: pos.y + HEADER_H,
+                x1: pos.x, y1: pos.y + head, x2: pos.x + size.width, y2: pos.y + head,
                 stroke: border, 'stroke-width': 1
             }));
             modelNode.rows.forEach((row, i) => {
                 group.append(svgText(row, {
-                    x: pos.x + PAD_X, y: pos.y + HEADER_H + (i + 0.5) * ROW_H + 2,
+                    x: pos.x + PAD_X, y: pos.y + head + (i + 0.5) * ROW_H + 2,
                     'text-anchor': 'start', 'dominant-baseline': 'central',
                     fill: palette.rowColor, 'font-size': 12
                 }));
@@ -450,6 +524,83 @@ window.addEventListener('resize', () => {
         fit();
     }
 });
+
+// --------------------------------------------------------------------------- highlight (text → diagram)
+
+/** Model nodes of the current frame, for range-based highlight lookup. */
+const modelById = new Map<string, DiagramNode>();
+/** Drawn groups per node id, for restyling the highlighted box. */
+const nodeGroups = new Map<string, SVGElement>();
+/** Absolute box positions and drawn sizes of the current frame, for scrolling highlights into view. */
+const drawnPositions = new Map<string, { x: number; y: number }>();
+const drawnSizes = new Map<string, Size>();
+/** Cursor position to highlight; kept until a render can apply it. */
+let pendingHighlight: { line: number; character: number } | undefined;
+let highlighted: SVGElement | undefined;
+
+/**
+ * Highlight the innermost box whose declaration contains the cursor and scroll it into view when it
+ * is off screen. The extension host sends the position on every selection change.
+ */
+function applyHighlight(): void {
+    if (highlighted !== undefined || pendingHighlight === undefined) {
+        return;
+    }
+    const at = pendingHighlight;
+    let best: { id: string; span: number } | undefined;
+    for (const [id, node] of modelById) {
+        if (node.range === undefined || !containsRange(node.range, at)) {
+            continue;
+        }
+        const span = (node.range.end.line - node.range.start.line + 1) * 100000
+            + (node.range.end.character - node.range.start.character);
+        if (best === undefined || span < best.span) {
+            best = { id, span };
+        }
+    }
+    if (best === undefined) {
+        return;
+    }
+    const group = nodeGroups.get(best.id);
+    if (group === undefined) {
+        return;
+    }
+    highlighted = group;
+    const rect = group.querySelector('rect');
+    rect?.setAttribute('stroke', css('--vscode-focusBorder', '#007fd4'));
+    rect?.setAttribute('stroke-width', '2');
+    scrollIntoView(best.id);
+}
+
+function containsRange(range: DiagramRange, at: { line: number; character: number }): boolean {
+    if (at.line < range.start.line || at.line > range.end.line) {
+        return false;
+    }
+    if (at.line === range.start.line && at.character < range.start.character) {
+        return false;
+    }
+    return !(at.line === range.end.line && at.character > range.end.character);
+}
+
+/** Centers the box in the viewport — but only when it is not fully visible already. */
+function scrollIntoView(id: string): void {
+    const pos = drawnPositions.get(id);
+    const size = drawnSizes.get(id);
+    if (pos === undefined || size === undefined) {
+        return;
+    }
+    const vw = svg.clientWidth || 800;
+    const vh = svg.clientHeight || 600;
+    const sx = pos.x * view.k + view.x;
+    const sy = pos.y * view.k + view.y;
+    if (sx >= 0 && sy >= 0 && sx + size.width * view.k <= vw && sy + size.height * view.k <= vh) {
+        return;
+    }
+    view.x = vw / 2 - (pos.x + size.width / 2) * view.k;
+    view.y = vh / 2 - (pos.y + size.height / 2) * view.k;
+    userMoved = true;
+    applyView();
+}
 
 // --------------------------------------------------------------------------- helpers
 

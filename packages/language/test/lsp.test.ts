@@ -141,9 +141,9 @@ describe('lsp: document symbols (outline)', () => {
             textDocument: textDoc(doc.uri.toString())
         });
         const names = flatten(symbols).map(s => s.name);
-        expect(names).toContain('C');
-        expect(names).toContain('D');
-        expect(names).toContain('p');
+        expect(names).toContain('concept C');
+        expect(names).toContain('concept D');
+        expect(names).toContain('package p');
     });
 });
 

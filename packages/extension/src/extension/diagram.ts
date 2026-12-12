@@ -39,7 +39,10 @@ export class CreteDiagramManager implements vscode.Disposable {
             vscode.commands.registerCommand('crete.diagram.text', () => this.showText()),
             vscode.commands.registerCommand('crete.diagram.textAndDiagram', () => this.show('beside')),
             vscode.commands.registerCommand('crete.diagram.diagramOnly', () => this.show('current')),
+            vscode.commands.registerCommand('crete.diagram.reveal', () => this.revealInDiagram()),
             vscode.window.onDidChangeActiveTextEditor(editor => this.follow(editor)),
+            // Text → diagram sync: keep the open diagram highlighted at the editor cursor.
+            vscode.window.onDidChangeTextEditorSelection(event => this.followSelection(event)),
             vscode.workspace.onDidChangeTextDocument(event => {
                 if (event.document.languageId === 'crete') {
                     this.schedule(event.document.uri.toString());
@@ -203,6 +206,46 @@ export class CreteDiagramManager implements vscode.Disposable {
     <script nonce="${nonce}" src="${script}"></script>
 </body>
 </html>`;
+    }
+
+    // ----------------------------------------------------------------- selection sync
+
+    /** Highlights the box containing the cursor in the diagram panel of the edited document. */
+    private followSelection(event: vscode.TextEditorSelectionChangeEvent): void {
+        const doc = event.textEditor.document;
+        if (doc.languageId !== 'crete') {
+            return;
+        }
+        const entry = this.entries.get(doc.uri.toString());
+        if (entry !== undefined) {
+            this.postMessageHighlight(entry, event.selections[0]?.active);
+        }
+    }
+
+    /** Opens (or creates beside) the diagram of the active file and highlights the cursor position. */
+    private revealInDiagram(): void {
+        const uri = this.activeCreteUri();
+        if (uri === undefined) {
+            void vscode.window.showInformationMessage('Open a Crete file to use the diagram preview.');
+            return;
+        }
+        const existing = this.entries.get(uri);
+        if (existing !== undefined) {
+            existing.panel.reveal();
+        } else {
+            this.create(uri, 'beside');
+        }
+        const entry = this.entries.get(uri);
+        if (entry !== undefined) {
+            this.postMessageHighlight(entry, vscode.window.activeTextEditor?.selection.active);
+        }
+    }
+
+    private postMessageHighlight(entry: Entry, position: vscode.Position | undefined): void {
+        entry.panel.webview.postMessage({
+            type: 'highlight',
+            position: position === undefined ? undefined : { line: position.line, character: position.character }
+        });
     }
 
     // ----------------------------------------------------------------- navigation

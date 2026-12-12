@@ -11,11 +11,18 @@ async function diagramOf(source: string, files: Record<string, string> = {}): Pr
     return ctx.crete.crete.diagram.getDiagram(doc);
 }
 
+/** The box's display label: flags, concept, name — e.g. `@named Inner y`. */
+function label(node: DiagramNode): string {
+    return [...node.flags, node.concept, node.name]
+        .filter((part): part is string => part !== undefined && part !== '')
+        .join(' ');
+}
+
 function byHeader(model: DiagramModel, header: string): DiagramNode {
     const all = [...model.nodes, ...model.nodes.flatMap(n => n.children)];
-    const node = all.find(n => n.header === header);
+    const node = all.find(n => label(n) === header);
     if (!node) {
-        throw new Error(`No node with header ${JSON.stringify(header)} among ${all.map(n => n.header).join(', ')}`);
+        throw new Error(`No node with label ${JSON.stringify(header)} among ${all.map(label).join(', ')}`);
     }
     return node;
 }
@@ -34,7 +41,7 @@ describe('diagram: artifact boxes', () => {
     it('renders children as nested nodes', async () => {
         const model = await diagramOf('import crete.core.*\n@named C x {\n    @named Inner y\n}\n');
         const outer = byHeader(model, '@named C x');
-        expect(outer.children.map(c => c.header)).toEqual(['@named Inner y']);
+        expect(outer.children.map(label)).toEqual(['@named Inner y']);
     });
 
     it('returns an empty model for an empty document', async () => {
@@ -63,7 +70,7 @@ describe('diagram: clause edges', () => {
         expect(edge.target).toBe('stub#file:///b.crete#B');
         const stub = model.nodes.find(n => n.id === edge.target);
         expect(stub?.stub).toBe(true);
-        expect(stub?.header).toBe('B');
+        expect(stub && label(stub)).toBe('B');
         // Resolved stubs carry the target's file so a click can open it (D9).
         expect(stub?.uri).toBe('file:///b.crete');
     });
@@ -73,7 +80,7 @@ describe('diagram: clause edges', () => {
         const edge = model.edges[0];
         const stub = model.nodes.find(n => n.id === edge.target);
         expect(stub?.stub).toBe(true);
-        expect(stub?.header).toBe('Missing');
+        expect(stub && label(stub)).toBe('Missing');
         // Unresolved: no file to open, so no URI (D9).
         expect(stub?.uri).toBeUndefined();
     });
@@ -115,6 +122,21 @@ describe('diagram: collapse guardrail', () => {
         const model = await diagramOf('import crete.core.*\n@named C x {\n    @named D y {\n        @named E z\n    }\n}\n');
         expect(model.collapsed).toBe(false);
         const c = byHeader(model, '@named C x');
-        expect(c.children[0].children[0].header).toBe('@named E z');
+        expect(label(c.children[0].children[0])).toBe('@named E z');
+    });
+});
+
+describe('diagram: bidirectional clauses', () => {
+    it('merges opposing clauses into one double-headed edge', async () => {
+        const model = await diagramOf('import crete.core.*\npackage p {\n    @named concept A :inverse X\n    @named concept X :extends A\n}\n');
+        expect(model.edges).toHaveLength(1);
+        expect(model.edges[0].label).toBe(':inverse');
+        expect(model.edges[0].reverseLabel).toBe(':extends');
+    });
+
+    it('keeps edges between different boxes unmerged', async () => {
+        const model = await diagramOf('import crete.core.*\npackage p {\n    @named concept A\n    @named concept B\n    @named concept X :extends A\n    @named concept Y :extends B\n}\n');
+        expect(model.edges).toHaveLength(2);
+        expect(model.edges.every(e => e.reverseLabel === undefined)).toBe(true);
     });
 });

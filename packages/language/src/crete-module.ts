@@ -10,6 +10,7 @@ import { CreteHoverProvider } from './crete-hover.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 import { CRETE_DIAGRAM_METHOD, CreteDiagramService } from './crete-diagram.js';
+import { CreteDocumentSymbolProvider } from './crete-document-symbols.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
 import { dirname, join } from 'node:path';
@@ -56,7 +57,9 @@ export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAd
         // Quick fix: import an artifact that is declared in another file of the workspace.
         CodeActionProvider: (services) => new CreteCodeActionProvider(services),
         // Declaration signatures on hover; Markdown preview for DOC literals — see crete-hover.ts.
-        HoverProvider: (services) => new CreteHoverProvider(services)
+        HoverProvider: (services) => new CreteHoverProvider(services),
+        // Outline entries labeled `concept name`, nested like the artifacts — see crete-document-symbols.ts.
+        DocumentSymbolProvider: (services) => new CreteDocumentSymbolProvider(services)
     },
     validation: {
         CreteValidator: () => new CreteValidator()

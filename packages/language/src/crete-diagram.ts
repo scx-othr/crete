@@ -15,8 +15,12 @@ import { isUnit } from './generated/ast.js';
 export interface DiagramNode {
     /** Stable within the model: `<uri>#<offset>` for real artifacts, `stub#<uri>#<name>` for stubs. */
     id: string;
-    /** Header label, e.g. `@private foo bar` — flags, concept, name. */
-    header: string;
+    /** Flag tokens of the declaration, e.g. `['@private']`; empty on stubs. Rendered in italics. */
+    flags: string[];
+    /** Concept name as written or resolved, e.g. `package`; absent on stubs. Rendered in bold. */
+    concept?: string;
+    /** Declaration name, e.g. `y`; stubs carry the target's name. */
+    name?: string;
     /** Compartment rows, e.g. `att = 42` or `ref = other.thing`. */
     rows: string[];
     /** Nested artifacts — rendered as visual nesting (UML package style). */
@@ -44,6 +48,11 @@ export interface DiagramEdge {
     target: string;
     /** Clause label, e.g. `:extends`. */
     label: string;
+    /**
+     * Label of an opposing clause between the same two boxes (metamodel `:oppositeOf` pairs the two
+     * directions). The edge then draws arrowheads at both ends and shows both labels.
+     */
+    reverseLabel?: string;
 }
 
 export interface DiagramModel {
@@ -86,6 +95,19 @@ export class CreteDiagramService {
             nodes.push(this.node(artifact, document, text, docUri, stubs, edges, collapsed));
         }
         nodes.push(...stubs.values());
+        // Bidirectional clauses: opposing edges between the same two boxes merge into one
+        // double-headed edge carrying both labels (metamodel `:oppositeOf` declares such pairs).
+        const seen = new Map<string, DiagramEdge>();
+        const merged: DiagramEdge[] = [];
+        for (const edge of edges) {
+            const reverse = seen.get(`${edge.target}->${edge.source}`);
+            if (reverse !== undefined) {
+                reverse.reverseLabel = edge.label;
+                continue;
+            }
+            seen.set(`${edge.source}->${edge.target}`, edge);
+            merged.push(edge);
+        }
         // When collapsed, nested nodes were dropped — edges to them would dangle. (In the normal case
         // every endpoint was drawn, so the filter is a no-op.)
         const drawn = new Set<string>();
@@ -96,7 +118,7 @@ export class CreteDiagramService {
             }
         };
         collectIds(nodes);
-        return { nodes, edges: edges.filter(e => drawn.has(e.source) && drawn.has(e.target)), collapsed };
+        return { nodes, edges: merged.filter(e => drawn.has(e.source) && drawn.has(e.target)), collapsed };
     }
 
     /**
@@ -112,9 +134,12 @@ export class CreteDiagramService {
         edges: DiagramEdge[],
         collapsed: boolean
     ): DiagramNode {
+        const { flags, concept } = this.headerParts(artifact);
         const node: DiagramNode = {
             id: `${docUri}#${artifact.$cstNode?.offset ?? 0}`,
-            header: this.header(artifact),
+            flags,
+            concept,
+            name: artifact.name,
             rows: [],
             children: [],
             stub: false,
@@ -139,17 +164,11 @@ export class CreteDiagramService {
         return node;
     }
 
-    /** `@flag… concept name` — e.g. `@private foo bar`. Unresolved references fall back to their source text. */
-    private header(artifact: Artifact): string {
-        const parts = artifact.flags.map(f => `@${f.flag.ref?.name ?? f.flag.$refText ?? '?'}`);
+    /** Flag tokens and concept name; unresolved references fall back to their source text. */
+    private headerParts(artifact: Artifact): { flags: string[]; concept: string | undefined } {
+        const flags = artifact.flags.map(f => `@${f.flag.ref?.name ?? f.flag.$refText ?? '?'}`);
         const concept = artifact.concept.ref?.name ?? artifact.concept.$refText;
-        if (concept !== undefined) {
-            parts.push(concept);
-        }
-        if (artifact.name !== undefined) {
-            parts.push(artifact.name);
-        }
-        return parts.join(' ');
+        return { flags, concept };
     }
 
     /** One edge per clause target; out-of-document or unresolved targets become stub boxes. */
@@ -177,7 +196,7 @@ export class CreteDiagramService {
     private stub(stubs: Map<string, DiagramNode>, uri: string, name: string): string {
         const id = `stub#${uri}#${name}`;
         if (!stubs.has(id)) {
-            stubs.set(id, { id, header: name, rows: [], children: [], stub: true, uri: uri === '' ? undefined : uri });
+            stubs.set(id, { id, flags: [], name, rows: [], children: [], stub: true, uri: uri === '' ? undefined : uri });
         }
         return id;
     }
