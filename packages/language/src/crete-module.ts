@@ -9,6 +9,7 @@ import { CreteCodeActionProvider } from './crete-code-action.js';
 import { CreteHoverProvider } from './crete-hover.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
+import { CRETE_DIAGRAM_METHOD, CreteDiagramService } from './crete-diagram.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
 import { dirname, join } from 'node:path';
@@ -22,7 +23,9 @@ export type CreteAddedServices = {
     },
     crete: {
         /** Global registry of built-in resources available without a file path (see crete-builtin-registry.ts). */
-        builtinRegistry: CreteBuiltinRegistry
+        builtinRegistry: CreteBuiltinRegistry,
+        /** Diagram preview: artifact boxes, clause edges, nesting (see crete-diagram.ts). */
+        diagram: CreteDiagramService
     }
 }
 
@@ -62,7 +65,8 @@ export const CreteModule: Module<CreteServices, PartialLangiumServices & CreteAd
         builtinRegistry: (services) => new CreteBuiltinRegistry(
             services.shared.workspace.LangiumDocumentFactory,
             services.shared.workspace.DocumentBuilder
-        )
+        ),
+        diagram: () => new CreteDiagramService()
     }
 };
 
@@ -120,6 +124,14 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
             const entries = contributions.map(c => ({ package: c.package, resource: URI.parse(c.resource) }));
             await Crete.crete.builtinRegistry.register(entries);
             await relinkBuiltinDependents(shared, Crete);
+        });
+        // Diagram preview: the extension host pulls the diagram model of one document. Extraction is
+        // synchronous over the current link state — the client debounces its requests, so a request
+        // racing an in-flight build at worst yields one transiently stale frame that the next change
+        // repairs.
+        context.connection.onRequest(CRETE_DIAGRAM_METHOD, (params: { textDocument: { uri: string } }) => {
+            const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(params.textDocument.uri));
+            return doc ? Crete.crete.diagram.getDiagram(doc) : { nodes: [], edges: [], collapsed: false };
         });
     } else {
         // We don't run inside a language server

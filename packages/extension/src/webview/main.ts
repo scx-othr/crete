@@ -1,0 +1,476 @@
+/**
+ * Crete diagram preview — webview renderer.
+ *
+ * Receives the diagram model from the extension host (which pulls it from the language server),
+ * lays it out with ELK (hierarchical compound layout: UML package nesting, routed edges) and draws
+ * it as SVG. Boxes carry a centered header (`@flags concept name`) and compartment rows
+ * (`att = 42`); children nest inside their parent; clause targets are arrows. Stubs are dashed.
+ *
+ * Runs inside the webview iframe — no `vscode` module, plain DOM only (design decisions D1/D10).
+ */
+import ELKDefault from 'elkjs/lib/elk.bundled.js';
+import { type ElkEdgeSection, type ElkExtendedEdge, type ElkNode } from 'elkjs';
+import type { DiagramModel, DiagramNode } from 'crete-language';
+
+/** Layout constants, in px. */
+const PAD_X = 14;
+const HEADER_H = 28;
+const ROW_H = 19;
+const PAD_BOTTOM = 10;
+const MIN_W = 130;
+const EDGE_LABEL_H = 15;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 4;
+const EMPTY_TEXT = 'No artifacts to display.';
+
+const elk = new ELKDefault();
+
+const svg = document.getElementById('diagram') as unknown as SVGSVGElement;
+const viewport = document.getElementById('viewport') as unknown as SVGGElement;
+const emptyNote = document.getElementById('empty') as HTMLDivElement;
+const collapsedNote = document.getElementById('collapsed') as HTMLDivElement;
+
+let font = 'monospace';
+/** Bumped per incoming model; a layout result of an older generation is discarded. */
+let generation = 0;
+/** True once the user pans or zooms — the view then survives diagram updates. */
+let userMoved = false;
+const view = { x: 0, y: 0, k: 1 };
+
+const measure = document.createElement('canvas').getContext('2d')!;
+
+/**
+ * Messaging channel to the extension host (D9 navigation). Absent outside a real webview — the
+ * renderer then simply drops navigation messages, e.g. in a bare test page.
+ */
+const vscodeApi = (window as unknown as {
+    acquireVsCodeApi?: () => { postMessage(message: unknown): void };
+}).acquireVsCodeApi?.();
+
+// --------------------------------------------------------------------------- messages
+
+window.addEventListener('message', (event: MessageEvent) => {
+    const msg = event.data as { type?: string; model?: DiagramModel; message?: string } | undefined;
+    if (msg?.type === 'model' && msg.model !== undefined) {
+        void render(msg.model, ++generation);
+    } else if (msg?.type === 'error') {
+        note(msg.message ?? 'Diagram unavailable.');
+    }
+});
+
+// --------------------------------------------------------------------------- layout
+
+interface Size { width: number; height: number }
+
+/** Content box of a node: header plus compartment rows. */
+function contentSize(node: DiagramNode): Size {
+    measure.font = font;
+    let width = measure.measureText(node.header).width;
+    for (const row of node.rows) {
+        width = Math.max(width, measure.measureText(row).width);
+    }
+    return {
+        width: Math.max(MIN_W, Math.ceil(width) + PAD_X * 2),
+        height: HEADER_H + node.rows.length * ROW_H + PAD_BOTTOM
+    };
+}
+
+async function render(model: DiagramModel, gen: number): Promise<void> {
+    readFont();
+    viewport.replaceChildren();
+    collapsedNote.hidden = !model.collapsed;
+    if (model.nodes.length === 0) {
+        emptyNote.textContent = EMPTY_TEXT;
+        emptyNote.hidden = false;
+        return;
+    }
+    emptyNote.hidden = true;
+
+    const byId = new Map<string, DiagramNode>();
+    const sizes = new Map<string, Size>();
+    const parentOf = new Map<string, string>();
+    const index = (node: DiagramNode): void => {
+        byId.set(node.id, node);
+        sizes.set(node.id, contentSize(node));
+        for (const child of node.children) {
+            parentOf.set(child.id, node.id);
+            index(child);
+        }
+    };
+    model.nodes.forEach(index);
+
+    // Defensive: drop edges whose endpoints are not in the model (the server filters as well).
+    const edges = model.edges.filter(e => byId.has(e.source) && byId.has(e.target));
+
+    const graph: ElkNode = {
+        id: 'root',
+        layoutOptions: {
+            'elk.algorithm': 'layered',
+            'elk.direction': 'DOWN',
+            'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+            'elk.padding': '[top=24,left=24,right=24,bottom=24]',
+            'elk.spacing.nodeNode': '36',
+            'elk.layered.spacing.nodeNodeBetweenLayers': '64'
+        },
+        children: model.nodes.map(node => elkNode(node, sizes)),
+        edges: [
+            ...selfEdges(model.nodes),
+            ...edges.map((edge, i): ElkExtendedEdge => ({
+                id: `e${i}`,
+                sources: [edge.source],
+                targets: [edge.target],
+                labels: [{
+                    id: `e${i}#label`,
+                    text: edge.label,
+                    width: measureTextWidth(edge.label),
+                    height: EDGE_LABEL_H
+                }]
+            }))
+        ]
+    };
+
+    let placed: ElkNode;
+    try {
+        placed = await elk.layout(graph);
+    } catch (err) {
+        note(`Layout failed: ${String(err)}`);
+        return;
+    }
+    if (gen !== generation) {
+        return; // A newer model has arrived — discard this result.
+    }
+    draw(placed, edges, byId, sizes, parentOf);
+    if (!userMoved) {
+        fit();
+    }
+}
+
+/**
+ * One ELK node. Compound nodes get an invisible *self* block — the parent's own header and rows —
+ * plus layout-only edges forcing the real children below it; ELK then sizes the parent to enclose
+ * everything (verified: declared parent sizes are otherwise ignored).
+ */
+function elkNode(node: DiagramNode, sizes: Map<string, Size>): ElkNode {
+    const result: ElkNode = { id: node.id, ...sizes.get(node.id)! };
+    if (node.children.length > 0) {
+        result.children = [
+            { id: `${node.id}#self`, ...sizes.get(node.id)! },
+            ...node.children.map(child => elkNode(child, sizes))
+        ];
+    }
+    return result;
+}
+
+/** Layout-only edges: self block above each real child of a compound node. Never drawn. */
+function selfEdges(nodes: DiagramNode[]): ElkExtendedEdge[] {
+    const result: ElkExtendedEdge[] = [];
+    const visit = (node: DiagramNode): void => {
+        node.children.forEach((child, i) => {
+            result.push({ id: `${node.id}#se${i}`, sources: [`${node.id}#self`], targets: [child.id] });
+            visit(child);
+        });
+    };
+    nodes.forEach(visit);
+    return result;
+}
+
+// --------------------------------------------------------------------------- drawing
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+type Attrs = Record<string, string | number | undefined>;
+
+function el(tag: string, attrs: Attrs, ...children: SVGElement[]): SVGElement {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) {
+        if (value !== undefined) {
+            node.setAttribute(key, String(value));
+        }
+    }
+    node.append(...children);
+    return node;
+}
+
+function svgText(content: string, attrs: Attrs): SVGElement {
+    const node = el('text', attrs);
+    node.textContent = content;
+    return node;
+}
+
+interface Palette {
+    pageBg: string;
+    boxFill: string;
+    boxBorder: string;
+    headerColor: string;
+    rowColor: string;
+    stubColor: string;
+    edgeColor: string;
+}
+
+function draw(
+    placed: ElkNode,
+    edges: DiagramModel['edges'],
+    byId: Map<string, DiagramNode>,
+    sizes: Map<string, Size>,
+    parentOf: Map<string, string>
+): void {
+    const palette: Palette = {
+        pageBg: css('--vscode-editor-background', '#ffffff'),
+        boxFill: css('--vscode-textCodeBlock-background', '#f5f5f5'),
+        boxBorder: css('--vscode-panel-border', '#cccccc'),
+        headerColor: css('--vscode-foreground', '#333333'),
+        rowColor: css('--vscode-descriptionForeground', '#666666'),
+        stubColor: css('--vscode-disabledForeground', '#999999'),
+        edgeColor: css('--vscode-descriptionForeground', '#666666')
+    };
+    svg.querySelector('#arrow path')?.setAttribute('fill', palette.edgeColor);
+
+    // Absolute positions: ELK reports child coordinates relative to their parent.
+    const positions = new Map<string, { x: number; y: number }>();
+    const collect = (node: ElkNode, ax: number, ay: number): void => {
+        positions.set(node.id, { x: ax, y: ay });
+        for (const child of node.children ?? []) {
+            collect(child, ax + (child.x ?? 0), ay + (child.y ?? 0));
+        }
+    };
+    for (const child of placed.children ?? []) {
+        collect(child, child.x ?? 0, child.y ?? 0);
+    }
+    const placedEdges = new Map<string, ElkExtendedEdge>();
+    for (const edge of placed.edges ?? []) {
+        placedEdges.set(edge.id, edge);
+    }
+
+    const edgeLayer = el('g', {});
+    edges.forEach((edge, i) => {
+        const placedEdge = placedEdges.get(`e${i}`);
+        if (placedEdge === undefined) {
+            return;
+        }
+        // ELK reports an edge's sections in the coordinate system of its common-ancestor compound,
+        // not in root coordinates — shift by that ancestor's absolute position.
+        const origin = positions.get(commonAncestor(edge.source, edge.target, parentOf)) ?? { x: 0, y: 0 };
+        const path = placedEdge.sections
+            ?.map((section: ElkEdgeSection) => {
+                const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
+                return points.map((p, j) => `${j === 0 ? 'M' : 'L'}${p.x + origin.x},${p.y + origin.y}`).join(' ');
+            })
+            .join(' ');
+        if (path !== undefined && path !== '') {
+            edgeLayer.append(el('path', {
+                d: path, fill: 'none', stroke: palette.edgeColor, 'stroke-width': 1.5, 'marker-end': 'url(#arrow)'
+            }));
+        }
+        const label = placedEdge.labels?.[0];
+        if (label !== undefined && label.x !== undefined && label.y !== undefined) {
+            edgeLayer.append(svgText(label.text ?? '', {
+                x: label.x + origin.x + (label.width ?? 0) / 2,
+                y: label.y + origin.y + (label.height ?? 0) / 2,
+                'text-anchor': 'middle',
+                'dominant-baseline': 'central',
+                fill: palette.rowColor,
+                'font-size': 12,
+                'paint-order': 'stroke',
+                stroke: palette.pageBg,
+                'stroke-width': 4,
+                'stroke-linejoin': 'round'
+            }));
+        }
+    });
+
+    for (const node of placed.children ?? []) {
+        drawNode(node, positions, byId, sizes, palette);
+    }
+    // Edges last: UML package diagrams draw connectors over the container fill, otherwise an edge
+    // entering a compound node would be hidden beneath it.
+    viewport.append(edgeLayer);
+}
+
+/** The deepest node containing both endpoints (ELK's edge coordinate frame). */
+function commonAncestor(a: string, b: string, parentOf: Map<string, string>): string {
+    const chain = (id: string): string[] => {
+        const out = [id];
+        while (parentOf.has(out[0])) {
+            out.unshift(parentOf.get(out[0])!);
+        }
+        return out;
+    };
+    const ca = chain(a);
+    const cb = chain(b);
+    // '' stands for the virtual root: endpoints in disjoint subtrees share no compound, and
+    // ELK then reports their sections in root coordinates (no offset).
+    let lca = '';
+    for (let i = 0; i < Math.min(ca.length, cb.length); i += 1) {
+        if (ca[i] !== cb[i]) {
+            break;
+        }
+        lca = ca[i];
+    }
+    return lca;
+}
+
+function drawNode(
+    placed: ElkNode,
+    positions: Map<string, { x: number; y: number }>,
+    byId: Map<string, DiagramNode>,
+    sizes: Map<string, Size>,
+    palette: Palette
+): void {
+    if (placed.id.endsWith('#self')) {
+        return; // Layout-only: the parent's own content is drawn with the parent.
+    }
+    const modelNode = byId.get(placed.id);
+    // ELK's output size is authoritative: leaves keep their declared size, compound nodes are
+    // grown to enclose their self block and children. The content size is only a fallback.
+    const content = sizes.get(placed.id);
+    const size = {
+        width: placed.width ?? content?.width ?? MIN_W,
+        height: placed.height ?? content?.height ?? HEADER_H
+    };
+    const pos = positions.get(placed.id) ?? { x: placed.x ?? 0, y: placed.y ?? 0 };
+    const stub = modelNode?.stub === true;
+    const border = stub ? palette.stubColor : palette.boxBorder;
+
+    const group = el('g', {});
+    if (modelNode?.uri !== undefined) {
+        // D9: boxes navigate to their declaration; unresolved stubs have no file to open.
+        group.classList.add('node');
+        const uri = modelNode.uri;
+        const range = modelNode.range;
+        group.addEventListener('click', () => {
+            if (!dragged) {
+                vscodeApi?.postMessage({ type: 'navigate', uri, range });
+            }
+        });
+    }
+    group.append(el('rect', {
+        x: pos.x, y: pos.y, width: size.width, height: size.height, rx: 6,
+        fill: palette.boxFill, stroke: border, 'stroke-width': stub ? 1 : 1.25,
+        'stroke-dasharray': stub ? '5,4' : undefined
+    }));
+    if (modelNode !== undefined) {
+        group.append(svgText(modelNode.header, {
+            x: pos.x + size.width / 2, y: pos.y + HEADER_H / 2,
+            'text-anchor': 'middle', 'dominant-baseline': 'central',
+            fill: stub ? palette.stubColor : palette.headerColor, 'font-size': 12, 'font-weight': 600
+        }));
+        if (modelNode.rows.length > 0) {
+            group.append(el('line', {
+                x1: pos.x, y1: pos.y + HEADER_H, x2: pos.x + size.width, y2: pos.y + HEADER_H,
+                stroke: border, 'stroke-width': 1
+            }));
+            modelNode.rows.forEach((row, i) => {
+                group.append(svgText(row, {
+                    x: pos.x + PAD_X, y: pos.y + HEADER_H + (i + 0.5) * ROW_H + 2,
+                    'text-anchor': 'start', 'dominant-baseline': 'central',
+                    fill: palette.rowColor, 'font-size': 12
+                }));
+            });
+        }
+    }
+    // Append before recursing: children must paint on top of their parent's box.
+    viewport.append(group);
+    for (const child of placed.children ?? []) {
+        drawNode(child, positions, byId, sizes, palette);
+    }
+}
+
+// --------------------------------------------------------------------------- view
+
+function applyView(): void {
+    viewport.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`);
+}
+
+/** Fit all content into the viewport (used until the user pans or zooms). */
+function fit(): void {
+    const bounds = viewport.getBBox();
+    const vw = svg.clientWidth || 800;
+    const vh = svg.clientHeight || 600;
+    if (bounds.width <= 0 || bounds.height <= 0) {
+        return;
+    }
+    const k = Math.min(vw / bounds.width, vh / bounds.height, 1.5) * 0.92;
+    view.k = k;
+    view.x = (vw - bounds.width * k) / 2 - bounds.x * k;
+    view.y = (vh - bounds.height * k) / 2 - bounds.y * k;
+    applyView();
+}
+
+svg.addEventListener('wheel', (event: WheelEvent) => {
+    event.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const mx = event.clientX - rect.left;
+    const my = event.clientY - rect.top;
+    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.k * factor));
+    // Keep the world point under the cursor fixed.
+    view.x = mx - ((mx - view.x) / view.k) * k;
+    view.y = my - ((my - view.y) / view.k) * k;
+    view.k = k;
+    userMoved = true;
+    applyView();
+}, { passive: false });
+
+let pan: { x: number; y: number } | undefined;
+let panStart: { x: number; y: number } | undefined;
+/** True while a pointer drag is in progress — suppresses the click that would end it. */
+let dragged = false;
+svg.addEventListener('pointerdown', (event: PointerEvent) => {
+    if (event.button !== 0) {
+        return;
+    }
+    pan = { x: event.clientX, y: event.clientY };
+    panStart = { x: event.clientX, y: event.clientY };
+    dragged = false;
+    svg.setPointerCapture(event.pointerId);
+    svg.classList.add('panning');
+});
+svg.addEventListener('pointermove', (event: PointerEvent) => {
+    if (pan === undefined) {
+        return;
+    }
+    if (panStart !== undefined && Math.hypot(event.clientX - panStart.x, event.clientY - panStart.y) > 4) {
+        dragged = true;
+    }
+    view.x += event.clientX - pan.x;
+    view.y += event.clientY - pan.y;
+    pan = { x: event.clientX, y: event.clientY };
+    userMoved = true;
+    applyView();
+});
+const endPan = (): void => {
+    pan = undefined;
+    svg.classList.remove('panning');
+};
+svg.addEventListener('pointerup', endPan);
+svg.addEventListener('pointercancel', endPan);
+
+window.addEventListener('resize', () => {
+    if (!userMoved) {
+        fit();
+    }
+});
+
+// --------------------------------------------------------------------------- helpers
+
+function readFont(): void {
+    const styles = getComputedStyle(document.documentElement);
+    const family = styles.getPropertyValue('--vscode-editor-font-family').trim() || 'monospace';
+    const size = Number.parseInt(styles.getPropertyValue('--vscode-editor-font-size'), 10) || 12;
+    font = `${size}px ${family}`;
+}
+
+function measureTextWidth(value: string): number {
+    measure.font = font;
+    return Math.ceil(measure.measureText(value).width) + 8;
+}
+
+function css(name: string, fallback: string): string {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+function note(message: string): void {
+    emptyNote.textContent = message;
+    emptyNote.hidden = false;
+    collapsedNote.hidden = true;
+}

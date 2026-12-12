@@ -1,0 +1,16 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "rootDir": ".",
+        "lib": [
+            "ES2020",
+            "DOM"
+        ],
+        "types": [],
+        "esModuleInterop": true
+    },
+    "include": [
+        "src/webview/**/*.ts"
+    ]
+}

@@ -26,7 +26,7 @@ const plugins = [{
     },
 }];
 
-const ctx = await esbuild.context({
+const nodeCtx = await esbuild.context({
     // Entry points for the vscode extension and the language server
     entryPoints: ['src/extension/main.ts', 'src/language/main.ts'],
     outdir: 'out',
@@ -46,9 +46,24 @@ const ctx = await esbuild.context({
     plugins
 });
 
+const webviewCtx = await esbuild.context({
+    // Entry point for the diagram preview webview — browser ESM, no vscode module.
+    entryPoints: ['src/webview/main.ts'],
+    outdir: 'out/webview',
+    bundle: true,
+    target: 'ES2020',
+    format: 'esm',
+    platform: 'browser',
+    loader: { '.ts': 'ts' },
+    sourcemap: !minify,
+    minify,
+    plugins
+});
+
 if (watch) {
-    await ctx.watch();
+    await Promise.all([nodeCtx.watch(), webviewCtx.watch()]);
 } else {
-    await ctx.rebuild();
-    ctx.dispose();
+    await Promise.all([nodeCtx.rebuild(), webviewCtx.rebuild()]);
+    nodeCtx.dispose();
+    webviewCtx.dispose();
 }

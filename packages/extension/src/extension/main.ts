@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 import { registerCrete2TCommand } from './generate-command.js';
+import { CreteDiagramManager } from './diagram.js';
 
 let client: LanguageClient;
 
@@ -52,6 +53,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (builtins.length > 0) {
         client.sendNotification(CRETE_REGISTER_BUILTINS_METHOD, builtins);
     }
+    // Diagram preview: text / text + diagram / diagram only, live-updating from the language server.
+    new CreteDiagramManager(context.extensionUri, client).register(context);
 }
 
 // This function is called when the extension is deactivated.

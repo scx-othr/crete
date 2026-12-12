@@ -18,31 +18,58 @@
         "Programming Languages"
     ],
     "contributes": {
-        "languages": [{
-            "id": "crete",
-            "aliases": ["Crete", "crete"],
-            "extensions": [".crete"],
-            "configuration": "./language-configuration.json"
-        }],
-        "grammars": [{
-            "language": "crete",
-            "scopeName": "source.crete",
-            "path": "syntaxes/crete.tmLanguage.json",
-            "embeddedLanguages": {
-                "meta.embedded.block.javascript": "javascript",
-                "meta.embedded.block.markdown": "markdown"
+        "languages": [
+            {
+                "id": "crete",
+                "aliases": [
+                    "Crete",
+                    "crete"
+                ],
+                "extensions": [
+                    ".crete"
+                ],
+                "configuration": "./language-configuration.json"
             }
-        }],
+        ],
+        "grammars": [
+            {
+                "language": "crete",
+                "scopeName": "source.crete",
+                "path": "syntaxes/crete.tmLanguage.json",
+                "embeddedLanguages": {
+                    "meta.embedded.block.javascript": "javascript",
+                    "meta.embedded.block.markdown": "markdown"
+                }
+            }
+        ],
         "commands": [
             {
                 "command": "crete2t.generate",
-                "title": "Generate from this Specification…",
+                "title": "Generate from this Specification\u2026",
                 "category": "Crete2T"
             },
             {
                 "command": "crete2t.generateFromModel",
-                "title": "Generate from this Model…",
+                "title": "Generate from this Model\u2026",
                 "category": "Crete2T"
+            },
+            {
+                "command": "crete.diagram.text",
+                "title": "Text",
+                "category": "Crete",
+                "icon": "$(file-code)"
+            },
+            {
+                "command": "crete.diagram.textAndDiagram",
+                "title": "Text + Diagram",
+                "category": "Crete",
+                "icon": "$(type-hierarchy)"
+            },
+            {
+                "command": "crete.diagram.diagramOnly",
+                "title": "Diagram",
+                "category": "Crete",
+                "icon": "$(type-hierarchy-sub)"
             }
         ],
         "menus": {
@@ -69,25 +96,45 @@
                     "when": "resourceExtname == .crete",
                     "group": "navigation@1"
                 }
+            ],
+            "editor/title": [
+                {
+                    "command": "crete.diagram.text",
+                    "when": "editorLangId == crete && creteDiagramMode != 'text'",
+                    "group": "navigation@-20"
+                },
+                {
+                    "command": "crete.diagram.textAndDiagram",
+                    "when": "editorLangId == crete && creteDiagramMode != 'beside'",
+                    "group": "navigation@-19"
+                },
+                {
+                    "command": "crete.diagram.diagramOnly",
+                    "when": "editorLangId == crete && creteDiagramMode != 'current'",
+                    "group": "navigation@-18"
+                }
             ]
         },
-        "creteBuiltins": [{
-            "package": "crete.core",
-            "resource": "./builtins/crete.crete"
-        }]
+        "creteBuiltins": [
+            {
+                "package": "crete.core",
+                "resource": "./builtins/crete.crete"
+            }
+        ]
     },
     "main": "./out/extension/main.cjs",
     "scripts": {
         "clean": "shx rm -fr *.tsbuildinfo out syntaxes builtins",
         "vscode:prepublish": "npm run build",
         "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../language/builtins/crete.crete ./builtins/crete.crete",
-        "build": "npm run build:prepare && tsc -b tsconfig.json && node esbuild.mjs",
+        "build": "npm run build:prepare && tsc -b tsconfig.json && tsc -p tsconfig.webview.json && node esbuild.mjs",
         "build:clean": "npm run clean && npm run build",
         "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
     },
     "dependencies": {
         "crete-language": "0.2.0",
         "crete-transform": "0.2.0",
+        "elkjs": "^0.10.2",
         "vscode-languageclient": "~10.1.2",
         "vscode-languageserver": "~10.1.2"
     },
@@ -97,6 +144,6 @@
         "esbuild": "~0.25.12"
     },
     "vsce": {
-      "dependencies": false
+        "dependencies": false
     }
 }

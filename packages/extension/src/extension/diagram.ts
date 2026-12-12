@@ -1,0 +1,244 @@
+import * as vscode from 'vscode';
+import { randomBytes } from 'node:crypto';
+import type { LanguageClient } from 'vscode-languageclient/node';
+import type { DiagramModel, DiagramRange } from 'crete-language';
+
+/**
+ * Wire format of the `crete/diagram` request (kept local so the client bundle does not pull in the
+ * whole language library; the server defines the matching constant in crete-diagram.ts).
+ */
+const CRETE_DIAGRAM_METHOD = 'crete/diagram';
+
+/** Debounce for live diagram updates while typing (ms). */
+const REFRESH_DEBOUNCE_MS = 250;
+
+type Mode = 'text' | 'beside' | 'current';
+
+interface Entry {
+    panel: vscode.WebviewPanel;
+    mode: Mode;
+    debounce?: ReturnType<typeof setTimeout>;
+    messageListener?: vscode.Disposable;
+}
+
+/**
+ * The Crete diagram preview: a Markdown-preview-style webview with three modes — text only,
+ * text + diagram (beside), diagram only (replacing the editor column). The diagram model is pulled
+ * from the language server (`crete/diagram`) and refreshed live, debounced, on every change.
+ */
+export class CreteDiagramManager implements vscode.Disposable {
+    private readonly entries = new Map<string, Entry>();
+
+    constructor(
+        private readonly extensionUri: vscode.Uri,
+        private readonly client: LanguageClient
+    ) {}
+
+    register(context: vscode.ExtensionContext): void {
+        context.subscriptions.push(
+            vscode.commands.registerCommand('crete.diagram.text', () => this.showText()),
+            vscode.commands.registerCommand('crete.diagram.textAndDiagram', () => this.show('beside')),
+            vscode.commands.registerCommand('crete.diagram.diagramOnly', () => this.show('current')),
+            vscode.window.onDidChangeActiveTextEditor(editor => this.follow(editor)),
+            vscode.workspace.onDidChangeTextDocument(event => {
+                if (event.document.languageId === 'crete') {
+                    this.schedule(event.document.uri.toString());
+                }
+            }),
+            this
+        );
+        void vscode.commands.executeCommand('setContext', 'creteDiagramMode', 'text');
+    }
+
+    dispose(): void {
+        for (const entry of this.entries.values()) {
+            entry.panel.dispose();
+        }
+        this.entries.clear();
+    }
+
+    // ----------------------------------------------------------------- commands
+
+    private showText(): void {
+        const uri = this.activeCreteUri();
+        if (uri !== undefined) {
+            this.entries.get(uri)?.panel.dispose();
+        }
+        this.updateContext();
+    }
+
+    private show(mode: 'beside' | 'current'): void {
+        const uri = this.activeCreteUri();
+        if (uri === undefined) {
+            void vscode.window.showInformationMessage('Open a Crete file to use the diagram preview.');
+            return;
+        }
+        const existing = this.entries.get(uri);
+        if (existing !== undefined) {
+            if (existing.mode === mode) {
+                existing.panel.reveal(mode === 'beside' ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active);
+                return;
+            }
+            existing.panel.dispose();
+        }
+        this.create(uri, mode);
+    }
+
+    // ----------------------------------------------------------------- lifecycle
+
+    /** Beside panels track the active Crete editor, like the Markdown preview. */
+    private follow(editor: vscode.TextEditor | undefined): void {
+        const doc = editor?.document;
+        if (doc !== undefined && doc.languageId === 'crete') {
+            const uri = doc.uri.toString();
+            const existing = this.entries.get(uri);
+            if (existing === undefined || existing.mode !== 'beside') {
+                const besideUri = this.findBeside();
+                if (besideUri !== undefined && besideUri !== uri) {
+                    this.entries.get(besideUri)?.panel.dispose();
+                    this.create(uri, 'beside');
+                }
+            }
+        }
+        this.updateContext();
+    }
+
+    private schedule(uri: string): void {
+        const entry = this.entries.get(uri);
+        if (entry === undefined) {
+            return;
+        }
+        if (entry.debounce !== undefined) {
+            clearTimeout(entry.debounce);
+        }
+        entry.debounce = setTimeout(() => {
+            entry.debounce = undefined;
+            void this.refresh(uri);
+        }, REFRESH_DEBOUNCE_MS);
+    }
+
+    private async refresh(uri: string): Promise<void> {
+        const entry = this.entries.get(uri);
+        if (entry === undefined) {
+            return;
+        }
+        try {
+            const model = await this.client.sendRequest<DiagramModel>(CRETE_DIAGRAM_METHOD, { textDocument: { uri } });
+            entry.panel.webview.postMessage({ type: 'model', model });
+        } catch (err) {
+            entry.panel.webview.postMessage({ type: 'error', message: `Crete diagram: ${String(err)}` });
+        }
+    }
+
+    // ----------------------------------------------------------------- panels
+
+    private findBeside(): string | undefined {
+        for (const [uri, entry] of this.entries) {
+            if (entry.mode === 'beside') {
+                return uri;
+            }
+        }
+        return undefined;
+    }
+
+    private create(uri: string, mode: 'beside' | 'current'): void {
+        const column = mode === 'beside'
+            ? vscode.ViewColumn.Beside
+            : vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active;
+        const name = vscode.workspace.asRelativePath(uri, false);
+        const panel = vscode.window.createWebviewPanel('creteDiagram', `${name} — Crete diagram`, column, {
+            retainContextWhenHidden: true,
+            localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out')]
+        });
+        panel.webview.html = this.html(panel);
+        const entry: Entry = { panel, mode };
+        this.entries.set(uri, entry);
+        entry.messageListener = panel.webview.onDidReceiveMessage(message => this.onWebviewMessage(message));
+        panel.onDidDispose(() => {
+            // Identity check: a newer panel may already exist for this document.
+            if (this.entries.get(uri) === entry) {
+                this.entries.delete(uri);
+                entry.messageListener?.dispose();
+                this.updateContext();
+            }
+        });
+        this.updateContext();
+        void this.refresh(uri);
+    }
+
+    private html(panel: vscode.WebviewPanel): string {
+        const nonce = randomBytes(16).toString('base64');
+        const script = panel.webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'out', 'webview', 'main.js'));
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        body { background: var(--vscode-editor-background); }
+        #diagram { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+        #diagram.panning { cursor: grabbing; }
+        #viewport .node { cursor: pointer; }
+        #empty, #collapsed {
+            position: absolute; left: 0; right: 0;
+            color: var(--vscode-descriptionForeground);
+            font-family: var(--vscode-font-family); font-size: 13px; text-align: center;
+        }
+        #empty { top: 50%; transform: translateY(-50%); }
+        #collapsed { top: 8px; }
+    </style>
+</head>
+<body>
+    <svg id="diagram" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
+            </marker>
+        </defs>
+        <g id="viewport"></g>
+    </svg>
+    <div id="empty" hidden></div>
+    <div id="collapsed" hidden>Diagram collapsed — the model exceeds 500 artifacts.</div>
+    <script nonce="${nonce}" src="${script}"></script>
+</body>
+</html>`;
+    }
+
+    // ----------------------------------------------------------------- navigation
+
+    /** D9: a box click asks us to open the declaring artifact — and its file, if imported from elsewhere. */
+    private onWebviewMessage(message: unknown): void {
+        const msg = message as { type?: string; uri?: string; range?: DiagramRange } | undefined;
+        if (msg?.type !== 'navigate' || typeof msg.uri !== 'string') {
+            return;
+        }
+        void this.openAt(vscode.Uri.parse(msg.uri), msg.range);
+    }
+
+    private async openAt(uri: vscode.Uri, range?: DiagramRange): Promise<void> {
+        try {
+            const doc = await vscode.workspace.openTextDocument(uri);
+            const selection = range === undefined ? undefined : new vscode.Range(
+                new vscode.Position(range.start.line, range.start.character),
+                new vscode.Position(range.end.line, range.end.character)
+            );
+            await vscode.window.showTextDocument(doc, { selection });
+        } catch {
+            // The file may not exist (yet) — a failed navigation stays quiet.
+        }
+    }
+
+    // ----------------------------------------------------------------- helpers
+
+    private activeCreteUri(): string | undefined {
+        const doc = vscode.window.activeTextEditor?.document;
+        return doc !== undefined && doc.languageId === 'crete' ? doc.uri.toString() : undefined;
+    }
+
+    private updateContext(): void {
+        const uri = this.activeCreteUri();
+        const mode: Mode = uri === undefined ? 'text' : this.entries.get(uri)?.mode ?? 'text';
+        void vscode.commands.executeCommand('setContext', 'creteDiagramMode', mode);
+    }
+}
