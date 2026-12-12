@@ -21,6 +21,8 @@ const ROW_H = 19;
 const PAD_BOTTOM = 10;
 const MIN_W = 130;
 const EDGE_LABEL_H = 15;
+/** Distance of an edge label from the end of the edge it belongs to. */
+const EDGE_LABEL_GAP = 26;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 const EMPTY_TEXT = 'No artifacts to display.';
@@ -308,15 +310,17 @@ function draw(
         }
         const label = placedEdge.labels?.[0];
         if (label !== undefined && label.x !== undefined && label.y !== undefined) {
-            const lx = label.x;
-            const ly = label.y;
-            // Merged bidirectional edges carry two labels, stacked at the midpoint.
             const lines = (label.text ?? '').split('\n');
-            const lineHeight = (label.height ?? EDGE_LABEL_H) / lines.length;
-            lines.forEach((line, i) => {
+            // Labels sit at the end of the edge, UML-style: the primary label near the target end,
+            // and on a bidirectional edge the reverse label near the source end — stacking them in
+            // the middle would lose which end each direction starts and ends at.
+            const sections = placedEdge.sections ?? [];
+            const target = anchorNearEnd(sections, false, EDGE_LABEL_GAP) ?? { x: label.x, y: label.y };
+            const source = lines.length > 1 ? anchorNearEnd(sections, true, EDGE_LABEL_GAP) : undefined;
+            const drawLabel = (line: string, anchor: { x: number; y: number }): void => {
                 edgeLayer.append(svgText(line, {
-                    x: lx + origin.x + (label.width ?? 0) / 2,
-                    y: ly + origin.y + lineHeight * (i + 0.5),
+                    x: anchor.x + origin.x,
+                    y: anchor.y + origin.y,
                     'text-anchor': 'middle',
                     'dominant-baseline': 'central',
                     fill: palette.rowColor,
@@ -327,7 +331,11 @@ function draw(
                     'stroke-width': 4,
                     'stroke-linejoin': 'round'
                 }));
-            });
+            };
+            drawLabel(lines[0], target);
+            if (source !== undefined) {
+                drawLabel(lines[1], source);
+            }
         }
     });
 
@@ -337,6 +345,37 @@ function draw(
     // Edges last: UML package diagrams draw connectors over the container fill, otherwise an edge
     // entering a compound node would be hidden beneath it.
     viewport.append(edgeLayer);
+}
+
+/**
+ * A point `distance` px back from one end of an edge path, in the path's own coordinate frame.
+ * `fromStart` anchors at the source end, otherwise at the target end.
+ */
+function anchorNearEnd(
+    sections: ElkEdgeSection[],
+    fromStart: boolean,
+    distance: number
+): { x: number; y: number } | undefined {
+    const points: { x: number; y: number }[] = [];
+    for (const section of sections) {
+        if (points.length === 0) {
+            points.push(section.startPoint);
+        }
+        points.push(...(section.bendPoints ?? []), section.endPoint);
+    }
+    const end = fromStart ? points[0] : points[points.length - 1];
+    const next = fromStart ? points[1] : points[points.length - 2];
+    if (end === undefined || next === undefined) {
+        return undefined; // No direction to walk back along.
+    }
+    const dx = next.x - end.x;
+    const dy = next.y - end.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1) {
+        return undefined;
+    }
+    const t = Math.min(1, distance / length);
+    return { x: end.x + dx * t, y: end.y + dy * t };
 }
 
 /** The deepest node containing both endpoints (ELK's edge coordinate frame). */
