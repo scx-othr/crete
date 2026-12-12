@@ -12,15 +12,14 @@ import ELKDefault from 'elkjs/lib/elk.bundled.js';
 import { type ElkEdgeSection, type ElkExtendedEdge, type ElkNode } from 'elkjs';
 import type { DiagramModel, DiagramNode, DiagramRange } from 'crete-language';
 
-/** Layout constants, in px. */
-const PAD_X = 14;
-const HEADER_H = 28;
+/** Layout constants, in px — tuned for density (measured against the example models). */
+const PAD_X = 8;
+const HEADER_H = 22;
 /** Height of the italic flags line; a header without flags is just {@link HEADER_H}. */
-const FLAGS_H = 20;
-const ROW_H = 19;
-const PAD_BOTTOM = 10;
-const MIN_W = 130;
-const EDGE_LABEL_H = 15;
+const FLAGS_H = 16;
+const ROW_H = 16;
+const PAD_BOTTOM = 4;
+const MIN_W = 60;
 /** Distance of an edge label from the end of the edge it belongs to. */
 const EDGE_LABEL_GAP = 26;
 const MIN_ZOOM = 0.1;
@@ -28,6 +27,44 @@ const MAX_ZOOM = 4;
 const EMPTY_TEXT = 'No artifacts to display.';
 
 const elk = new ELKDefault();
+
+/** Layout algorithm experiment hook (`?algo=`); the VS Code webview uses the default `layered`. */
+const ALGO = new URLSearchParams(location.search).get('algo') ?? 'layered';
+
+function layoutOptions(algo: string): Record<string, string> {
+    const common: Record<string, string> = {
+        'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+        'elk.padding': '[top=24,left=24,right=24,bottom=24]',
+        'elk.spacing.nodeNode': '36',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '64'
+    };
+    const layered: Record<string, string> = { 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', ...common };
+    switch (algo) {
+        // Straight (polyline) edges instead of orthogonal routing — shorter detours on dense graphs.
+        case 'layered-straight':
+            return { ...layered, 'elk.layered.edgeRouting': 'polyline' };
+        // More crossing reduction, tighter spacing.
+        case 'layered-thorough':
+            return {
+                ...layered,
+                'elk.layered.thoroughness': '9',
+                'elk.spacing.nodeNode': '24',
+                'elk.layered.spacing.nodeNodeBetweenLayers': '40'
+            };
+        // Horizontal flow — often fits landscape screens better.
+        case 'layered-right':
+            return { ...layered, 'elk.direction': 'RIGHT' };
+        // Engines without edge routing: the renderer falls back to straight arrows.
+        case 'box':
+            return { 'elk.algorithm': 'box', ...common };
+        case 'force':
+            return { 'elk.algorithm': 'force', ...common };
+        case 'stress':
+            return { 'elk.algorithm': 'stress', ...common };
+        default:
+            return layered;
+    }
+}
 
 const svg = document.getElementById('diagram') as unknown as SVGSVGElement;
 const viewport = document.getElementById('viewport') as unknown as SVGGElement;
@@ -146,27 +183,16 @@ async function render(model: DiagramModel, gen: number): Promise<void> {
 
     const graph: ElkNode = {
         id: 'root',
-        layoutOptions: {
-            'elk.algorithm': 'layered',
-            'elk.direction': 'DOWN',
-            'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-            'elk.padding': '[top=24,left=24,right=24,bottom=24]',
-            'elk.spacing.nodeNode': '36',
-            'elk.layered.spacing.nodeNodeBetweenLayers': '64'
-        },
+        layoutOptions: layoutOptions(ALGO),
         children: model.nodes.map(node => elkNode(node, sizes)),
         edges: [
+            // No labels handed to ELK: they only reserve space along the edge, and the renderer draws
+            // them at the edge ends itself — dropping them measurably densifies the layout.
             ...selfEdges(model.nodes),
             ...edges.map((edge, i): ElkExtendedEdge => ({
                 id: `e${i}`,
                 sources: [edge.source],
-                targets: [edge.target],
-                labels: [{
-                    id: `e${i}#label`,
-                    text: edge.reverseLabel === undefined ? edge.label : `${edge.label}\n${edge.reverseLabel}`,
-                    width: Math.max(measureTextWidth(edge.label), edge.reverseLabel === undefined ? 0 : measureTextWidth(edge.reverseLabel)),
-                    height: edge.reverseLabel === undefined ? EDGE_LABEL_H : EDGE_LABEL_H * 2
-                }]
+                targets: [edge.target]
             }))
         ]
     };
@@ -284,6 +310,17 @@ function draw(
     for (const edge of placed.edges ?? []) {
         placedEdges.set(edge.id, edge);
     }
+    // Drawn sizes are needed while drawing edges (straight-arrow fallback) — collect before nodes.
+    const collectSizes = (node: ElkNode): void => {
+        const size = sizes.get(node.id);
+        drawnSizes.set(node.id, { width: node.width ?? size?.width ?? MIN_W, height: node.height ?? size?.height ?? HEADER_H });
+        for (const child of node.children ?? []) {
+            collectSizes(child);
+        }
+    };
+    for (const child of placed.children ?? []) {
+        collectSizes(child);
+    }
 
     const edgeLayer = el('g', {});
     edges.forEach((edge, i) => {
@@ -294,13 +331,26 @@ function draw(
         // ELK reports an edge's sections in the coordinate system of its common-ancestor compound,
         // not in root coordinates — shift by that ancestor's absolute position.
         const origin = positions.get(commonAncestor(edge.source, edge.target, parentOf)) ?? { x: 0, y: 0 };
-        const path = placedEdge.sections
+        let path = placedEdge.sections
             ?.map((section: ElkEdgeSection) => {
                 const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
                 return points.map((p, j) => `${j === 0 ? 'M' : 'L'}${p.x + origin.x},${p.y + origin.y}`).join(' ');
             })
-            .join(' ');
-        if (path !== undefined && path !== '') {
+            .join(' ') ?? '';
+        // Engines without edge routing (force, stress, box) report no sections: fall back to a
+        // straight arrow between the box borders.
+        let start: { x: number; y: number } | undefined;
+        let end: { x: number; y: number } | undefined;
+        if (path === '') {
+            const from = boxCenter(edge.source, positions, drawnSizes);
+            const to = boxCenter(edge.target, positions, drawnSizes);
+            if (from !== undefined && to !== undefined) {
+                start = borderPoint(from, to, drawnSizes.get(edge.source));
+                end = borderPoint(to, from, drawnSizes.get(edge.target));
+                path = `M${start.x},${start.y} L${end.x},${end.y}`;
+            }
+        }
+        if (path !== '') {
             edgeLayer.append(el('path', {
                 d: path, fill: 'none', stroke: palette.edgeColor, 'stroke-width': 1.5, 'marker-end': 'url(#arrow)',
                 // Bidirectional clauses get a head at both ends; `auto-start-reverse` (see the marker
@@ -308,34 +358,45 @@ function draw(
                 'marker-start': edge.reverseLabel === undefined ? undefined : 'url(#arrow)'
             }));
         }
-        const label = placedEdge.labels?.[0];
-        if (label !== undefined && label.x !== undefined && label.y !== undefined) {
-            const lines = (label.text ?? '').split('\n');
-            // Labels sit at the end of the edge, UML-style: the primary label near the target end,
-            // and on a bidirectional edge the reverse label near the source end — stacking them in
-            // the middle would lose which end each direction starts and ends at.
+        // Labels come from the model, UML-style at the edge ends: the primary label near the target
+        // end, and on a bidirectional edge the reverse label near the source end — stacking them in
+        // the middle would lose which end each direction starts and ends at.
+        const lines = edge.reverseLabel === undefined ? [edge.label] : [edge.label, edge.reverseLabel];
+        let target: { x: number; y: number } | undefined;
+        let source: { x: number; y: number } | undefined;
+        if (start !== undefined && end !== undefined) {
+            const dir = normalize(end.x - start.x, end.y - start.y);
+            target = { x: end.x - dir.x * EDGE_LABEL_GAP, y: end.y - dir.y * EDGE_LABEL_GAP };
+            source = lines.length > 1
+                ? { x: start.x + dir.x * EDGE_LABEL_GAP, y: start.y + dir.y * EDGE_LABEL_GAP }
+                : undefined;
+        } else {
             const sections = placedEdge.sections ?? [];
-            const target = anchorNearEnd(sections, false, EDGE_LABEL_GAP) ?? { x: label.x, y: label.y };
-            const source = lines.length > 1 ? anchorNearEnd(sections, true, EDGE_LABEL_GAP) : undefined;
-            const drawLabel = (line: string, anchor: { x: number; y: number }): void => {
-                edgeLayer.append(svgText(line, {
-                    x: anchor.x + origin.x,
-                    y: anchor.y + origin.y,
-                    'text-anchor': 'middle',
-                    'dominant-baseline': 'central',
-                    fill: palette.rowColor,
-                    'font-size': 12,
-                    'font-style': 'italic',
-                    'paint-order': 'stroke',
-                    stroke: palette.pageBg,
-                    'stroke-width': 4,
-                    'stroke-linejoin': 'round'
-                }));
-            };
+            const atTarget = anchorNearEnd(sections, false, EDGE_LABEL_GAP);
+            target = atTarget === undefined ? undefined : { x: atTarget.x + origin.x, y: atTarget.y + origin.y };
+            const atSource = lines.length > 1 ? anchorNearEnd(sections, true, EDGE_LABEL_GAP) : undefined;
+            source = atSource === undefined ? undefined : { x: atSource.x + origin.x, y: atSource.y + origin.y };
+        }
+        const drawLabel = (line: string, anchor: { x: number; y: number }): void => {
+            edgeLayer.append(svgText(line, {
+                x: anchor.x,
+                y: anchor.y,
+                'text-anchor': 'middle',
+                'dominant-baseline': 'central',
+                fill: palette.rowColor,
+                'font-size': 12,
+                'font-style': 'italic',
+                'paint-order': 'stroke',
+                stroke: palette.pageBg,
+                'stroke-width': 4,
+                'stroke-linejoin': 'round'
+            }));
+        };
+        if (target !== undefined) {
             drawLabel(lines[0], target);
-            if (source !== undefined) {
-                drawLabel(lines[1], source);
-            }
+        }
+        if (source !== undefined) {
+            drawLabel(lines[1], source);
         }
     });
 
@@ -345,6 +406,36 @@ function draw(
     // Edges last: UML package diagrams draw connectors over the container fill, otherwise an edge
     // entering a compound node would be hidden beneath it.
     viewport.append(edgeLayer);
+}
+
+function boxCenter(id: string, positions: Map<string, { x: number; y: number }>, sizes: Map<string, Size>): { x: number; y: number } | undefined {
+    const pos = positions.get(id);
+    const size = sizes.get(id);
+    if (pos === undefined || size === undefined) {
+        return undefined;
+    }
+    return { x: pos.x + size.width / 2, y: pos.y + size.height / 2 };
+}
+
+/** The point on the box border of `size`, on the way from `from` towards `to`. */
+function borderPoint(from: { x: number; y: number }, to: { x: number; y: number }, size: Size | undefined): { x: number; y: number } {
+    if (size === undefined) {
+        return from;
+    }
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if (dx === 0 && dy === 0) {
+        return from;
+    }
+    const tx = dx !== 0 ? size.width / 2 / Math.abs(dx) : Infinity;
+    const ty = dy !== 0 ? size.height / 2 / Math.abs(dy) : Infinity;
+    const t = Math.min(tx, ty, 1);
+    return { x: from.x + dx * t, y: from.y + dy * t };
+}
+
+function normalize(dx: number, dy: number): { x: number; y: number } {
+    const length = Math.hypot(dx, dy) || 1;
+    return { x: dx / length, y: dy / length };
 }
 
 /**
@@ -524,36 +615,83 @@ svg.addEventListener('wheel', (event: WheelEvent) => {
     applyView();
 }, { passive: false });
 
+const pointers = new Map<number, { x: number; y: number }>();
 let pan: { x: number; y: number } | undefined;
 let panStart: { x: number; y: number } | undefined;
+/** Two-finger pinch state: scale factor and finger distance at the last move. */
+let pinch: { dist: number; k: number } | undefined;
 /** True while a pointer drag is in progress — suppresses the click that would end it. */
 let dragged = false;
 svg.addEventListener('pointerdown', (event: PointerEvent) => {
     if (event.button !== 0) {
         return;
     }
-    pan = { x: event.clientX, y: event.clientY };
-    panStart = { x: event.clientX, y: event.clientY };
-    dragged = false;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     svg.setPointerCapture(event.pointerId);
-    svg.classList.add('panning');
+    if (pointers.size === 1) {
+        pan = { x: event.clientX, y: event.clientY };
+        panStart = { x: event.clientX, y: event.clientY };
+        dragged = false;
+        svg.classList.add('panning');
+    } else if (pointers.size === 2) {
+        // A second finger starts a pinch: panning stops, zooming becomes relative to the gesture.
+        pan = undefined;
+        svg.classList.remove('panning');
+        const [first, second] = [...pointers.values()];
+        pinch = { dist: Math.hypot(first.x - second.x, first.y - second.y), k: view.k };
+    }
 });
 svg.addEventListener('pointermove', (event: PointerEvent) => {
-    if (pan === undefined) {
+    if (!pointers.has(event.pointerId)) {
         return;
     }
-    if (panStart !== undefined && Math.hypot(event.clientX - panStart.x, event.clientY - panStart.y) > 4) {
-        dragged = true;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size >= 2 && pinch !== undefined) {
+        const [first, second] = [...pointers.values()];
+        const dist = Math.hypot(first.x - second.x, first.y - second.y);
+        if (pinch.dist > 0 && dist > 0) {
+            const rect = svg.getBoundingClientRect();
+            // Keep the world point under the finger midpoint fixed while scaling.
+            const mx = (first.x + second.x) / 2 - rect.left;
+            const my = (first.y + second.y) / 2 - rect.top;
+            const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.k * (dist / pinch.dist)));
+            view.x = mx - ((mx - view.x) / view.k) * k;
+            view.y = my - ((my - view.y) / view.k) * k;
+            view.k = k;
+            pinch.dist = dist;
+            pinch.k = k;
+            dragged = true;
+            userMoved = true;
+            applyView();
+        }
+    } else if (pan !== undefined) {
+        if (panStart !== undefined && Math.hypot(event.clientX - panStart.x, event.clientY - panStart.y) > 4) {
+            dragged = true;
+        }
+        view.x += event.clientX - pan.x;
+        view.y += event.clientY - pan.y;
+        pan = { x: event.clientX, y: event.clientY };
+        userMoved = true;
+        applyView();
     }
-    view.x += event.clientX - pan.x;
-    view.y += event.clientY - pan.y;
-    pan = { x: event.clientX, y: event.clientY };
-    userMoved = true;
-    applyView();
 });
-const endPan = (): void => {
-    pan = undefined;
-    svg.classList.remove('panning');
+const endPan = (event?: PointerEvent): void => {
+    if (event !== undefined) {
+        pointers.delete(event.pointerId);
+    }
+    if (pointers.size < 2) {
+        pinch = undefined;
+    }
+    if (pointers.size === 1) {
+        // One finger left after a pinch: continue panning from it, without a jump.
+        const [only] = [...pointers.values()];
+        pan = { x: only.x, y: only.y };
+        panStart = { x: only.x, y: only.y };
+    } else if (pointers.size === 0) {
+        pan = undefined;
+        panStart = undefined;
+        svg.classList.remove('panning');
+    }
 };
 svg.addEventListener('pointerup', endPan);
 svg.addEventListener('pointercancel', endPan);
@@ -648,11 +786,6 @@ function readFont(): void {
     const family = styles.getPropertyValue('--vscode-editor-font-family').trim() || 'monospace';
     const size = Number.parseInt(styles.getPropertyValue('--vscode-editor-font-size'), 10) || 12;
     font = `${size}px ${family}`;
-}
-
-function measureTextWidth(value: string): number {
-    measure.font = font;
-    return Math.ceil(measure.measureText(value).width) + 8;
 }
 
 function css(name: string, fallback: string): string {
