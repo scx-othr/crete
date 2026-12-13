@@ -156,7 +156,7 @@ export class CreteDiagramManager implements vscode.Disposable {
         panel.webview.html = this.html(panel);
         const entry: Entry = { panel, mode };
         this.entries.set(uri, entry);
-        entry.messageListener = panel.webview.onDidReceiveMessage(message => this.onWebviewMessage(message));
+        entry.messageListener = panel.webview.onDidReceiveMessage(message => this.onWebviewMessage(message, uri));
         panel.onDidDispose(() => {
             // Identity check: a newer panel may already exist for this document.
             if (this.entries.get(uri) === entry) {
@@ -190,6 +190,14 @@ export class CreteDiagramManager implements vscode.Disposable {
         }
         #empty { top: 50%; transform: translateY(-50%); }
         #collapsed { top: 8px; }
+        #export { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; z-index: 4; }
+        #export button {
+            background: var(--vscode-button-secondaryBackground, #3a3a3d);
+            color: var(--vscode-button-secondaryForeground, #cccccc);
+            border: 1px solid var(--vscode-panel-border, #444444);
+            border-radius: 4px; font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
+        }
+        #export button:hover { background: var(--vscode-button-secondaryHoverBackground, #45494e); }
     </style>
 </head>
 <body>
@@ -201,6 +209,10 @@ export class CreteDiagramManager implements vscode.Disposable {
         </defs>
         <g id="viewport"></g>
     </svg>
+    <div id="export">
+        <button id="export-svg" title="Export the diagram as an SVG file">SVG</button>
+        <button id="export-png" title="Export the diagram as a PNG image">PNG</button>
+    </div>
     <div id="empty" hidden></div>
     <div id="collapsed" hidden>Diagram collapsed — the model exceeds 500 artifacts.</div>
     <script nonce="${nonce}" src="${script}"></script>
@@ -248,15 +260,45 @@ export class CreteDiagramManager implements vscode.Disposable {
         });
     }
 
-    // ----------------------------------------------------------------- navigation
+    // ----------------------------------------------------------------- navigation & export
 
     /** D9: a box click asks us to open the declaring artifact — and its file, if imported from elsewhere. */
-    private onWebviewMessage(message: unknown): void {
-        const msg = message as { type?: string; uri?: string; range?: DiagramRange } | undefined;
-        if (msg?.type !== 'navigate' || typeof msg.uri !== 'string') {
+    private onWebviewMessage(message: unknown, uri: string): void {
+        const msg = message as {
+            type?: string;
+            uri?: string;
+            range?: DiagramRange;
+            svg?: string;
+            png?: string;
+        } | undefined;
+        if (msg?.type === 'navigate' && typeof msg.uri === 'string') {
+            void this.openAt(vscode.Uri.parse(msg.uri), msg.range);
+        } else if (msg?.type === 'export-svg' && typeof msg.svg === 'string') {
+            void this.saveFile(uri, 'svg', msg.svg);
+        } else if (msg?.type === 'export-png' && typeof msg.png === 'string') {
+            void this.saveFile(uri, 'png', msg.png);
+        }
+    }
+
+    /** The export buttons: save dialog, then write — SVG as text, PNG decoded from its data URL. */
+    private async saveFile(uri: string, format: 'svg' | 'png', payload: string): Promise<void> {
+        const stem = `${vscode.workspace.asRelativePath(uri, false).replace(/[\\/:*?"<>|]+/g, '_')}-diagram.${format}`;
+        const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file('.');
+        const target = await vscode.window.showSaveDialog({
+            defaultUri: vscode.Uri.joinPath(folder, stem),
+            filters: { [format.toUpperCase()]: [format] }
+        });
+        if (target === undefined) {
             return;
         }
-        void this.openAt(vscode.Uri.parse(msg.uri), msg.range);
+        try {
+            const bytes = format === 'png'
+                ? Buffer.from(payload.slice(payload.indexOf(',') + 1), 'base64')
+                : Buffer.from(payload, 'utf8');
+            await vscode.workspace.fs.writeFile(target, bytes);
+        } catch (err) {
+            void vscode.window.showErrorMessage(`Crete diagram export failed: ${String(err)}`);
+        }
     }
 
     private async openAt(uri: vscode.Uri, range?: DiagramRange): Promise<void> {

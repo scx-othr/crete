@@ -88,6 +88,75 @@ const vscodeApi = (window as unknown as {
     acquireVsCodeApi?: () => { postMessage(message: unknown): void };
 }).acquireVsCodeApi?.();
 
+// --------------------------------------------------------------------------- export
+
+const exportSvgButton = document.getElementById('export-svg') as HTMLButtonElement | null;
+const exportPngButton = document.getElementById('export-png') as HTMLButtonElement | null;
+
+/**
+ * The current diagram as a standalone SVG: content fitted (viewBox from the bounding box, pan and
+ * zoom reset), themed background and editor font baked in, so the file looks like the panel.
+ */
+function serializeSvg(): string | undefined {
+    const bounds = viewport.getBBox();
+    if (bounds.width <= 0 || bounds.height <= 0) {
+        return undefined;
+    }
+    const pad = 16;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.querySelector('#viewport')?.removeAttribute('transform');
+    clone.setAttribute('viewBox', `${bounds.x - pad} ${bounds.y - pad} ${bounds.width + pad * 2} ${bounds.height + pad * 2}`);
+    clone.setAttribute('width', String(Math.ceil(bounds.width + pad * 2)));
+    clone.setAttribute('height', String(Math.ceil(bounds.height + pad * 2)));
+    clone.setAttribute('xmlns', SVG_NS);
+    clone.setAttribute('font-family', font);
+    const background = el('rect', {
+        x: bounds.x - pad, y: bounds.y - pad,
+        width: bounds.width + pad * 2, height: bounds.height + pad * 2,
+        fill: css('--vscode-editor-background', '#ffffff')
+    });
+    clone.insertBefore(background, clone.firstChild);
+    return new XMLSerializer().serializeToString(clone);
+}
+
+/** Rasterizes the serialized SVG to a PNG data URL (2x) for the save dialog. */
+async function exportPng(): Promise<void> {
+    const svgText = serializeSvg();
+    if (svgText === undefined) {
+        return;
+    }
+    const image = new Image();
+    const loaded = new Promise<boolean>(resolve => {
+        image.onload = () => resolve(true);
+        image.onerror = () => resolve(false);
+    });
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+    if (!await loaded) {
+        return;
+    }
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth * scale;
+    canvas.height = image.naturalHeight * scale;
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) {
+        return;
+    }
+    ctx.scale(scale, scale);
+    ctx.drawImage(image, 0, 0);
+    vscodeApi?.postMessage({ type: 'export-png', png: canvas.toDataURL('image/png') });
+}
+
+exportSvgButton?.addEventListener('click', () => {
+    const svg = serializeSvg();
+    if (svg !== undefined) {
+        vscodeApi?.postMessage({ type: 'export-svg', svg });
+    }
+});
+exportPngButton?.addEventListener('click', () => {
+    void exportPng();
+});
+
 // --------------------------------------------------------------------------- messages
 
 window.addEventListener('message', (event: MessageEvent) => {

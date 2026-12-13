@@ -55,8 +55,11 @@ const webviewCtx = await esbuild.context({
     format: 'esm',
     platform: 'browser',
     loader: { '.ts': 'ts' },
-    sourcemap: !minify,
-    minify,
+    // The webview bundle is dominated by ELK and is opaque browser code: minify it always and skip
+    // its sourcemap, which would double the VSIX. The extension host keeps unminified builds plus
+    // sourcemaps so the shipped server and extension stay debuggable.
+    sourcemap: false,
+    minify: true,
     plugins
 });
 
