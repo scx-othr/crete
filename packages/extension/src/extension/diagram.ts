@@ -177,6 +177,7 @@ export class CreteDiagramManager implements vscode.Disposable {
             }
         });
         this.updateContext();
+        this.onCreteUri?.(uri);
         this.log('create', uri, mode);
         void this.refresh(uri);
     }
@@ -318,14 +319,22 @@ export class CreteDiagramManager implements vscode.Disposable {
         }
     }
 
-    private async openAt(uri: vscode.Uri, range?: DiagramRange): Promise<void> {
+    /** Notified when a diagram becomes current, so the outline view can follow it. */
+    onCreteUri: ((uri: string) => void) | undefined = undefined;
+
+    async openAt(uri: vscode.Uri, range?: DiagramRange): Promise<void> {
         try {
             const doc = await vscode.workspace.openTextDocument(uri);
             const selection = range === undefined ? undefined : new vscode.Range(
                 new vscode.Position(range.start.line, range.start.character),
                 new vscode.Position(range.end.line, range.end.character)
             );
-            await vscode.window.showTextDocument(doc, { selection });
+            // Reveal in the group that already shows this document; without a viewColumn the
+            // document would open in the active group — the diagram's — duplicating the editor.
+            const host = vscode.window.visibleTextEditors.find(
+                editor => editor.document.uri.toString() === doc.uri.toString()
+            );
+            await vscode.window.showTextDocument(doc, { viewColumn: host?.viewColumn, selection });
             this.log('opened', uri.toString());
         } catch (err) {
             // The file may not exist (yet) — a failed navigation stays quiet on screen, loud here.

@@ -45,12 +45,12 @@
         "commands": [
             {
                 "command": "crete2t.generate",
-                "title": "Generate from this Specification\u2026",
+                "title": "Generate from this Specification…",
                 "category": "Crete2T"
             },
             {
                 "command": "crete2t.generateFromModel",
-                "title": "Generate from this Model\u2026",
+                "title": "Generate from this Model…",
                 "category": "Crete2T"
             },
             {
@@ -78,6 +78,15 @@
                 "icon": "$(eye)"
             }
         ],
+        "views": {
+            "explorer": [
+                {
+                    "id": "creteOutline",
+                    "name": "Crete Outline",
+                    "when": "creteDiagramMode != 'text'"
+                }
+            ]
+        },
         "menus": {
             "explorer/context": [
                 {
@@ -146,8 +155,8 @@
         "crete-language": "0.2.0",
         "crete-transform": "0.2.0",
         "elkjs": "^0.10.2",
-        "vscode-languageclient": "~10.1.2",
-        "vscode-languageserver": "~10.1.2"
+        "vscode-languageclient": "^12.0.0",
+        "vscode-languageserver": "^11.0.2"
     },
     "devDependencies": {
         "@types/vscode": "~1.91.0",

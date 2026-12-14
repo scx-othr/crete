@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 import { registerCrete2TCommand } from './generate-command.js';
 import { CreteDiagramManager } from './diagram.js';
+import { CreteOutlineProvider } from './crete-outline.js';
+import type { DiagramRange } from 'crete-language';
 
 let client: LanguageClient;
 
@@ -54,7 +56,39 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         client.sendNotification(CRETE_REGISTER_BUILTINS_METHOD, builtins);
     }
     // Diagram preview: text / text + diagram / diagram only, live-updating from the language server.
-    new CreteDiagramManager(context.extensionUri, client).register(context);
+    const manager = new CreteDiagramManager(context.extensionUri, client);
+    manager.register(context);
+
+    // Outline mirror for diagram mode: the built-in Outline pane follows the focused editor, which
+    // a webview never is; this tree view reads the server's document symbols instead.
+    const outline = new CreteOutlineProvider();
+    manager.onCreteUri = uri => outline.setRoot(uri);
+    const activeCrete = vscode.window.activeTextEditor?.document;
+    if (activeCrete !== undefined && activeCrete.languageId === 'crete') {
+        outline.setRoot(activeCrete.uri.toString());
+    }
+    let outlineDebounce: NodeJS.Timeout | undefined;
+    context.subscriptions.push(
+        vscode.window.createTreeView('creteOutline', { treeDataProvider: outline }),
+        vscode.window.onDidChangeActiveTextEditor(editor => {
+            const doc = editor?.document;
+            if (doc !== undefined && doc.languageId === 'crete') {
+                outline.setRoot(doc.uri.toString());
+            }
+        }),
+        vscode.workspace.onDidChangeTextDocument(event => {
+            if (event.document.languageId !== 'crete') {
+                return;
+            }
+            if (outlineDebounce !== undefined) {
+                clearTimeout(outlineDebounce);
+            }
+            outlineDebounce = setTimeout(() => outline.reload(), 400);
+        }),
+        vscode.commands.registerCommand('crete.openAt', (uri: string, range?: DiagramRange) => {
+            void manager.openAt(vscode.Uri.parse(uri), range);
+        })
+    );
 }
 
 // This function is called when the extension is deactivated.
