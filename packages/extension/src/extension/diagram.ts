@@ -158,6 +158,9 @@ export class CreteDiagramManager implements vscode.Disposable {
             : vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active;
         const name = vscode.workspace.asRelativePath(uri, false);
         const panel = vscode.window.createWebviewPanel('creteDiagram', `${name} — Crete diagram`, column, {
+            // Webviews run scripts-disabled by default; without this the iframe sandbox has no
+            // allow-scripts and the renderer never executes.
+            enableScripts: true,
             retainContextWhenHidden: true,
             localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out')]
         });
