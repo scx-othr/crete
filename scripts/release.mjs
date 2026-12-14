@@ -90,9 +90,10 @@ await ghFetch(token, `https://uploads.github.com/repos/${owner}/${repo}/releases
 });
 console.log(`\nReleased vscode-crete ${nextVersion}: ${release.html_url}`);
 
-/** Run a git command in the repo root and return its stdout. */
+/** Run a git command in the repo root and return its stdout; inherit-stdio calls yield null. */
 function git(args, opts = {}) {
-    return execFileSync('git', args, { cwd: root, encoding: 'utf8', ...opts }).trim();
+    const out = execFileSync('git', args, { cwd: root, encoding: 'utf8', ...opts });
+    return typeof out === 'string' ? out.trim() : '';
 }
 
 /** Notes for the release: the commit subjects since the previous tag, minus release noise. */
