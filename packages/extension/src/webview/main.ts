@@ -594,14 +594,12 @@ function drawNode(
     const group = el('g', {});
     if (modelNode?.uri !== undefined) {
         // D9: boxes navigate to their declaration; unresolved stubs have no file to open.
+        // The navigation target rides on the group; resolution happens at pointerup (see below).
         group.classList.add('node');
-        const uri = modelNode.uri;
-        const range = modelNode.range;
-        group.addEventListener('click', () => {
-            if (!dragged) {
-                vscodeApi?.postMessage({ type: 'navigate', uri, range });
-            }
-        });
+        (group as unknown as { nav?: { uri: string; range?: DiagramRange } }).nav = {
+            uri: modelNode.uri,
+            range: modelNode.range
+        };
     }
     group.append(el('rect', {
         x: pos.x, y: pos.y, width: size.width, height: size.height, rx: 6,
@@ -703,7 +701,6 @@ svg.addEventListener('pointerdown', (event: PointerEvent) => {
         return;
     }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    svg.setPointerCapture(event.pointerId);
     if (pointers.size === 1) {
         pan = { x: event.clientX, y: event.clientY };
         panStart = { x: event.clientX, y: event.clientY };
@@ -711,6 +708,12 @@ svg.addEventListener('pointerdown', (event: PointerEvent) => {
         svg.classList.add('panning');
     } else if (pointers.size === 2) {
         // A second finger starts a pinch: panning stops, zooming becomes relative to the gesture.
+        // Capture both pointers so the gesture survives fingers leaving the svg. A plain click
+        // stays uncaptured: capturing on pointerdown would retarget the derived click event to
+        // the svg and the box groups would never see it.
+        for (const id of pointers.keys()) {
+            svg.setPointerCapture(id);
+        }
         pan = undefined;
         svg.classList.remove('panning');
         const [first, second] = [...pointers.values()];
@@ -742,6 +745,10 @@ svg.addEventListener('pointermove', (event: PointerEvent) => {
         }
     } else if (pan !== undefined) {
         if (panStart !== undefined && Math.hypot(event.clientX - panStart.x, event.clientY - panStart.y) > 4) {
+            if (!dragged) {
+                // Capture only once a real drag starts, for the same reason as above.
+                svg.setPointerCapture(event.pointerId);
+            }
             dragged = true;
         }
         view.x += event.clientX - pan.x;
@@ -771,6 +778,19 @@ const endPan = (event?: PointerEvent): void => {
 };
 svg.addEventListener('pointerup', endPan);
 svg.addEventListener('pointercancel', endPan);
+
+// Navigation: the derived click event can be retargeted away from the box by pointer-event
+// quirks (capture), so a plain click is resolved from the hit at pointerup time instead.
+svg.addEventListener('pointerup', (event: PointerEvent) => {
+    if (dragged || event.button !== 0) {
+        return;
+    }
+    const box = document.elementFromPoint(event.clientX, event.clientY)
+        ?.closest('.node') as unknown as { nav?: { uri: string; range?: DiagramRange } } | undefined;
+    if (box?.nav !== undefined) {
+        vscodeApi?.postMessage({ type: 'navigate', uri: box.nav.uri, range: box.nav.range });
+    }
+});
 
 window.addEventListener('resize', () => {
     if (!userMoved) {

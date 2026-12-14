@@ -288,6 +288,7 @@ export class CreteDiagramManager implements vscode.Disposable {
             // whole chain even when the webview stays blank.
             console.log('[diagram] webview:', String((msg as { message?: string }).message));
         } else if (msg?.type === 'navigate' && typeof msg.uri === 'string') {
+            this.log('navigate', msg.uri);
             void this.openAt(vscode.Uri.parse(msg.uri), msg.range);
         } else if (msg?.type === 'export-svg' && typeof msg.svg === 'string') {
             void this.saveFile(uri, 'svg', msg.svg);
@@ -325,8 +326,10 @@ export class CreteDiagramManager implements vscode.Disposable {
                 new vscode.Position(range.end.line, range.end.character)
             );
             await vscode.window.showTextDocument(doc, { selection });
-        } catch {
-            // The file may not exist (yet) — a failed navigation stays quiet.
+            this.log('opened', uri.toString());
+        } catch (err) {
+            // The file may not exist (yet) — a failed navigation stays quiet on screen, loud here.
+            console.error('[diagram] openAt failed', String(err));
         }
     }
 
