@@ -120,6 +120,12 @@ export class CreteDiagramManager implements vscode.Disposable {
         }, REFRESH_DEBOUNCE_MS);
     }
 
+    // Breadcrumbs: the extension-host debug console is the only place failures are visible when
+    // the webview itself stays blank; the webview logs its own breadcrumbs in main.ts.
+    private log(...args: unknown[]): void {
+        console.log('[diagram]', ...args);
+    }
+
     private async refresh(uri: string): Promise<void> {
         const entry = this.entries.get(uri);
         if (entry === undefined) {
@@ -127,8 +133,10 @@ export class CreteDiagramManager implements vscode.Disposable {
         }
         try {
             const model = await this.client.sendRequest<DiagramModel>(CRETE_DIAGRAM_METHOD, { textDocument: { uri } });
+            this.log('model pushed', uri, (model?.nodes ?? []).length, 'nodes');
             entry.panel.webview.postMessage({ type: 'model', model });
         } catch (err) {
+            console.error('[diagram] pull failed', String(err));
             entry.panel.webview.postMessage({ type: 'error', message: `Crete diagram: ${String(err)}` });
         }
     }
@@ -166,6 +174,7 @@ export class CreteDiagramManager implements vscode.Disposable {
             }
         });
         this.updateContext();
+        this.log('create', uri, mode);
         void this.refresh(uri);
     }
 
@@ -176,7 +185,7 @@ export class CreteDiagramManager implements vscode.Disposable {
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
     <style>
         html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
         body { background: var(--vscode-editor-background); }
@@ -271,7 +280,11 @@ export class CreteDiagramManager implements vscode.Disposable {
             svg?: string;
             png?: string;
         } | undefined;
-        if (msg?.type === 'navigate' && typeof msg.uri === 'string') {
+        if (msg?.type === 'log') {
+            // The webview routes its own breadcrumbs here so the host debug console shows the
+            // whole chain even when the webview stays blank.
+            console.log('[diagram] webview:', String((msg as { message?: string }).message));
+        } else if (msg?.type === 'navigate' && typeof msg.uri === 'string') {
             void this.openAt(vscode.Uri.parse(msg.uri), msg.range);
         } else if (msg?.type === 'export-svg' && typeof msg.svg === 'string') {
             void this.saveFile(uri, 'svg', msg.svg);
