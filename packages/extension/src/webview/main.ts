@@ -88,8 +88,6 @@ const vscodeApi = (window as unknown as {
     acquireVsCodeApi?: () => { postMessage(message: unknown): void };
 }).acquireVsCodeApi?.();
 
-console.log('[diagram] webview script loaded');
-vscodeApi?.postMessage({ type: 'log', message: 'script loaded' });
 
 // --------------------------------------------------------------------------- export
 
@@ -169,7 +167,6 @@ window.addEventListener('message', (event: MessageEvent) => {
         message?: string;
         position?: { line: number; character: number };
     } | undefined;
-    console.log('[diagram] message', msg?.type);
     if (msg?.type === 'model' && msg.model !== undefined) {
         void render(msg.model, ++generation);
     } else if (msg?.type === 'error') {
@@ -275,15 +272,12 @@ async function render(model: DiagramModel, gen: number): Promise<void> {
         placed = await elk.layout(graph);
     } catch (err) {
         note(`Layout failed: ${String(err)}`);
-        vscodeApi?.postMessage({ type: 'log', message: `layout failed: ${String(err)}` });
         return;
     }
     if (gen !== generation) {
         return; // A newer model has arrived — discard this result.
     }
     draw(placed, edges, byId, sizes, parentOf);
-    console.log('[diagram] rendered', model.nodes.length, 'nodes');
-    vscodeApi?.postMessage({ type: 'log', message: `rendered ${model.nodes.length} nodes` });
     if (!userMoved) {
         fit();
     }

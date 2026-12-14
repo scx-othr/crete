@@ -78,15 +78,6 @@
                 "icon": "$(eye)"
             }
         ],
-        "views": {
-            "explorer": [
-                {
-                    "id": "creteOutline",
-                    "name": "Crete Outline",
-                    "when": "creteDiagramMode != 'text'"
-                }
-            ]
-        },
         "menus": {
             "explorer/context": [
                 {
