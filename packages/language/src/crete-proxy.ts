@@ -266,3 +266,25 @@ export function runBody(js: string, self: unknown, scope: Record<string, unknown
 export function evaluateConstraint(script: string, artifact: Artifact): unknown {
     return runBody(script, artifactProxy(artifact));
 }
+
+/** The `console` an evaluated script sees; every call becomes one captured entry (see crete-evaluate.ts). */
+export interface EvaluationConsole {
+    log(...args: unknown[]): void;
+    info(...args: unknown[]): void;
+    warn(...args: unknown[]): void;
+    error(...args: unknown[]): void;
+    debug(...args: unknown[]): void;
+}
+
+/**
+ * Run an arbitrary script with `self` bound and `console` captured — the evaluate console.
+ *
+ * Unlike a constraint body the script is *not* wrapped in an IIFE: `vm` returns a program's
+ * completion value, so the last expression is the result (browser-console semantics) while earlier
+ * statements may declare variables or functions. A top-level `return` is therefore a SyntaxError —
+ * callers translate it into guidance.
+ */
+export function runEvaluation(js: string, self: unknown, console: EvaluationConsole): unknown {
+    const context = createContext({ self, console });
+    return new Script(js).runInContext(context, { timeout: CONSTRAINT_TIMEOUT_MS });
+}

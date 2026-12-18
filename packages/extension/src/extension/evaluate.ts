@@ -1,0 +1,216 @@
+import * as vscode from 'vscode';
+import { randomBytes } from 'node:crypto';
+import type { LanguageClient } from 'vscode-languageclient/node';
+import { flattenConsoleEntry, flattenInspect, type EvaluateParams, type EvaluateResult } from 'crete-language';
+
+/**
+ * Wire format of the `crete/evaluate` request (kept local so the client bundle does not pull in the
+ * whole language library; the server defines the matching constant in crete-evaluate.ts).
+ */
+const CRETE_EVALUATE_METHOD = 'crete/evaluate';
+
+/** Message length cap for the transient result popup; the channel keeps everything. */
+const MESSAGE_LIMIT = 160;
+
+/**
+ * The evaluate console: right-click → *Crete: Evaluate…* binds the artifact under the cursor as
+ * `self` and opens a browser-console-style webview. Scripts run in the language server against the
+ * semantic adapter; results and `console.*` output land in the console and in the Crete output
+ * channel. The context (document + position) is captured when the command fires, so moving the
+ * editor afterwards does not change what `self` refers to.
+ */
+export class CreteEvaluateManager implements vscode.Disposable {
+    private panel: vscode.WebviewPanel | undefined;
+    private context: { uri: string; position: vscode.Position } | undefined;
+
+    constructor(
+        private readonly extensionUri: vscode.Uri,
+        private readonly client: LanguageClient,
+        private readonly output: vscode.OutputChannel
+    ) {}
+
+    register(context: vscode.ExtensionContext): void {
+        context.subscriptions.push(
+            vscode.commands.registerCommand('crete.evaluate', () => this.evaluateAtCursor()),
+            this
+        );
+    }
+
+    dispose(): void {
+        this.panel?.dispose();
+    }
+
+    /** Right-click → Evaluate: capture the artifact context and show (or re-focus) the console. */
+    private evaluateAtCursor(): void {
+        const editor = vscode.window.activeTextEditor;
+        if (editor === undefined || editor.document.languageId !== 'crete') {
+            void vscode.window.showInformationMessage('Open a Crete file to evaluate an expression.');
+            return;
+        }
+        this.context = { uri: editor.document.uri.toString(), position: editor.selection.active };
+        const label = this.contextLabel();
+        const panel = this.showPanel();
+        panel.title = `Evaluate — ${label}`;
+        panel.webview.postMessage({ type: 'context', label });
+    }
+
+    private showPanel(): vscode.WebviewPanel {
+        if (this.panel !== undefined) {
+            this.panel.reveal(vscode.ViewColumn.Beside, true);
+            return this.panel;
+        }
+        const panel = vscode.window.createWebviewPanel('creteEvaluate', 'Crete Evaluate', vscode.ViewColumn.Beside, {
+            enableScripts: true,
+            retainContextWhenHidden: true,
+            localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out')]
+        });
+        panel.webview.html = this.html(panel);
+        panel.webview.onDidReceiveMessage(message => this.onMessage(message));
+        panel.onDidDispose(() => {
+            if (this.panel === panel) {
+                this.panel = undefined;
+            }
+        });
+        this.panel = panel;
+        return panel;
+    }
+
+    // ---- evaluation ---------------------------------------------------------------------------------
+
+    private async onMessage(message: unknown): Promise<void> {
+        const msg = message as { type?: string; expression?: string } | undefined;
+        if (msg?.type !== 'evaluate' || typeof msg.expression !== 'string') {
+            return;
+        }
+        if (this.context === undefined) {
+            void vscode.window.showErrorMessage('Crete evaluate: right-click in a Crete file first — no artifact is bound.');
+            return;
+        }
+        const params: EvaluateParams = {
+            textDocument: { uri: this.context.uri },
+            position: { line: this.context.position.line, character: this.context.position.character },
+            expression: msg.expression
+        };
+        this.output.appendLine(`[evaluate] ${this.contextLabel()}`);
+        this.output.appendLine(msg.expression.split('\n').map(text => `> ${text}`).join('\n'));
+        try {
+            const result = await this.client.sendRequest<EvaluateResult>(CRETE_EVALUATE_METHOD, params);
+            this.panel?.webview.postMessage({ type: 'result', result });
+            for (const entry of result.logs) {
+                this.output.appendLine(`  ${flattenConsoleEntry(entry)}`);
+            }
+            if (result.error !== undefined) {
+                this.output.appendLine(`  Error: ${result.error}`);
+                void vscode.window.showErrorMessage(`Crete: ${result.error}`);
+            } else {
+                const text = flattenInspect(result.result);
+                this.output.appendLine(`  => ${text}`);
+                void vscode.window.showInformationMessage(`Crete: ${truncate(text, MESSAGE_LIMIT)}`);
+            }
+        } catch (err) {
+            const text = err instanceof Error ? err.message : String(err);
+            this.output.appendLine(`  Error: ${text}`);
+            this.panel?.webview.postMessage({ type: 'error', message: text });
+            void vscode.window.showErrorMessage(`Crete evaluate failed: ${text}`);
+        }
+    }
+
+    // ---- panel ----------------------------------------------------------------------------------------
+
+    private html(panel: vscode.WebviewPanel): string {
+        const nonce = randomBytes(16).toString('base64');
+        const script = panel.webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'out', 'webview', 'evaluate.js'));
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body {
+            display: flex; flex-direction: column;
+            background: var(--vscode-editor-background);
+            color: var(--vscode-foreground);
+            font-family: var(--vscode-font-family); font-size: 13px;
+        }
+        #top {
+            display: flex; align-items: center; gap: 8px;
+            padding: 4px 8px; border-bottom: 1px solid var(--vscode-panel-border, #444);
+        }
+        #context { flex: 1; color: var(--vscode-descriptionForeground); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #top button {
+            background: var(--vscode-button-secondaryBackground, #3a3a3d);
+            color: var(--vscode-button-secondaryForeground, #cccccc);
+            border: 1px solid var(--vscode-panel-border, #444);
+            border-radius: 4px; font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
+        }
+        #transcript { flex: 1; overflow-y: auto; padding: 6px 8px; font-family: var(--vscode-editor-font-family, monospace); }
+        .entry { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+        .prompt { color: var(--vscode-debugConsole-inputForeground, #569cd6); }
+        .marker { color: var(--vscode-descriptionForeground); }
+        .error { color: var(--vscode-debugConsole-errorForeground, #f48771); }
+        .console.warn { color: var(--vscode-list-warningForeground, #cca700); }
+        .console.error { color: var(--vscode-debugConsole-errorForeground, #f48771); }
+        .console.info, .console.debug { color: var(--vscode-descriptionForeground); }
+        .v-string { color: var(--vscode-debugTokenExpression.string, #ce9178); }
+        .v-number, .v-bigint { color: var(--vscode-debugTokenExpression.number, #b5cea8); }
+        .v-boolean { color: var(--vscode-debugTokenExpression.boolean, #569cd6); }
+        .v-nullish { color: var(--vscode-debugTokenExpression.name, #9cdcfe); }
+        .v-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); font-style: italic; }
+        .v-artifact { color: var(--vscode-debugTokenExpression.class, #4ec9b0); }
+        .expandable { cursor: pointer; }
+        .expandable:hover { text-decoration: underline; }
+        .toggle { color: var(--vscode-textLink-foreground, #3794ff); font-size: 10px; margin-right: 4px; }
+        .rows { margin-left: 16px; }
+        .row { white-space: pre-wrap; word-break: break-word; }
+        .row .key { color: var(--vscode-symbolIcon-propertyForeground, #c586c0); }
+        .row.truncated { color: var(--vscode-descriptionForeground); }
+        #bottom { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--vscode-panel-border, #444); }
+        #input {
+            width: 100%; box-sizing: border-box; min-height: 52px; resize: vertical;
+            background: var(--vscode-input-background); color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-input-border, #3c3c3c);
+            font-family: var(--vscode-editor-font-family, monospace); font-size: 13px;
+            padding: 4px 6px;
+        }
+        #input:focus { outline: 1px solid var(--vscode-focusBorder, #007fd4); }
+        #actions { display: flex; align-items: center; gap: 8px; }
+        #run {
+            background: var(--vscode-button-background, #0e639c); color: var(--vscode-button-foreground, #fff);
+            border: none; border-radius: 4px; font: inherit; font-size: 12px; padding: 3px 12px; cursor: pointer;
+        }
+        #run:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
+        #hint { color: var(--vscode-descriptionForeground); font-size: 11px; }
+    </style>
+</head>
+<body>
+    <div id="top">
+        <div id="context">self is bound to the artifact under the cursor when you invoke Crete: Evaluate…</div>
+        <button id="clear" title="Clear the transcript">Clear</button>
+    </div>
+    <div id="transcript"></div>
+    <div id="bottom">
+        <textarea id="input" spellcheck="false" placeholder="Multiple statements are fine — the value of the last expression is the result. console.log prints here and to the Crete output."></textarea>
+        <div id="actions">
+            <button id="run">Evaluate</button>
+            <span id="hint">Ctrl+Enter — ↑/↓ recall history</span>
+        </div>
+    </div>
+    <script nonce="${nonce}" src="${script}"></script>
+</body>
+</html>`;
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------------
+
+    private contextLabel(): string {
+        if (this.context === undefined) return '';
+        const rel = vscode.workspace.asRelativePath(this.context.uri, false);
+        const { line, character } = this.context.position;
+        return `${rel}:${line + 1}:${character + 1}`;
+    }
+}
+
+function truncate(text: string, max: number): string {
+    return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}

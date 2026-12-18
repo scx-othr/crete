@@ -76,6 +76,12 @@
                 "title": "Reveal in Diagram",
                 "category": "Crete",
                 "icon": "$(eye)"
+            },
+            {
+                "command": "crete.evaluate",
+                "title": "Evaluate…",
+                "category": "Crete",
+                "icon": "$(debug-console)"
             }
         ],
         "menus": {
@@ -106,6 +112,11 @@
                     "command": "crete.diagram.reveal",
                     "when": "editorLangId == crete",
                     "group": "navigation@2"
+                },
+                {
+                    "command": "crete.evaluate",
+                    "when": "editorLangId == crete",
+                    "group": "navigation@3"
                 }
             ],
             "editor/title": [

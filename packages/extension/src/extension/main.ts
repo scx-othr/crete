@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 import { registerCrete2TCommand } from './generate-command.js';
 import { CreteDiagramManager } from './diagram.js';
+import { CreteEvaluateManager } from './evaluate.js';
 
 let client: LanguageClient;
 
@@ -46,7 +47,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // Register the transformation action first: it needs no language server, and doing it before the
     // server starts means a right-click answers even while (or if) the server is having a bad day.
     registerCrete2TCommand(context);
-    client = await startLanguageClient(context);
+    // The Crete output channel: the evaluate console's transcript sink (console.log of evaluated
+    // scripts lands here) — and the language client's log channel, so everything Crete shows in one place.
+    const output = vscode.window.createOutputChannel('Crete', { log: true });
+    context.subscriptions.push(output);
+    client = await startLanguageClient(context, output);
     // Push the built-in registry once the server is up. (Existing documents are not force-revalidated;
     // the kernel ships with this extension so it is registered before files typically settle.)
     const builtins = collectBuiltins();
@@ -55,6 +60,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
     // Diagram preview: text / text + diagram / diagram only, live-updating from the language server.
     new CreteDiagramManager(context.extensionUri, client).register(context);
+    // Evaluate console: right-click → Evaluate runs a script against the artifact under the cursor.
+    new CreteEvaluateManager(context.extensionUri, client, output).register(context);
 }
 
 // This function is called when the extension is deactivated.
@@ -65,7 +72,7 @@ export function deactivate(): Thenable<void> | undefined {
     return undefined;
 }
 
-async function startLanguageClient(context: vscode.ExtensionContext): Promise<LanguageClient> {
+async function startLanguageClient(context: vscode.ExtensionContext, output: vscode.LogOutputChannel): Promise<LanguageClient> {
     const serverModule = context.asAbsolutePath(path.join('out', 'language', 'main.cjs'));
     // The debug options for the server
     // --inspect=6009: runs the server in Node's Inspector mode so VS Code can attach to the server for debugging.
@@ -81,7 +88,10 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<La
 
     // Options to control the language client
     const clientOptions: LanguageClientOptions = {
-        documentSelector: [{ scheme: '*', language: 'crete' }]
+        documentSelector: [{ scheme: '*', language: 'crete' }],
+        // The same channel the evaluate console writes to: server logs and evaluation output share
+        // one "Crete" pane instead of sprouting a second, similarly named one.
+        outputChannel: output
     };
 
     // Create the language client and start the client.

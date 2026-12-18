@@ -47,8 +47,8 @@ const nodeCtx = await esbuild.context({
 });
 
 const webviewCtx = await esbuild.context({
-    // Entry point for the diagram preview webview — browser ESM, no vscode module.
-    entryPoints: ['src/webview/main.ts'],
+    // Entry points for the diagram preview and the evaluate console webviews — browser ESM, no vscode module.
+    entryPoints: ['src/webview/main.ts', 'src/webview/evaluate.ts'],
     outdir: 'out/webview',
     bundle: true,
     target: 'ES2020',

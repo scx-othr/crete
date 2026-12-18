@@ -208,6 +208,21 @@ Start from either side of the transformation:
 
 See [`docs/crete2t.md`](docs/crete2t.md) for the design rationale and the CLI.
 
+### Evaluating expressions against the model
+
+Right-click a Crete artifact → **Crete: Evaluate…** opens a browser-console-style panel beside the
+editor. `self` is bound — through the semantic adapter — to the artifact under the cursor, so the
+live model can be inspected and experimented with:
+
+```js
+self.children["state"].indexOf(self.initial) > -1
+const names = self.children["state"].map(s => s.name); names.join(", ")
+console.log(self.concept.name); self.name
+```
+
+Multiple statements and function definitions are fine; the value of the last expression is the
+result. `console.log` output shows up in the panel and in the **Crete** output channel.
+
 ---
 
 ## Testing

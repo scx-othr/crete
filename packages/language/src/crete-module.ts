@@ -10,6 +10,7 @@ import { CreteHoverProvider } from './crete-hover.js';
 import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 import { CRETE_DIAGRAM_METHOD, CreteDiagramService } from './crete-diagram.js';
+import { CRETE_EVALUATE_METHOD, evaluateExpression, type EvaluateParams } from './crete-evaluate.js';
 import { CreteDocumentSymbolProvider } from './crete-document-symbols.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
@@ -135,6 +136,16 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
         context.connection.onRequest(CRETE_DIAGRAM_METHOD, (params: { textDocument: { uri: string } }) => {
             const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(params.textDocument.uri));
             return doc ? Crete.crete.diagram.getDiagram(doc) : { nodes: [], edges: [], collapsed: false };
+        });
+        // Evaluate console: the extension host sends one script plus the cursor position; the server
+        // binds the innermost artifact there as `self`, runs the script, and returns the serialized
+        // result plus any console output. Failures travel as `error`, never as a thrown RPC error.
+        context.connection.onRequest(CRETE_EVALUATE_METHOD, (params: EvaluateParams) => {
+            const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(params.textDocument.uri));
+            if (!doc) {
+                return { logs: [], error: 'The document is not open in the language server.' };
+            }
+            return evaluateExpression(doc, params);
         });
     } else {
         // We don't run inside a language server
