@@ -12,6 +12,10 @@ package crete {
                 message = "At least one state must be final."
                 body = {{ Object.values(self.children).flat().some(c => c.final) }}
             }
+            constraint {
+                message = "The initial state must be a state of this machine."
+                body = {{ self.children["state"].map(s => s.ref).indexOf(self.initial.ref) > -1 }}
+            }
         }
 
         @abstract concept typed {
