@@ -20,6 +20,7 @@ export {
     parseTemplateSpec,
     parseSpec,
     TEMPLATE_SUFFIX,
+    type ParsedSpec,
     type SpecMeta,
     type TemplateDeclaration
 } from './templates.js';

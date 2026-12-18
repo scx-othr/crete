@@ -1,6 +1,6 @@
 ---
 name: crete2t-authoring
-description: Write or edit a Crete2T model-to-text specification — a *.crete2t.hbs file of Handlebars templates that renders a Crete model to files (code, SQL, markup, docs). The specification format, the model context the semantic adapter exposes, the built-in helpers, {{#file}} output, calling metamodel queries, whitespace control.
+description: Write or edit a Crete2T model-to-text specification — a *.crete2t.hbs file of Handlebars templates that renders a Crete model to files (code, SQL, markup, docs). The specification format, the model context the semantic adapter exposes, the built-in helpers, {{#file}} output, {{#extension}} derivations, calling queries, whitespace control.
 ---
 
 # Authoring a Crete2T specification
@@ -33,9 +33,9 @@ The entry template's context is `artifactProxy(model)`: exactly what a constrain
 | `{{name}}` `{{children}}` `{{parent}}` `{{root}}` `{{ast}}` | introspection — these seven (`ast`, `name`, `concept`, `children`, `parent`, `root`, `toString`) resolve before any feature and cannot be shadowed |
 | `{{flag}}` · `{{attribute}}` | `true` when set, else absent (`{{#if flag}}` is the test) · literal value, array when `@many` |
 | `{{clause}}` · `{{reference}}` | target proxy, or list when `@many` |
-| `{{conceptName}}` · `{{this.q}}` | child collection by declared `:ofType` name, always an array, subtypes in · a metamodel `query`, callable |
+| `{{conceptName}}` · `{{this.q}}` | child collection by declared `:ofType` name, always an array, subtypes in · a `query` or an injected `{{#extension}}`, callable |
 
-Domain logic belongs in the metamodel as `query` operations; the built-ins stay domain-free — `concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`.
+Resolution order for a name: built-ins → the element's own features (flag, attribute, clause, reference) → extensions → metamodel queries. So an extension **overrides** a same-named query for the run, and a flag of the same name wins over both. The built-ins stay domain-free — `concat`, `childrenOf`, `kindOf`, `eq`, `hasElements`, `newline`, `file`.
 
 ## Calling queries
 
@@ -50,6 +50,21 @@ Handlebars invokes a function found **at a path** but reads a bare name plus arg
 ```
 
 The last is the silent one: **a query passed as a helper argument never runs**, its source landing in the output. Use a path or subexpression for queries; pass only strings, flags and lists to helpers.
+
+## Declaring derivations: `{{#extension}}` and `{{#import}}`
+
+A derivation one target needs belongs here, not in the metamodel — the Acceleo `[query]` shape:
+
+```hbs
+{{#extension sqlType on attribute}}
+const t = self.type ? self.type.name : '';
+return t === 'integer' ? 'int' : 'varchar(255)';
+{{/extension}}
+```
+
+The body is raw JavaScript, no `{{ }}` wrapper, stripped before compilation. It is injected into the adapter for the run: `{{this.sqlType}}` resolves and calls like a query. Virtual semantics — declared on a concept, it applies to that concept **and all subtypes** (the `extends` walk); the deepest declaration wins, equal depth is an error. Anything a constraint, an interpreter, or more than one target consumes stays a metamodel `query`.
+
+`{{#import common}}` (or a path) resolves beside the importing file, transitively, and contributes **extensions only** — never templates. Same extension name from two files in one run is an error; an extension whose target concept the model does not declare fails the run. See `example/er/common.crete2t.hbs` for a extensions-only file.
 
 ## Output and whitespace
 

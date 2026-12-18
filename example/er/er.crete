@@ -1,9 +1,13 @@
 import crete.core
 
 // An entity–relationship modeling language, faithful to the classic ER→SQL
-// Acceleo benchmark. The six Acceleo `[query]` operations are modeled here as
-// Crete `query` concepts (operations on their concept), with JavaScript bodies —
-// the Crete2T engine exposes them as callables on the semantic adapter.
+// Acceleo benchmark. The language declares *structure* — concepts, containment,
+// the `@key` and `@many` flags — and nothing else: every derivation a target
+// needs (`sqlType`, `diagramType`, the foreign-key cluster, …) lives in the
+// transformation that uses it, as a `{{#extension}}` block in its
+// `.crete2t.hbs` specification — the shape an Acceleo `.mtl` module keeps its
+// `[query]`s in. See `sql/er2sql.crete2t.hbs`, `mermaid/er2mermaid.crete2t.hbs`
+// and the `isNested` they share via `common.crete2t.hbs`.
 
 core.package crete {
     core.package er {
@@ -14,65 +18,14 @@ core.package crete {
 
         @abstract @named core.concept element {
             @many core.child :ofType attribute
-
-            core.query hasKey :ofType core.boolean {
-                body = {{ return self.children['attribute'].some(a => a.key); }}
-            }
-
-            core.query keyAttributes :ofType attribute {
-                body = {{ return self.children['attribute'].filter(a => a.key); }}
-            }
         }
 
         @abstract core.concept rootElement :extends element
 
-        @final core.concept entity :extends rootElement {
-
-            // The relationships in which `self` participates as the "many" side
-            // while the opposite side is "not many" — i.e. the relationships that put a
-            // foreign key on `self`: the many side carries the key of the one side.
-            // (Acceleo: relationshipsWithOppositeEntities.)
-            core.query relationshipsWithOppositeEntities :ofType relationship {
-                body = {{
-                    const root = self.root;
-                    const rels = root ? (root.children['relationship'] ?? []) : [];
-                    return rels.filter(r =>
-                        r.children['end'].some(e => e.entity && e.entity.ast === self.ast && e.many) &&
-                        r.children['end'].some(e => e.entity && e.entity.ast !== self.ast && !e.many));
-                }}
-            }
-
-            core.query hasOppositeEntities :ofType core.boolean {
-                body = {{ return self.relationshipsWithOppositeEntities().length > 0; }}
-            }
-
-            // The "not-many" counterparts reached through those relationships — the
-            // entities whose keys the foreign keys on `self` are.
-            core.query oppositeEntities :ofType entity {
-                body = {{
-                    const out = [];
-                    for (const r of self.relationshipsWithOppositeEntities()) {
-                        for (const e of r.children['end']) {
-                            const ent = e.entity;
-                            if (ent && ent.ast !== self.ast && !e.many) out.push(ent);
-                        }
-                    }
-                    return out;
-                }}
-            }
-        }
+        @final core.concept entity :extends rootElement
 
         @final @named core.concept relationship :extends rootElement {
             @many core.child :ofType end
-
-            // A relationship becomes a table of its own if it carries attributes
-            // or if all of its ends are many (a genuine many-to-many).
-            core.query isTableRelationship :ofType core.boolean {
-                body = {{
-                    const attrs = self.children['attribute'];
-                    return attrs.length > 0 || self.children['end'].every(e => e.many);
-                }}
-            }
         }
 
         @final @unnamed core.concept end {
@@ -87,38 +40,6 @@ core.package crete {
             // EBoolean that defaults to false — exactly the shape a flag is for.
             core.flag key
             core.clause type :ofType attributeType
-
-            // A non-leaf attribute (nested attributes of its own).
-            core.query isNested :ofType core.boolean {
-                body = {{ return Object.values(self.children).some(a => a.length > 0); }}
-            }
-
-            // The SQL column type for a (leaf) attribute. (Acceleo: attributeType.)
-            core.query sqlType :ofType core.string {
-                body = {{
-                    const t = self.type ? self.type.name : '';
-                    return t === 'integer' ? 'int'
-                        : t === 'double' ? 'double'
-                        : t === 'booleanType' ? 'bool'
-                        : 'varchar(255)';
-                }}
-            }
-
-            // The attribute label a *diagram* target prints. Mermaid's `erDiagram`
-            // attribute line is `type name [key]` and its type is a bare word, so the
-            // SQL rendering's `varchar(255)` cannot be reused. Deriving it belongs to
-            // the language like `sqlType` does, not to a template: the second output
-            // target therefore costs one query here and one specification file there,
-            // and no change to the engine.
-            core.query diagramType :ofType core.string {
-                body = {{
-                    const t = self.type ? self.type.name : '';
-                    return t === 'integer' ? 'int'
-                        : t === 'double' ? 'double'
-                        : t === 'booleanType' ? 'boolean'
-                        : 'string';
-                }}
-            }
         }
 
         // The value domain of an attribute's `type` clause, standing in for the Ecore

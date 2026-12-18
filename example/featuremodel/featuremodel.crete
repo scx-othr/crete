@@ -24,23 +24,6 @@ core.package crete {
                         : self.children['feature'].flatMap(f => f.leaves())
                 }}
             }
-            query sysmlName :ofType string {
-                spec = """the feature name as a SysML v2 part definition name: first letter capitalized"""
-                body = {{
-                    self.name.charAt(0).toUpperCase() + self.name.slice(1)
-                }}
-            }
-            query sysmlClause :ofType string {
-                spec = """the cross-tree clauses of this feature as a SysML v2 comment, empty when it has none"""
-                body = {{
-                    const parts = [];
-                    const requires = self.requires ?? [];
-                    const excludes = self.excludes ?? [];
-                    if (requires.length > 0) parts.push('requires ' + requires.map(f => f.name).join(', '));
-                    if (excludes.length > 0) parts.push('excludes ' + excludes.map(f => f.name).join(', '));
-                    return parts.length > 0 ? ' // ' + parts.join('; ') : '';
-                }}
-            }
         }
     }
 }

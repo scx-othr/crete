@@ -72,20 +72,22 @@ describe('example corpus (regression)', () => {
         expect(warnings).toHaveLength(0);
     });
 
-    // 680 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
-    // `featuremodel`, `tv`, `coffee`, and the two SysML queries added to the language; the
-    // `pumlModelName` query of `classmodel`; plus the
-    // self-hosting custom kernel `crete2.crete` and its language `usecasemodel.crete2.crete`,
-    // which together with `plusplus.usecasemodel.crete2.crete` carry the second-kernel demo).
-    // 680 accounts for the DOC extension of the custom kernel `crete2.crete`: its `modelElement`
+    // 657 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
+    // `featuremodel`, `tv`, `coffee`; plus the self-hosting custom kernel `crete2.crete` and its
+    // language `usecasemodel.crete2.crete`, which together with `plusplus.usecasemodel.crete2.crete`
+    // carry the second-kernel demo; plus the statemachine constraint "The initial state must be a
+    // state of this machine", whose `constraint` child carries one concept reference).
+    // 657 accounts for the DOC extension of the custom kernel `crete2.crete`: its `modelElement`
     // concept, the `doc` attribute with its `:ofType core.doc`, the `primitive doc`, and the
     // `:extends modelElement` targets on package/flag/constraint plus the widened extends clauses
     // of concept/attribute/clause/reference/child/query.
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
-    // 681 accounts for the statemachine constraint "The initial state must be a state of this
-    // machine": its `constraint` child carries one concept reference.
-    it('produces the expected resolved-reference fingerprint (681)', async () => {
+    // Transformation-exclusive derivations contribute nothing: the twelve queries that used to
+    // live in `er.crete`, `featuremodel.crete` and `classmodel.crete` are `{{#extension}}` blocks
+    // of the `.crete2t.hbs` specifications now — each cost two references (its own concept
+    // reference and its `:ofType` target), which is the 24 this fingerprint lost when they moved.
+    it('produces the expected resolved-reference fingerprint (657)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -97,7 +99,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(681);
+        expect(refs).toBe(657);
     });
 });
 

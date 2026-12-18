@@ -31,13 +31,16 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Artifact } from 'crete-language';
 import {
+    declaredConceptNames,
     generate,
-    loadCreteModel,
     loadTemplates,
+    loadValidatedModel,
     readSpecMeta,
     suitableSpecs,
     TEMPLATE_SUFFIX,
+    unknownExtensionTargets,
     unsuitableReason,
+    type ModelLoadResult,
 } from 'crete-transform';
 
 const SPEC_GLOB = `**/*${TEMPLATE_SUFFIX}`;
@@ -65,8 +68,8 @@ async function fromSpecification(
         if (!spec) return;
         const model = await pickModel('Transform which model with ' + basename(spec.fsPath) + '?');
         if (!model) return;
-        const roots = await read(model, kernelOf(context));
-        await run(context, output, spec, roots, dirname(model.fsPath));
+        const loaded = await read(model, kernelOf(context));
+        await run(context, output, spec, loaded, dirname(model.fsPath));
     } catch (err) {
         report(output, err);
     }
@@ -88,7 +91,7 @@ async function fromModel(
         const model = await pickModelFor(target);
         if (!model) return;
 
-        const roots = await read(model, kernelOf(context));
+        const loaded = await read(model, kernelOf(context));
         const candidates = await find(SPEC_GLOB);
         if (candidates.length === 0) {
             await window.showWarningMessage(
@@ -96,13 +99,13 @@ async function fromModel(
             );
             return;
         }
-        const fits = suitableSpecs(roots, candidates.map(c => c.uri.fsPath));
+        const fits = suitableSpecs(loaded.artifacts, candidates.map(c => c.uri.fsPath));
         const chosen = fits.length > 0
             ? await pickFittingSpecification(fits, model)
-            : await offerAllSpecifications(candidates, model, roots);
+            : await offerAllSpecifications(candidates, model, loaded.artifacts);
         if (!chosen) return;
 
-        await run(context, output, Uri.file(chosen), roots, dirname(model.fsPath));
+        await run(context, output, Uri.file(chosen), loaded, dirname(model.fsPath));
     } catch (err) {
         report(output, err);
     }
@@ -159,7 +162,7 @@ async function run(
     context: ExtensionContext,
     output: OutputChannel,
     spec: Uri,
-    roots: Artifact[],
+    loaded: ModelLoadResult,
     modelDir: string,
 ): Promise<void> {
     const outDir = await askOutputDirectory(modelDir);
@@ -170,7 +173,7 @@ async function run(
             location: ProgressLocation.Notification,
             title: `Crete2T: ${basename(spec.fsPath)} → ${label(outDir)}`,
         },
-        () => transform(spec, roots, outDir),
+        () => transform(spec, loaded, outDir),
     );
     if (!written) return; // declined to overwrite
 
@@ -192,16 +195,24 @@ async function run(
  */
 async function transform(
     spec: Uri,
-    roots: Artifact[],
+    loaded: ModelLoadResult,
     outDir: string,
 ): Promise<string[] | undefined> {
     // One root per run, as in the CLI: `generate` renders from a single artifact, and a Crete model file
     // has exactly one top-level artifact anyway (only `@rootable` concepts may appear at the unit root).
-    const [root] = roots;
+    const [root] = loaded.artifacts;
     if (!root) throw new Error('nothing to generate from: the model contains no artifact');
     const templates = loadTemplates(spec.fsPath);
+    // As in the CLI: an extension whose target concept the model does not declare would never
+    // fire, so a typo'd target fails the run before anything is rendered.
+    const unknown = unknownExtensionTargets(templates.extensions, declaredConceptNames(loaded.allDocuments));
+    if (unknown.length > 0) throw new Error(unknown.join('\n'));
 
-    const rendered = generate(root, { entry: templates.entry, partials: templates.partials });
+    const rendered = generate(root, {
+        entry: templates.entry,
+        partials: templates.partials,
+        extensions: templates.extensions,
+    });
     const targets = [...rendered.keys()].map(path => resolve(outDir, path));
     const clashes = targets.filter(p => existsSync(p));
     if (clashes.length > 0) {
@@ -287,14 +298,18 @@ async function askOutputDirectory(anchor: string): Promise<string | undefined> {
     return isAbsolute(answer) ? answer : resolve(anchor, answer);
 }
 
-/** Read a model with the metamodels it imports, so both its types and its validation are available. */
-async function read(model: Uri, kernel: string): Promise<Artifact[]> {
-    const roots = await window.withProgress(
+/**
+ * Load a model with the metamodels it imports, so both its types and its validation are available;
+ * the loaded documents also carry the concept names the specification's extensions are checked
+ * against.
+ */
+async function read(model: Uri, kernel: string): Promise<ModelLoadResult> {
+    const loaded = await window.withProgress(
         { location: ProgressLocation.Notification, title: `Crete2T: reading ${basename(model.fsPath)}` },
-        () => loadCreteModel([model.fsPath], [{ package: 'crete.core', resource: kernel }]),
+        () => loadValidatedModel([model.fsPath], [{ package: 'crete.core', resource: kernel }]),
     );
-    if (roots.length === 0) throw new Error(`${basename(model.fsPath)} contains no artifact to generate from`);
-    return roots;
+    if (loaded.artifacts.length === 0) throw new Error(`${basename(model.fsPath)} contains no artifact to generate from`);
+    return loaded;
 }
 
 async function find(glob: string, keep?: (path: string) => boolean): Promise<Picked[]> {

@@ -41,7 +41,7 @@ Cardinality is flags, not numbers: `@mandatory`, `@many`, `@unique` (kernel: `@u
 
 ## Behavior
 
-A **query** has `:ofType` a type, optional `parameter` children, `spec` (Markdown, `""" … """`; indented lines are de-indented when read) and `body` (script). It runs with `self` bound to the receiver — `self.parent`, `self.root`, `self.children['item']`, flags, clauses, other queries — and is callable from constraints, interpreters and templates.
+A **query** has `:ofType` a type, optional `parameter` children, `spec` (Markdown, `""" … """`; indented lines are de-indented when read) and `body` (script). It runs with `self` bound to the receiver — `self.parent`, `self.root`, `self.children['item']`, flags, clauses, other queries — and is callable from constraints, interpreters and templates. A derivation exactly one transformation target needs does **not** belong here: declare it as a `{{#extension}}` in that target's `.crete2t.hbs` specification (see the crete2t-authoring skill); an extension overrides a same-named query for the run without touching the language.
 
 A **constraint** states the rule and fires when its body is **falsy**. `message` is required (missing → warning), a non-script body is an error, `@weak` downgrades a violation to a warning.
 

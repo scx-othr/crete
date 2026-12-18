@@ -33,8 +33,8 @@ async function render(): Promise<Map<string, string>> {
             resolve(example, 'classmodel', 'shop.classmodel.crete'),
         ],
         [{ package: 'crete.core', resource: kernelPath }]);
-    const { entry, partials } = loadTemplates(resolve(example, 'classmodel', 'plantuml', 'class2puml.crete2t.hbs'));
-    return generate(model, { entry, partials });
+    const { entry, partials, extensions } = loadTemplates(resolve(example, 'classmodel', 'plantuml', 'class2puml.crete2t.hbs'));
+    return generate(model, { entry, partials, extensions });
 }
 
 /** Normalize for the equivalence check: per-line trailing whitespace stripped, blank lines dropped. */

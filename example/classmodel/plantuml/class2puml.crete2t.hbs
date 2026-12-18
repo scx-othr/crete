@@ -13,12 +13,13 @@
       multiplicities print their upper bound (`-1` for unbounded); the connector follows the
       target end's flags: `@composite` becomes `*--`, `@shared` becomes `o--`, anything else
       is a plain `--`;
-    * the output file is named by the metamodel query `pumlModelName` — the package itself,
-      or the single nested package that holds all its content.
+    * the output file is named by the `pumlModelName` extension declared below — the package
+      itself, or the single nested package that holds all its content.
 
   As in the other specifications, the templates compute nothing: names, types, flags and
-  resolved clause targets come through the semantic adapter, and `pumlModelName` is decided in
-  the metamodel.
+  resolved clause targets come through the semantic adapter, and `pumlModelName` is decided
+  here — a derivation of this target, injected into the adapter for the run, not of the
+  language.
 
   Two whitespace notes, both standard Handlebars:
     * literal lines carry their newline from the source file; block-construct lines strip
@@ -28,6 +29,22 @@
 --}}
 
 {{#model class}}
+
+{{!-- Name for the PlantUML output: this package, descending through a single
+     nested package that holds all the content. --}}
+{{#extension pumlModelName on package}}
+let p = self;
+while (true) {
+    const pkgs = p.children['package'] || [];
+    const types = p.children['type'] || [];
+    if (pkgs.length === 1 && types.length === 0 && (p.children['association'] || []).length === 0) {
+        p = pkgs[0];
+    } else {
+        break;
+    }
+}
+return p.name;
+{{/extension}}
 
 {{#template main}}
 {{#file (concat (pumlModelName) ".puml")}}

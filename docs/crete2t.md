@@ -24,7 +24,7 @@ and you know Handlebars, you already know Crete2T.
 |---|---|
 | **Reuse, don't reinvent** | The template language is Handlebars; the model navigation reuses the validator's `self` adapter. No new language is learned. |
 | **Pure function** | `generate(model, template)` returns `Map<path, content>`. It never touches disk, never reads env — trivially testable and embeddable. |
-| **Logic stays in the model** | Computations belong in the metamodel as Crete `query` operations, not scattered through templates. Templates *select and format*; they do not *compute*. |
+| **Logic lives where it is consumed** | A derivation more than one consumer needs — a constraint, an interpreter, several targets — belongs in the metamodel as a Crete `query`. A derivation exactly one target needs belongs in that target's specification, as a `{{#extension}}` — the Acceleo `.mtl` shape, queries living in the module. Templates *select and format*; they do not *compute*. |
 | **Domain-free engine** | The engine and its helpers know nothing about any particular language. `er.crete` → SQL is just a fixture. |
 | **Explicit over magic** | One block helper (`{{#file}}`) stands in for the whole multi-file story; everything else is stock Handlebars. |
 
@@ -42,7 +42,9 @@ Templates navigate the model exactly as a constraint's `self` does. `artifactPro
 4. **Clauses** — `{{ node.extends }}` → the target (proxy / list).
 5. **References** — `{{ end.entity }}` → the cross-referenced element.
 6. **Child collections** — `{{ package.entity }}` → contained children whose type is `entity`.
-7. **Queries** — `{{ entity.oppositeEntities }}` → a *callable* (see below).
+7. **Extensions** — derivations the specification injects (`{{#extension}}`), callable exactly like
+   queries and overriding a same-named one for the run (see below).
+8. **Queries** — `{{ entity.oppositeEntities }}` → a *callable* (see below).
 
 Feature names are matched on the **resolved** reference name, so a feature written with a namespace
 qualifier in source is still reachable by its simple name in the template.
@@ -65,6 +67,52 @@ and are reused by both validation and generation.
 > **Handlebars detail:** a query must be reached as a *dotted path* (`this.q`). A bare `{{ q x }}` is
 > parsed as a registered-helper call and fails with "Missing helper", and `{{#if x.q}}` (without the
 > subexpression parentheses) is always true because it tests the function object, not its result.
+
+### Derivations of a target: `{{#extension}}`
+
+A query a *transformation* needs — `sqlType` for SQL, `diagramType` for Mermaid, the foreign-key
+cluster for the SQL target — is the projection's, not the language's, and does not belong in the
+metamodel. A specification declares it as an extension block, in the shape an Acceleo `.mtl` module
+keeps its `[query]`s:
+
+```hbs
+{{#extension sqlType on attribute}}
+const t = self.type ? self.type.name : '';
+return t === 'integer' ? 'int'
+    : t === 'double' ? 'double'
+    : t === 'booleanType' ? 'bool'
+    : 'varchar(255)';
+{{/extension}}
+```
+
+The body is raw JavaScript — no `{{ … }}` wrapper, which inside a Handlebars file would be mustache
+territory — and it is stripped before the templates are compiled, so `}}` inside a body is safe. The
+engine injects the extension into the semantic adapter for the run: `{{this.sqlType}}` resolves and
+calls exactly as a metamodel query would, and the template never knows the difference.
+
+The injection is *virtual*: an extension declared for a concept applies to that concept **and all
+its subtypes** — the same `extends` walk queries use — and the deepest applicable declaration wins,
+so a subtype overrides. Extensions resolve after an element's own features (a flag or attribute of
+the same name still wins) and **before** metamodel queries: an extension overrides a same-named
+query for the run without touching the language. Two applicable declarations at equal inheritance
+depth are an error, not a silent first-wins.
+
+Derivations two targets share are declared once and imported:
+
+```hbs
+{{#import common}}
+```
+
+resolves `common.crete2t.hbs` beside the importing file (a path, with or without the suffix, works
+too) and contributes its extensions — extensions only, never templates. A file that declares
+extensions but no template contributes derivations alone; `example/er/common.crete2t.hbs` is exactly
+that, imported by both the SQL and the Mermaid target. The same extension name from two different
+files in one run is an error, and an extension whose target concept the model does not declare fails
+the run: a typo'd target would never fire.
+
+The rule that decides where a derivation lives: **anything a constraint, an interpreter, or more
+than one target consumes stays a metamodel `query`** — `leaves` in `featuremodel.crete` stays,
+because the configurator calls it. What exactly one target needs moves into that target.
 
 ## Multi-file output
 
@@ -103,6 +151,8 @@ CREATE TABLE {{name}} (
 
 - Every `{{#template name}} … {{/template}}` becomes a **partial** (`{{> generateEntity}}`); the one
   named `main` is the **entry** (`--entry` / `entryName` picks another).
+- Beside templates a specification may declare `{{#extension name on Concept}}` derivations and
+  `{{#import file}}` — see *Derivations of a target* above.
 - Declarations do not nest and must balance; they are ignored inside `{{!-- … --}}` comments, so a
   specification can explain its own syntax. Text outside declarations is not output — that is where
   the file's header comment lives.
@@ -159,9 +209,13 @@ const [model] = await loadCreteModel(['university.er.crete'], [
   { package: 'crete.core', resource: 'packages/language/builtins/crete.crete' }
 ]);
 
-const { entry, partials } = loadTemplates('./sql/er2sql.crete2t.hbs');   // or loadTemplates('./sql')
-const files = generate(model, { entry, partials });   // Map<path, content>
+const { entry, partials, extensions } = loadTemplates('./sql/er2sql.crete2t.hbs');   // or loadTemplates('./sql')
+const files = generate(model, { entry, partials, extensions });   // Map<path, content>
 ```
+
+`loadTemplates` returns the specification's `{{#extension}}` derivations merged with those of every
+file it `{{#import}}`s; `generate` injects them into the semantic adapter for the run, so the
+templates call them exactly as they call metamodel queries.
 
 `generate` **requires a validated model**: it throws `ModelValidationError` unless the model has been
 validated and is error-free. `loadCreteModel` runs validation for you and throws on errors; the

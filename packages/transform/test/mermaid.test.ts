@@ -21,9 +21,10 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  * the many-to-many relationship stays an edge where the SQL target turns it into a table.
  *
  * Two Handlebars facts these specifications depend on, both pinned here:
- *  - a query must never be passed as a helper argument (`{{concat indent this.diagramType}}`) — Handlebars
- *    resolves a path to a value and a query is a function, so it stringifies as the callable instead of
- *    running; queries are reached as a mustache path (`{{this.diagramType}}`) or a subexpression.
+ *  - a derivation — a metamodel query or an injected `{{#extension}}` — must never be passed as a
+ *    helper argument (`{{concat indent this.diagramType}}`): Handlebars resolves a path to a value
+ *    and a derivation is a function, so it stringifies as the callable instead of running;
+ *    derivations are reached as a mustache path (`{{this.diagramType}}`) or a subexpression.
  *  - `{{#if …}}}` would lex as a single `}}}` token, so the branch emitting Mermaid's left-side `}|`
  *    cardinality starts with a space (whitespace between Mermaid tokens is insignificant).
  */
@@ -59,8 +60,8 @@ describe('feature model → Mermaid TreeView', () => {
         const [, model] = await loadCreteModel(
             [resolve(example, 'featuremodel', 'featuremodel.crete'), resolve(example, 'featuremodel', 'tv.featuremodel.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'featuremodel', 'mermaid', 'fm2treeview.crete2t.hbs'));
-        return generate(model, { entry, partials });
+        const { entry, partials, extensions } = loadTemplates(resolve(example, 'featuremodel', 'mermaid', 'fm2treeview.crete2t.hbs'));
+        return generate(model, { entry, partials, extensions });
     };
 
     it('emits exactly the expected Television.mmd', async () => {
@@ -90,8 +91,8 @@ describe('ER → Mermaid erDiagram', () => {
         const [, model] = await loadCreteModel(
             [resolve(example, 'er', 'er.crete'), resolve(example, 'er', 'university.er.crete')],
             [{ package: 'crete.core', resource: kernelPath }]);
-        const { entry, partials } = loadTemplates(resolve(example, 'er', 'mermaid', 'er2mermaid.crete2t.hbs'));
-        return generate(model, { entry, partials });
+        const { entry, partials, extensions } = loadTemplates(resolve(example, 'er', 'mermaid', 'er2mermaid.crete2t.hbs'));
+        return generate(model, { entry, partials, extensions });
     };
 
     it('emits exactly the expected university.mmd', async () => {

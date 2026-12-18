@@ -105,7 +105,10 @@ Crete offers two ways to give models semantics at runtime: transformation with a
 
 **Crete2T** specifications renders a model
 of any ontological level to text with [Handlebars](https://handlebarsjs.com) templates, in the spirit of
-Acceleo for EMF. The model is exposed through the semantic adapter, so a template navigates it directly:
+Acceleo for EMF. The model is exposed through the semantic adapter, so a template navigates it directly,
+and a specification may declare `{{#extension}}` derivations — target-exclusive queries injected into
+the adapter for the run, called exactly like metamodel queries (see
+[`docs/crete2t.md`](docs/crete2t.md)):
 
 ```hbs
 {{#template main}}
@@ -233,16 +236,14 @@ Tests run on Vitest:
 npm test
 ```
 
-150 tests in three suites comprise:
-- **Language (102 tests)** — parsing, scoping and validation of the kernel and of every example
-  language and model. A corpus test loads all fifteen `example/` files as one workspace and asserts
-  411 artifacts, 680 resolved references, and no errors or warnings.
-- **Transformation (48 tests)** — every `*.crete2t.hbs` specification is run against its models
+254 tests in two suites comprise:
+- **Language (190 tests)** — parsing, scoping and validation of the kernel and of every example
+  language and model, the semantic adapter (including `{{#extension}}` injection), and query
+  inheritance. A corpus test loads all fifteen `example/` files as one workspace and asserts
+  a 657 resolved-reference fingerprint and no errors or warnings.
+- **Transformation (64 tests)** — every `*.crete2t.hbs` specification is run against its models
   and the output is compared byte-for-byte with the tracked files under each target's `out/` directory
-  (the ER→SQL benchmark included).
-- **Interpreter (1 test)** — the feature configurator browser app is driven headlessly in Chromium through the real sequence:
-  upload a feature model, select a feature, attempt one that a cross-tree clause forbids, and see
-  the clause itself quoted back.
+  (the ER→SQL benchmark included), plus the extension/import machinery of the specification loader.
 
 ---
 

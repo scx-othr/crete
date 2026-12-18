@@ -16,9 +16,17 @@
   * `{{newline}}` writes a break that *is* output — a mustache is never trimmed — and is how a
     template says "one line per item".
 
-  Nothing is computed here. `hasKey`, `keyAttributes`, `oppositeEntities`, `hasOppositeEntities`,
-  `isTableRelationship`, `isNested` and `sqlType` are `query` operations in `example/er/er.crete`, and
-  `key` / `many` are flags it declares: a template selects and formats, the metamodel decides.
+  Nothing is computed in the templates themselves — they select and format — but
+  the derivations they lean on are declared here rather than in the language:
+  `hasKey`, `keyAttributes`, `isTableRelationship`, the foreign-key cluster
+  (`relationshipsWithOppositeEntities`, `hasOppositeEntities`,
+  `oppositeEntities`) and `sqlType` are `{{#extension}}` blocks below, and
+  `isNested` is imported from `common.crete2t.hbs`, which the Mermaid target
+  shares. The engine injects each extension into the semantic adapter for this
+  run — a callable on its concept and subtypes, overriding a same-named
+  metamodel query — so a template calls `{{this.sqlType}}` exactly as it would
+  call a language-level query. `key` / `many` remain flags the language
+  declares: they are model data, not derivations.
 
   One asymmetry to notice: `generatePrimaryKey` and `generateForeignKey` each carry their own leading
   `", "`, because an entity may have no key and no foreign keys at all; a relationship table instead
@@ -28,6 +36,62 @@
 --}}
 
 {{#model entity}}
+{{#import ../common}}
+
+{{!-- The relationships in which `self` participates as the "many" side while
+     the opposite side is "not many" — i.e. the relationships that put a foreign
+     key on `self`: the many side carries the key of the one side.
+     (Acceleo: relationshipsWithOppositeEntities.) --}}
+{{#extension relationshipsWithOppositeEntities on entity}}
+const root = self.root;
+const rels = root ? (root.children['relationship'] ?? []) : [];
+return rels.filter(r =>
+    r.children['end'].some(e => e.entity && e.entity.ast === self.ast && e.many) &&
+    r.children['end'].some(e => e.entity && e.entity.ast !== self.ast && !e.many));
+{{/extension}}
+
+{{!-- The "not-many" counterparts reached through those relationships — the
+     entities whose keys the foreign keys on `self` are. --}}
+{{#extension oppositeEntities on entity}}
+const out = [];
+for (const r of self.relationshipsWithOppositeEntities()) {
+    for (const e of r.children['end']) {
+        const ent = e.entity;
+        if (ent && ent.ast !== self.ast && !e.many) out.push(ent);
+    }
+}
+return out;
+{{/extension}}
+
+{{#extension hasOppositeEntities on entity}}
+return self.relationshipsWithOppositeEntities().length > 0;
+{{/extension}}
+
+{{!-- A relationship becomes a table of its own if it carries attributes or if
+     all of its ends are many (a genuine many-to-many). The Mermaid target
+     deliberately does not declare this one: a diagram has no use for relational
+     decomposition, so a many-to-many is drawn as an edge, not a junction table. --}}
+{{#extension isTableRelationship on relationship}}
+const attrs = self.children['attribute'];
+return attrs.length > 0 || self.children['end'].every(e => e.many);
+{{/extension}}
+
+{{#extension hasKey on element}}
+return self.children['attribute'].some(a => a.key);
+{{/extension}}
+
+{{#extension keyAttributes on element}}
+return self.children['attribute'].filter(a => a.key);
+{{/extension}}
+
+{{!-- The SQL column type for a (leaf) attribute. (Acceleo: attributeType.) --}}
+{{#extension sqlType on attribute}}
+const t = self.type ? self.type.name : '';
+return t === 'integer' ? 'int'
+    : t === 'double' ? 'double'
+    : t === 'booleanType' ? 'bool'
+    : 'varchar(255)';
+{{/extension}}
 
 {{#template main}}
 {{#file (concat this.name ".sql")}}

@@ -17,18 +17,51 @@ import { stripDocIndent } from './crete-script-token.js';
  *   3. attributes (→ literal value, or array when the feature is `@many`)
  *   4. clauses  (→ target proxy / list)
  *   5. references (→ target proxy / list)
- *   6. queries  (→ a callable that runs the query body with `self` bound to this element)
+ *   6. extensions (→ a callable, when an environment was passed to `artifactProxy`; see {@link CreteExtensionEnv})
+ *   7. queries  (→ a callable that runs the query body with `self` bound to this element)
  *
  * Feature names are matched on the **resolved** reference name (`ref?.name`), not on the textual
  * `$refText`, so a feature written with a namespace qualifier in source is still reachable.
  *
- * Identity: the same artifact is always exposed as the **same proxy object** (see `proxyCache`),
- * so consumer scripts can compare adapters with `===`, `indexOf`, `includes` or use them as
- * `Set`/`Map` keys — cross-references need no `.ref` detour to the raw AST node.
+ * Identity: the same artifact is always exposed as the **same proxy object** for a given
+ * environment (see `proxyCache`), so consumer scripts can compare adapters with `===`, `indexOf`,
+ * `includes` or use them as `Set`/`Map` keys — cross-references need no `.ref` detour to the raw
+ * AST node. An environment (the injected {@link CreteExtension}s of one Crete2T run) is part of
+ * the identity: the same artifact under two environments is two proxies, and a plain
+ * environment-less lookup never sees an extension.
  */
+
+/**
+ * A transformation-local derivation injected into the adapter for one run — the Crete2T analogue
+ * of an Acceleo `[query]` that lives in the `.mtl` module rather than the metamodel. An extension
+ * named `name`, declared for concept `concept`, is exposed as a callable on every element whose
+ * concept is `concept` **or one of its subtypes** — the same transitive `extends` walk metamodel
+ * queries use — and the deepest applicable declaration wins, so a subclass overrides. Extensions
+ * resolve after an element's own features and **before** metamodel queries: they override a
+ * same-named query for the run, they never shadow a built-in or a feature.
+ */
+export interface CreteExtension {
+    /** Property name the adapter exposes. */
+    name: string;
+    /** Concept name the extension is declared for, matched against the resolved name of the element's concept chain. */
+    concept: string;
+    /** Raw JavaScript body, run with `self` bound to the element — the same execution as a query body. */
+    body: string;
+    /** Where the extension was declared (a specification file), for diagnostics. */
+    file?: string;
+}
+
+/**
+ * The extensions injected for one run. A stable object per run: its identity keys the proxy cache,
+ * so two runs with structurally equal but distinct extensions keep their own proxies.
+ */
+export interface CreteExtensionEnv {
+    readonly extensions: readonly CreteExtension[];
+}
+
 /**
  * Built-in adapter property names. Each **shadows** any feature of the same name, because built-ins are
- * resolved before flags, attributes, clauses, references and queries (see the resolution order above).
+ * resolved before flags, attributes, clauses, references, extensions and queries (see the resolution order above).
  * A domain metamodel must therefore not declare a `flag`/`attribute`/`clause`/`reference` carrying one of
  * these names --- it would be unreachable through the adapter --- and `crete-validator.ts` enforces this.
  * Keep this list in sync with the `switch` and `virtualKeys` below (notably `a.name` shadows any
@@ -44,20 +77,27 @@ export const RESERVED_FEATURE_NAMES: readonly string[] =
  * every property access mints a fresh wrapper and two proxies over one artifact compare unequal —
  * which is exactly what forced scripts to detour through `.ref` (the raw node) to compare elements.
  * A `WeakMap` keyed by the artifact lets the cache co-evolve with the AST: entries vanish with it.
+ * The inner map keys the injected {@link CreteExtensionEnv}: extensions are part of a proxy's
+ * identity, so the same artifact under two environments — or without one — keeps separate proxies.
  */
-const proxyCache = new WeakMap<Artifact, unknown>();
+const proxyCache = new WeakMap<Artifact, Map<CreteExtensionEnv | undefined, unknown>>();
 
-export function artifactProxy(artifact: Artifact | undefined): unknown {
+export function artifactProxy(artifact: Artifact | undefined, env?: CreteExtensionEnv): unknown {
     if (artifact === undefined) return undefined;
-    const cached = proxyCache.get(artifact);
+    let byEnv = proxyCache.get(artifact);
+    if (byEnv === undefined) {
+        byEnv = new Map();
+        proxyCache.set(artifact, byEnv);
+    }
+    const cached = byEnv.get(env);
     if (cached !== undefined) return cached;
-    const proxy = buildProxy(artifact);
-    proxyCache.set(artifact, proxy);
+    const proxy = buildProxy(artifact, env);
+    byEnv.set(env, proxy);
     return proxy;
 }
 
-function buildProxy(artifact: Artifact): unknown {
-    const wrap = (a: Artifact | undefined) => artifactProxy(a);
+function buildProxy(artifact: Artifact, env?: CreteExtensionEnv): unknown {
+    const wrap = (a: Artifact | undefined) => artifactProxy(a, env);
 
     // Resolve a property once, so `get`, `has` and `getOwnPropertyDescriptor` stay consistent.
     // Reporting virtual properties as *own + enumerable* is required for Handlebars, whose
@@ -69,7 +109,7 @@ function buildProxy(artifact: Artifact): unknown {
             case 'ast': return { found: true, value: artifact };
             case 'name': return { found: true, value: artifact.name };
             case 'concept': return { found: true, value: wrap(artifact.concept?.ref) };
-            case 'children': return { found: true, value: childMap(artifact) };
+            case 'children': return { found: true, value: childMap(artifact, env) };
             case 'parent': return { found: true, value: isArtifact(artifact.$container) ? wrap(artifact.$container) : undefined };
             case 'root': return { found: true, value: wrap(rootOf(artifact)) };
             case 'toString': return { found: true, value: () => artifact.name ?? '' };
@@ -103,9 +143,13 @@ function buildProxy(artifact: Artifact): unknown {
                 : wrap(reference.targets[0]?.ref) };
         }
 
-        // 6. queries — operations declared on the element's concept, exposed as callables
+        // 6. extensions — derivations injected for this run, overriding same-named metamodel queries
+        const extension = resolveExtension(artifact, prop, env);
+        if (extension) return { found: true, value: makeExtensionFn(artifact, extension, env) };
+
+        // 7. queries — operations declared on the element's concept, exposed as callables
         const query = declaredQuery(artifact, prop);
-        if (query) return { found: true, value: makeQueryFn(artifact, query) };
+        if (query) return { found: true, value: makeQueryFn(artifact, query, env) };
 
         return { found: false, value: undefined };
     };
@@ -128,13 +172,13 @@ function buildProxy(artifact: Artifact): unknown {
         // context with an own-property copy; without this trap the query callables and flags (which
         // the raw AST node does not own) are silently dropped from that copy.
         ownKeys(_target): (string | symbol)[] {
-            return [...new Set([...Reflect.ownKeys(artifact), ...virtualKeys(artifact)])];
+            return [...new Set([...Reflect.ownKeys(artifact), ...virtualKeys(artifact, env)])];
         }
     });
 }
 
 /** The names this adapter resolves beyond the raw AST node's own properties. */
-function virtualKeys(artifact: Artifact): string[] {
+function virtualKeys(artifact: Artifact, env?: CreteExtensionEnv): string[] {
     const keys = new Set(['ast', 'name', 'concept', 'children', 'parent', 'root', 'toString']);
     for (const f of artifact.flags) if (f.flag?.ref?.name) keys.add(f.flag.ref.name);
     for (const a of artifact.attributes) if (a.attribute?.ref?.name) keys.add(a.attribute.ref.name);
@@ -144,6 +188,15 @@ function virtualKeys(artifact: Artifact): string[] {
     if (concept) {
         for (const feature of getAllConceptChildren(concept)) {
             if (feature.concept?.ref?.name === 'query' && feature.name) keys.add(feature.name);
+        }
+        // Extensions are enumerable too, so Handlebars keeps them when it copies a partial's
+        // hash arguments into the context; ambiguity is a resolution-time concern, not an
+        // enumeration one, so every applicable name is listed here.
+        if (env) {
+            const depths = conceptDepths(concept);
+            for (const e of env.extensions) {
+                if (depths.has(e.concept)) keys.add(e.name);
+            }
         }
     }
     return [...keys];
@@ -177,7 +230,7 @@ function docValue(value: unknown): unknown {
  * grouped under the exact name of their own concept; to reach *all* children regardless of type, use
  * `Object.values(self.children).flat()`.
  */
-function childMap(artifact: Artifact): Record<string, unknown[]> {
+function childMap(artifact: Artifact, env?: CreteExtensionEnv): Record<string, unknown[]> {
     // Null prototype: child concept names like `constructor` or `toString` must not collide
     // with Object.prototype members.
     const map: Record<string, unknown[]> = Object.create(null);
@@ -193,7 +246,7 @@ function childMap(artifact: Artifact): Record<string, unknown[]> {
     for (const child of artifact.children) {
         const name = child.concept?.ref?.name;
         if (!name) continue;
-        (map[name] ??= []).push(artifactProxy(child));
+        (map[name] ??= []).push(artifactProxy(child, env));
     }
     return map;
 }
@@ -205,11 +258,82 @@ function declaredQuery(artifact: Artifact, name: string): Artifact | undefined {
         c => c.concept?.ref?.name === 'query' && c.name === name);
 }
 
-// ---- query callables -------------------------------------------------------------------------
+// ---- extension resolution -----------------------------------------------------------------------
 
-type QueryFn = ((...args: unknown[]) => unknown) & { ast: Artifact };
+/**
+ * The concept names reachable from `concept` through `extends`, mapped to their BFS distance:
+ * 0 for the concept itself, 1 for its direct supertypes, and so on — the distance is the
+ * extension specificity, the same transitive walk {@link getAllConceptChildren} performs for
+ * queries. Shortest paths win, so a concept reached through two inheritance routes takes its
+ * nearest one.
+ */
+function conceptDepths(concept: Artifact): Map<string, number> {
+    const depths = new Map<string, number>();
+    const queue: Array<[Artifact, number]> = [[concept, 0]];
+    while (queue.length > 0) {
+        const [current, distance] = queue.shift()!;
+        if (current.name && !depths.has(current.name)) depths.set(current.name, distance);
+        const extendsClause = current.clauses?.find(c => c.clause.$refText === 'extends');
+        for (const target of extendsClause?.targets ?? []) {
+            const ref = target.ref;
+            if (ref && ref.name && !depths.has(ref.name)) queue.push([ref, distance + 1]);
+        }
+    }
+    return depths;
+}
 
-function makeQueryFn(receiver: Artifact, query: Artifact): QueryFn {
+/**
+ * The extension that resolves `prop` on `artifact`: the applicable declaration whose concept is
+ * deepest in the element's inheritance chain, so a subtype overrides. Two applicable extensions
+ * at equal depth — a multiple-inheritance concept reached by two branches that both declare the
+ * name — are ambiguous: an error naming both declarations, not a silent first-wins.
+ */
+function resolveExtension(artifact: Artifact, prop: string, env?: CreteExtensionEnv): CreteExtension | undefined {
+    if (!env) return undefined;
+    const candidates = env.extensions.filter(e => e.name === prop);
+    if (candidates.length === 0) return undefined;
+    const concept = artifact.concept?.ref;
+    if (!concept) return undefined;
+    const depths = conceptDepths(concept);
+    const applicable = candidates
+        .map(e => ({ e, depth: depths.get(e.concept) }))
+        .filter((x): x is { e: CreteExtension; depth: number } => x.depth !== undefined);
+    if (applicable.length === 0) return undefined;
+    const depth = Math.min(...applicable.map(x => x.depth));
+    const winners = applicable.filter(x => x.depth === depth);
+    if (winners.length > 1) {
+        const where = winners.map(x => `"${x.e.concept}" (${x.e.file ?? 'an unnamed source'})`).join(' and ');
+        throw new Error(
+            `ambiguous extension "${prop}": declared for ${where}, both at inheritance depth ${depth} ` +
+            `of ${concept.name ?? '?'} — rename one or narrow a target concept`);
+    }
+    return winners[0]!.e;
+}
+
+// ---- callables (metamodel queries and injected extensions) --------------------------------------
+
+type BodyFn = ((...args: unknown[]) => unknown) & { ast: Artifact };
+
+/**
+ * A callable that runs `js` with `self` bound to a proxy over `receiver` — the proxy carries
+ * `env`, so a body that calls further derivations (`self.greet()`, `self.sqlType`) resolves them
+ * through the same environment: extensions stay visible inside query bodies and across
+ * extension-to-extension calls.
+ */
+function makeBodyFn(receiver: Artifact, js: string | undefined, env: CreteExtensionEnv | undefined, params: readonly string[] = []): BodyFn {
+    const fn = ((...args: unknown[]): unknown => {
+        if (js === undefined) return undefined;
+        const self = artifactProxy(receiver, env);
+        const scope: Record<string, unknown> = {};
+        params.forEach((p, i) => scope[p] = wrapArgument(args[i]));
+        return runBody(js, self, scope);
+    }) as BodyFn;
+
+    fn.ast = receiver; // identity escape hatch, mirroring the element adapter
+    return fn;
+}
+
+function makeQueryFn(receiver: Artifact, query: Artifact, env?: CreteExtensionEnv): BodyFn {
     const body = query.attributes.find(a => a.attribute?.ref?.name === 'body')?.values[0];
     const params = query.children
         .filter(c => c.concept?.ref?.name === 'parameter')
@@ -220,16 +344,11 @@ function makeQueryFn(receiver: Artifact, query: Artifact): QueryFn {
         ? body.trim().slice(2, -2).trim()
         : undefined;
 
-    const fn = ((...args: unknown[]): unknown => {
-        if (js === undefined) return undefined;
-        const self = artifactProxy(receiver);
-        const scope: Record<string, unknown> = {};
-        params.forEach((p, i) => scope[p] = wrapArgument(args[i]));
-        return runBody(js, self, scope);
-    }) as QueryFn;
+    return makeBodyFn(receiver, js, env, params);
+}
 
-    fn.ast = receiver; // identity escape hatch, mirroring the element adapter
-    return fn;
+function makeExtensionFn(receiver: Artifact, extension: CreteExtension, env?: CreteExtensionEnv): BodyFn {
+    return makeBodyFn(receiver, extension.body, env);
 }
 
 /** Wrap a JS argument that may be a raw AST node (or list of them) back into adapters. */

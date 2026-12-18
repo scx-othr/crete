@@ -1,0 +1,13 @@
+{{!--
+  Derivations shared by the ER targets. A specification with `{{#extension}}`
+  blocks but no template contributes derivations alone: it has no entry of its
+  own and is never rendered — `sql/er2sql.crete2t.hbs` and
+  `mermaid/er2mermaid.crete2t.hbs` reach it through `{{#import ../common}}`.
+  Derivations used by exactly one target live in that target's file instead.
+--}}
+
+{{!-- A non-leaf attribute: nested attributes of its own. Both targets recurse
+     over the nesting structure, so the test is declared once here. --}}
+{{#extension isNested on attribute}}
+return Object.values(self.children).some(a => a.length > 0);
+{{/extension}}

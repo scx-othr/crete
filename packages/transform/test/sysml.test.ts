@@ -13,7 +13,7 @@ const kernelPath = resolve(here, '../../language/builtins/crete.crete');
  *
  * The mapping asserted byte for byte, for both corpus feature models:
  *  - the model's name becomes the package name;
- *  - every feature becomes a `part def` whose name is the `sysmlName` query (PascalCase),
+ *  - every feature becomes a `part def` whose name is the `sysmlName` extension (PascalCase),
  *    used at the top level in pre-order, one blank line after each definition that has a body;
  *  - children become `part` usages inside the parent definition, carrying `[0..1]` exactly
  *    when the `optional` flag is set — the projection of modality onto SysML multiplicities;
@@ -25,8 +25,8 @@ async function render(modelFile: string): Promise<Map<string, string>> {
     const [, model] = await loadCreteModel(
         [resolve(example, 'featuremodel', 'featuremodel.crete'), resolve(example, 'featuremodel', modelFile)],
         [{ package: 'crete.core', resource: kernelPath }]);
-    const { entry, partials } = loadTemplates(resolve(example, 'featuremodel', 'sysml', 'fm2sysml.crete2t.hbs'));
-    return generate(model, { entry, partials });
+    const { entry, partials, extensions } = loadTemplates(resolve(example, 'featuremodel', 'sysml', 'fm2sysml.crete2t.hbs'));
+    return generate(model, { entry, partials, extensions });
 }
 
 const EXPECTED_COFFEE = `package CoffeeMachineModel {
@@ -97,7 +97,7 @@ describe('feature model → SysML v2', () => {
         expect(coffee).not.toContain('//');
     });
 
-    it('types parts through the sysmlName query, preserving usage names', async () => {
+    it('types parts through the sysmlName extension, preserving usage names', async () => {
         const tv = (await render('tv.featuremodel.crete')).get('Television.sysml')!;
         expect(tv).toContain('part uhdp : Uhdp'); // usage keeps the model's case, type is PascalCase
         expect(tv).toContain('part def TV {');    // already-capitalized names pass through

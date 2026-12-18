@@ -2,14 +2,16 @@
   ER → Mermaid — the diagram counterpart of `example/er/sql/er2sql.crete2t.hbs`, on the
   same language (`example/er/er.crete`) and the same model (`example/er/university.er.crete`).
 
-  It exists to show what a second output target costs: one specification file here,
-  one derivation (`diagramType`) added to the language because Mermaid's attribute
-  line wants a bare word where SQL wants `varchar(255)` — and no change to the
-  engine, the CLI, or the editor action. The templates also *ignore* the query the
-  SQL target leans on most: `isTableRelationship` is a decision about relational
-  decomposition that a diagram has no use for, so a many-to-many relationship is
-  drawn as an edge instead of a junction table. Same model, same adapter, different
-  projection.
+  It exists to show what a second output target costs: one specification file
+  here — and one derivation (`diagramType`) declared as a `{{#extension}}` block
+  in it, because Mermaid's attribute line wants a bare word where SQL wants
+  `varchar(255)`. The language is not touched and the engine does not change: the
+  adapter injects the extension for this run, and `isNested` — the one derivation
+  the two targets share — is imported from `common.crete2t.hbs`. The templates
+  also *ignore* the derivation the SQL target leans on most: `isTableRelationship`
+  is a decision about relational decomposition that a diagram has no use for, so a
+  many-to-many relationship is drawn as an edge instead of a junction table. Same
+  model, same adapter, different projection.
 
   Syntax notes for `erDiagram`. An entity is a block holding one attribute per line,
   written `type name [key]`, with `PK` marking a key; a relation is
@@ -36,6 +38,19 @@
 --}}
 
 {{#model entity}}
+{{#import ../common}}
+
+{{!-- The attribute label this diagram prints. Mermaid's `erDiagram` attribute
+     line is `type name [key]` and its type is a bare word, so the SQL rendering's
+     `varchar(255)` cannot be reused — a derivation of the target, not of the
+     language, and therefore declared here. --}}
+{{#extension diagramType on attribute}}
+const t = self.type ? self.type.name : '';
+return t === 'integer' ? 'int'
+    : t === 'double' ? 'double'
+    : t === 'booleanType' ? 'boolean'
+    : 'string';
+{{/extension}}
 
 {{#template main}}
 {{#file (concat this.name ".mmd")}}

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,5 +59,40 @@ describe('crete2t CLI', () => {
 
     it('reports help and exits zero for --help', async () => {
         expect(await run(['--help'])).toBe(0);
+    });
+
+    it('injects {{#extension}} derivations into the run', async () => {
+        const out = tmp();
+        const specDir = tmp();
+        writeFileSync(join(specDir, 'greet.crete2t.hbs'), [
+            '{{#model model}}',
+            '{{#extension greeting on model}}',
+            'return "hello " + self.name;',
+            '{{/extension}}',
+            '{{#template main}}',
+            '{{#file (concat this.name ".txt")}}',
+            'MODEL: {{this.greeting}}',
+            '{{/file}}',
+            '{{/template}}',
+        ].join('\n'), 'utf8');
+        const code = await run([model, '--templates', join(specDir, 'greet.crete2t.hbs'), '--out', out, '--builtin', kernel]);
+        expect(code).toBe(0);
+        expect(readFileSync(join(out, 'university.txt'), 'utf8')).toContain('MODEL: hello university');
+    });
+
+    it('fails on an extension whose target concept the model does not declare', async () => {
+        const out = tmp();
+        const specDir = tmp();
+        writeFileSync(join(specDir, 'bad.crete2t.hbs'), [
+            '{{#model model}}',
+            '{{#extension greeting on attribut}}',
+            'return "x";',
+            '{{/extension}}',
+            '{{#template main}}',
+            '{{#file (concat this.name ".txt")}}x{{/file}}',
+            '{{/template}}',
+        ].join('\n'), 'utf8');
+        expect(await run([model, '--templates', join(specDir, 'bad.crete2t.hbs'), '--out', out, '--builtin', kernel])).toBe(1);
+        expect(existsSync(join(out, 'university.txt'))).toBe(false);
     });
 });

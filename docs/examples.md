@@ -38,7 +38,7 @@ files to read and edit, not a runtime library — the kernel that types them all
 
 | File | Ontological level | Role |
 |---|---|---|
-| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints, and the `pumlModelName` query for the PlantUML target |
+| `classmodel.crete` | 1 | Class-modeling language: packages, visibility, classes, interfaces, enums, properties, associations with ends and multiplicities, operations, constraints |
 | `classmodel.types.crete` | 0 | Primitive type vocabulary for the class-model language (`Integer`, `Decimal`, `String`, `Boolean`) |
 | `shop.classmodel.crete` | 0 | A shop domain model: interfaces, classes, enums, a `derived` property with a JS body, and five explicit associations |
 | `statemachine.crete` | 1 | State-machine language: states, transitions with mandatory source/target clauses, triggers that may take parameter children, guards, entry/exit actions |
@@ -48,9 +48,9 @@ files to read and edit, not a runtime library — the kernel that types them all
 | `crete2.crete` | 2 | A **custom kernel**: a copy of the built-in with its root package renamed, living here as an ordinary, validated file — a kernel is privileged by how it is loaded, not by what it is |
 | `usecasemodel.crete2.crete` | 1 | The use-case language once more, typed by `crete2.core` instead of the built-in — the same validator checking a language of a different kernel |
 | `plusplus.usecasemodel.crete2.crete` | 0 | The counter/hook use-case model again, this time on the custom-kernel stack |
-| `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags, nine `query` operations |
+| `er.crete` | 1 | Entity–relationship language (the language of the Acceleo benchmark): entities, attributes, relationships and ends, `key` and `many` as flags — structure only; every derivation the targets need lives in their specifications |
 | `university.er.crete` | 0 | The benchmark model: three entities, two relationships, a nested `address` attribute |
-| `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and queries — `leaves`, plus `sysmlName` and `sysmlClause` for the SysML v2 target |
+| `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and the `leaves` query — the configurator interpreter consumes it, so it stays; the SysML target's `sysmlName`/`sysmlClause` are extensions of its specification |
 | `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example |
 | `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
 
@@ -84,6 +84,9 @@ dynamics the metamodel deliberately leaves open:
 The corpus renders the same models to four target notations. 
 The **output artifact** column names the file each specification produces
 from its model; every one is tracked under its target's `out/` directory.
+A specification may also be a file of `{{#extension}}` derivations alone — `er/common.crete2t.hbs`
+holds the one derivation (`isNested`) the SQL and Mermaid targets share, and both import it;
+derivations exactly one target needs live in that target's file.
 
 | Specification | Model | Output artifact | Target | What the projection costs |
 |---|---|---|---|---|

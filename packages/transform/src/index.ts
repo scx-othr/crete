@@ -9,6 +9,7 @@ export {
     parseTemplateSpec,
     readSpecMeta,
     TEMPLATE_SUFFIX,
+    type ParsedSpec,
     type SpecMeta,
     type TemplateDeclaration,
     type Templates
@@ -20,7 +21,15 @@ export {
     unsuitableReason,
     type Suitability
 } from './suitability.js';
-export { loadCreteModel, loadModel, type Builtin, type ModelLoadResult } from './model.js';
+export {
+    declaredConceptNames,
+    loadCreteModel,
+    loadModel,
+    loadValidatedModel,
+    unknownExtensionTargets,
+    type Builtin,
+    type ModelLoadResult
+} from './model.js';
 export {
     assertValidated,
     documentDiagnostics,

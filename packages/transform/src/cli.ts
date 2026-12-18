@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { loadModel, type Builtin } from './model.js';
+import { loadModel, declaredConceptNames, unknownExtensionTargets, type Builtin } from './model.js';
 import { loadTemplates } from './templates.js';
 import { generate } from './generate.js';
 import { ModelValidationError, formatDiagnostics } from './diagnostics.js';
@@ -100,7 +100,7 @@ export async function run(argv: string[]): Promise<number> {
     }
 
     try {
-        const { artifacts, diagnostics } = await loadModel([modelFile], builtins);
+        const { artifacts, allDocuments, diagnostics } = await loadModel([modelFile], builtins);
         const errors = diagnostics.filter(d => d.severity === 1);
         if (errors.length > 0) {
             process.stderr.write(`Model has validation errors:\n${formatDiagnostics(errors)}\n`);
@@ -112,10 +112,20 @@ export async function run(argv: string[]): Promise<number> {
             return 1;
         }
 
-        const { entry, partials } = loadTemplates(resolve(values.templates), values.entry ?? 'main');
+        const { entry, partials, extensions } = loadTemplates(resolve(values.templates), values.entry ?? 'main');
+        // An extension whose target concept the model does not declare would never fire — the
+        // adapter matches on the concept chain — so a typo'd target fails the run here.
+        const unknown = unknownExtensionTargets(extensions, declaredConceptNames(allDocuments));
+        if (unknown.length > 0) {
+            for (const message of unknown) {
+                process.stderr.write(`error: ${message}\n`);
+            }
+            return 1;
+        }
         const files = generate(root, {
             entry,
             partials,
+            extensions,
             overwrite: values.overwrite ?? false,
             strict: values.strict ?? false,
             validate: !values['no-validate']

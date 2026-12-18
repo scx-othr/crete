@@ -1,0 +1,12 @@
+{{!--
+  Entry fixture: imports the greeting extension from exts.crete2t.hbs and renders it. The import
+  is also exercised through the directory load (the directory merges every file's extensions),
+  so the dedup — one entry per (source file, name) — is what makes this load cleanly.
+--}}
+{{#model model}}
+{{#import exts}}
+{{#template main}}
+{{#file (concat this.name ".txt")}}
+MODEL {{name}}: {{this.greeting}}
+{{/file}}
+{{/template}}

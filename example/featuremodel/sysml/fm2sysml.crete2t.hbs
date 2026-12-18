@@ -5,14 +5,15 @@
   The mapping is deliberately small, and each choice is the projection's, not the language's:
 
     * the feature model becomes a `package` of its own name;
-    * every feature becomes a `part def` named by the metamodel query `sysmlName`
-      (the feature name with its first letter capitalized — part definitions are types,
-      so they take the type's case, while the part usages below keep the model's names);
+    * every feature becomes a `part def` named by the `sysmlName` extension declared
+      below (the feature name with its first letter capitalized — part definitions
+      are types, so they take the type's case, while the part usages below keep the
+      model's names);
     * a feature's children become `part` usages inside the parent's part definition,
       with `[0..1]` when the `optional` flag is set — SysML v2 multiplicities carry the
       modality that the feature model states with flags;
-    * cross-tree clauses survive only as a comment produced by the metamodel query
-      `sysmlClause`: a part structure says how a product is built, not which selections
+    * cross-tree clauses survive only as a comment produced by the `sysmlClause`
+      extension: a part structure says how a product is built, not which selections
       are legal, and SysML v2 constraint expressions would be a second, larger mapping.
       The clauses are *interpreted* instead — the feature configurator (`example/featuremodel/app/`)
       enforces `requires` / `excludes` while a user configures.
@@ -27,11 +28,31 @@
       closing of a triple-stache — so the closing brace of a part definition is emitted
       as `{{concat indent "}"}}`.
 
-  The templates compute nothing — `sysmlName`, `sysmlClause`, and the `children` map come
-  through the semantic adapter; a template selects and formats, the metamodel decides.
+  The templates compute nothing — the derivations come through the semantic
+  adapter, injected for this run: `sysmlName` and `sysmlClause` are
+  `{{#extension}}` blocks of this specification (derivations of the target, not
+  of the language), and the `children` map is the adapter's. A template selects
+  and formats.
 --}}
 
 {{#model featureModel}}
+
+{{!-- The feature name as a SysML v2 part definition name: first letter
+     capitalized — part definitions are types, so they take the type's case. --}}
+{{#extension sysmlName on feature}}
+return self.name.charAt(0).toUpperCase() + self.name.slice(1);
+{{/extension}}
+
+{{!-- The cross-tree clauses of this feature as a SysML v2 comment, empty when
+     it has none. --}}
+{{#extension sysmlClause on feature}}
+const parts = [];
+const requires = self.requires ?? [];
+const excludes = self.excludes ?? [];
+if (requires.length > 0) parts.push('requires ' + requires.map(f => f.name).join(', '));
+if (excludes.length > 0) parts.push('excludes ' + excludes.map(f => f.name).join(', '));
+return parts.length > 0 ? ' // ' + parts.join('; ') : '';
+{{/extension}}
 
 {{#template main}}
 {{#file (concat this.name ".sysml")}}

@@ -1,0 +1,7 @@
+{{!--
+  Extension-only fixture: contributes derivations, no template. Loading it as a spec on its own
+  fails for lack of an entry — in a directory it merges into the run's extension table.
+--}}
+{{#extension greeting on model}}
+return "hello " + self.name;
+{{/extension}}
