@@ -83,7 +83,9 @@ describe('example corpus (regression)', () => {
     // of concept/attribute/clause/reference/child/query.
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
-    it('produces the expected resolved-reference fingerprint (680)', async () => {
+    // 681 accounts for the statemachine constraint "The initial state must be a state of this
+    // machine": its `constraint` child carries one concept reference.
+    it('produces the expected resolved-reference fingerprint (681)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -95,7 +97,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(680);
+        expect(refs).toBe(681);
     });
 });
 

@@ -227,3 +227,24 @@ describe('semantic adapter: parent and root navigation', () => {
         await silent('package p { @named concept C :extends type { attribute note :ofType doc\n constraint { message = "doc not de-indented"\n body = {{ !self.note.includes("\\n    ") }} } }\n C c { note = """\n    # Heading\n    body\n    """ } }');
     });
 });
+
+describe('semantic adapter: identity of cross-referenced objects', () => {
+    // The adapter exposes the same artifact as the same proxy object (WeakMap cache), so scripts
+    // can compare a reference target with children directly — no `.ref` detour to the raw node.
+    const machine = `@named concept Machine :extends type {
+        @many child :ofType state
+        @mandatory reference initial :ofType state
+        constraint { message = "initial must be one of the machine's states"
+            body = {{ self.children["state"].indexOf(self.initial) > -1 }} } }
+      @named concept state :extends type { }`;
+    it('finds a reference target among the children without .ref', async () => {
+        await silent(`package p { ${machine}
+          Machine m { initial = s1
+              state s1 } }`);
+    });
+    it('fires when the reference points outside the children', async () => {
+        await fires(`package p { ${machine}
+          state outside
+          Machine m { initial = outside } }`, 'initial must be one of the machine');
+    });
+});

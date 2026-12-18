@@ -14,7 +14,7 @@ package crete {
             }
             constraint {
                 message = "The initial state must be a state of this machine."
-                body = {{ self.children["state"].map(s => s.ref).indexOf(self.initial.ref) > -1 }}
+                body = {{ self.children["state"].indexOf(self.initial) > -1 }}
             }
         }
 

@@ -21,6 +21,10 @@ import { stripDocIndent } from './crete-script-token.js';
  *
  * Feature names are matched on the **resolved** reference name (`ref?.name`), not on the textual
  * `$refText`, so a feature written with a namespace qualifier in source is still reachable.
+ *
+ * Identity: the same artifact is always exposed as the **same proxy object** (see `proxyCache`),
+ * so consumer scripts can compare adapters with `===`, `indexOf`, `includes` or use them as
+ * `Set`/`Map` keys — cross-references need no `.ref` detour to the raw AST node.
  */
 /**
  * Built-in adapter property names. Each **shadows** any feature of the same name, because built-ins are
@@ -34,8 +38,25 @@ import { stripDocIndent } from './crete-script-token.js';
 export const RESERVED_FEATURE_NAMES: readonly string[] =
     ['ast', 'name', 'concept', 'children', 'parent', 'root', 'toString'];
 
+/**
+ * Identity cache: the same {@link Artifact} must always be exposed as the *same* proxy object, so
+ * that `===`, `indexOf`, `includes` and `Set`/`Map` membership work across the adapter. Without it
+ * every property access mints a fresh wrapper and two proxies over one artifact compare unequal —
+ * which is exactly what forced scripts to detour through `.ref` (the raw node) to compare elements.
+ * A `WeakMap` keyed by the artifact lets the cache co-evolve with the AST: entries vanish with it.
+ */
+const proxyCache = new WeakMap<Artifact, unknown>();
+
 export function artifactProxy(artifact: Artifact | undefined): unknown {
     if (artifact === undefined) return undefined;
+    const cached = proxyCache.get(artifact);
+    if (cached !== undefined) return cached;
+    const proxy = buildProxy(artifact);
+    proxyCache.set(artifact, proxy);
+    return proxy;
+}
+
+function buildProxy(artifact: Artifact): unknown {
     const wrap = (a: Artifact | undefined) => artifactProxy(a);
 
     // Resolve a property once, so `get`, `has` and `getOwnPropertyDescriptor` stay consistent.
