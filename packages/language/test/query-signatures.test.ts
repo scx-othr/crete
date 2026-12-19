@@ -450,4 +450,31 @@ holder h {
         expect(holder.children['svc'][0].total([1, 2, 3])).toBe(6);
         expect(() => holder.children['svc'][0].total(5)).toThrow(/does not fit parameter/);
     });
+
+    it('drops the trailing Handlebars options object — template calls see the declared parameters', async () => {
+        // Handlebars compiles `{{#each (this.leaves)}}` to `leaves(options)` and
+        // `{{#each (q this "x")}}` to `q(this, "x", options)`: the options object is the template
+        // engine's plumbing, not a Crete argument, and must not trip the arity check.
+        const L1c = IMPORT + `package p {
+    @named concept svc {
+        query leaves :ofType string {
+            body = {{ return "leaves"; }}
+        }
+        query greet :ofType string {
+            parameter name :ofType string
+            body = {{ return "hi " + name; }}
+        }
+    }
+    @rootable concept holder {
+        @many child :ofType svc
+    }
+}`;
+        const holder = await runtime(L1c, `import p.* from "lang.crete"\nholder h { svc s }`);
+        const s = holder.children['svc'][0];
+        const options = { name: 'this.leaves', hash: {}, data: {}, loc: { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } } };
+        expect(s.leaves(options)).toBe('leaves');
+        expect(s.greet('bob', options)).toBe('hi bob');
+        // Strictness survives: an extra argument that is not an options object is still an arity error.
+        expect(() => s.leaves({})).toThrow(/expects 0 argument\(s\) but the call passes 1/);
+    });
 });

@@ -420,7 +420,8 @@ function makeQueryFn(receiver: Artifact, candidates: QueryCandidate[], env?: Cre
     // Overload selection happens at *call* time: Crete's call sites are untyped JavaScript bodies
     // and templates, so the choice among same-named declarations cannot be static (Java selects
     // at compile time). A lone declaration goes through the same strict argument check.
-    const fn = ((...args: unknown[]): unknown => {
+    const fn = ((...rawArgs: unknown[]): unknown => {
+        const args = stripTemplateOptions(rawArgs);
         const set = resolveOverloads(candidates);
         const query = selectDeclaration(set, args, candidates[0].query.name);
         // An @abstract query is a contract, not an implementation: calling it is a modelling
@@ -440,6 +441,25 @@ function makeQueryFn(receiver: Artifact, candidates: QueryCandidate[], env?: Cre
 
     fn.ast = receiver; // identity escape hatch, mirroring the element adapter
     return fn;
+}
+
+/**
+ * Handlebars calls every subexpression value with its options object as the trailing argument —
+ * `{{#each (this.leaves)}}` arrives as `leaves(options)`, `{{#each (q this "x")}}` as
+ * `q(this, "x", options)`. That object is the template engine's plumbing, not a Crete argument:
+ * it is dropped before overload selection and the arity check, so a template call and a plain
+ * JavaScript call present the same parameters. Duck-typed on the options' `hash`/`data` fields —
+ * a genuine argument shaped like that would only ever reach a call that fails the arity check
+ * anyway, which stripping turns into the intended one.
+ */
+function stripTemplateOptions(args: unknown[]): unknown[] {
+    const last = args[args.length - 1];
+    if (args.length > 0 && typeof last === 'object' && last !== null
+        && typeof (last as { hash?: unknown }).hash === 'object'
+        && typeof (last as { data?: unknown }).data === 'object') {
+        return args.slice(0, -1);
+    }
+    return args;
 }
 
 /**
