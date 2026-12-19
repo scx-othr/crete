@@ -2,11 +2,14 @@
  * The evaluate console — webview renderer.
  *
  * A browser-console-style transcript (prompts, colored results, `console.*` output, expandable
- * values) plus a multi-line input. The extension host owns the language server connection and the
- * artifact context; this script only renders what it is told (same split as the diagram webview).
+ * values) plus a multi-line input with JS syntax highlighting. The extension host owns the language
+ * server connection and the artifact context; this script only renders what it is told (same split
+ * as the diagram webview).
  *
  * Runs inside the webview iframe — no `vscode` module, plain DOM only.
  */
+
+import { highlightJs } from './highlight.js';
 
 /** Mirrors `InspectNode` from crete-language (kept local: the webview bundle stays dependency-free). */
 interface InspectNode {
@@ -36,8 +39,24 @@ const vscodeApi = (globalThis as {
 const transcript = document.getElementById('transcript') as HTMLDivElement;
 const contextLine = document.getElementById('context') as HTMLDivElement;
 const input = document.getElementById('input') as HTMLTextAreaElement;
+const backdrop = document.getElementById('backdrop') as HTMLPreElement;
 const runButton = document.getElementById('run') as HTMLButtonElement;
 const clearButton = document.getElementById('clear') as HTMLButtonElement;
+
+// ---- input overlay: a transparent textarea over the highlighted backdrop ----------------------------
+
+/** Re-render the backdrop and realign it with the textarea (its content and scroll both move). */
+function syncOverlay(): void {
+    backdrop.innerHTML = highlightJs(input.value);
+    backdrop.scrollTop = input.scrollTop;
+    backdrop.scrollLeft = input.scrollLeft;
+}
+
+input.addEventListener('input', syncOverlay);
+input.addEventListener('scroll', () => {
+    backdrop.scrollTop = input.scrollTop;
+    backdrop.scrollLeft = input.scrollLeft;
+});
 
 // ---- history (browser-console style: Up/Down at the edges of the input) --------------------------
 
@@ -55,6 +74,7 @@ function recall(delta: number): boolean {
     if (history.length === 0) return false;
     historyAt = Math.min(history.length, Math.max(0, historyAt + delta));
     input.value = historyAt === history.length ? '' : history[historyAt];
+    syncOverlay();
     // Put the caret at the end of the recalled text.
     requestAnimationFrame(() => { input.selectionStart = input.selectionEnd = input.value.length; });
     return true;
@@ -75,7 +95,16 @@ function line(className: string, text: string): HTMLDivElement {
 }
 
 function appendPrompt(expression: string): void {
-    line('prompt', `> ${expression}`);
+    const div = document.createElement('div');
+    div.className = 'entry prompt';
+    // The `>` keeps the prompt color; the expression itself is tokenized (`.prompt-body` resets the
+    // inherited color so only the tokens carry color, operators and identifiers stay foreground).
+    div.appendChild(document.createTextNode('> '));
+    const body = document.createElement('span');
+    body.className = 'prompt-body';
+    body.innerHTML = highlightJs(expression);
+    div.appendChild(body);
+    transcript.appendChild(div);
     scrollDown();
 }
 
@@ -223,6 +252,7 @@ function send(): void {
     pushHistory(expression);
     appendPrompt(expression);
     input.value = '';
+    syncOverlay();
     vscodeApi?.postMessage({ type: 'evaluate', expression });
 }
 

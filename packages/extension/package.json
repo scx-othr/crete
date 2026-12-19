@@ -151,7 +151,8 @@
         "build:prepare": "shx mkdir -p ./syntaxes/ ./builtins/ && shx cp -f ../language/syntaxes/crete.tmLanguage.json ./syntaxes/crete.tmLanguage.json && shx cp -f ../language/builtins/crete.crete ./builtins/crete.crete",
         "build": "npm run build:prepare && tsc -b tsconfig.json && tsc -p tsconfig.webview.json && node esbuild.mjs",
         "build:clean": "npm run clean && npm run build",
-        "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\""
+        "watch": "npm run build:prepare && concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
+        "test": "vitest run"
     },
     "dependencies": {
         "crete-language": "0.4.1",
@@ -163,7 +164,8 @@
     "devDependencies": {
         "@types/vscode": "~1.91.0",
         "concurrently": "~8.2.2",
-        "esbuild": "~0.25.12"
+        "esbuild": "~0.25.12",
+        "vitest": "^5.1.2"
     },
     "vsce": {
         "dependencies": false

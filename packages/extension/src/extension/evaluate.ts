@@ -194,6 +194,7 @@ export class CreteEvaluateManager implements vscode.Disposable {
         .entry { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
         .entry.context { color: var(--vscode-descriptionForeground); font-style: italic; }
         .prompt { color: var(--vscode-debugConsole-inputForeground, #569cd6); }
+        .prompt-body { color: var(--vscode-foreground); }
         .marker { color: var(--vscode-descriptionForeground); }
         .error { color: var(--vscode-debugConsole-errorForeground, #f48771); }
         .console.warn { color: var(--vscode-list-warningForeground, #cca700); }
@@ -205,6 +206,13 @@ export class CreteEvaluateManager implements vscode.Disposable {
         .v-nullish { color: var(--vscode-debugTokenExpression.name, #9cdcfe); }
         .v-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); font-style: italic; }
         .v-artifact { color: var(--vscode-debugTokenExpression.class, #4ec9b0); }
+        /* Source tokens (input overlay and highlighted prompts). Keyword borrows the boolean token
+           color — the debug theme exposes no keyword slot, and #569cd6 is the editor's keyword blue. */
+        .tk-keyword { color: var(--vscode-debugTokenExpression.boolean, #569cd6); }
+        .tk-string { color: var(--vscode-debugTokenExpression.string, #ce9178); }
+        .tk-number { color: var(--vscode-debugTokenExpression.number, #b5cea8); }
+        .tk-comment { color: var(--vscode-descriptionForeground); }
+        .tk-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); }
         /* Only the arrow and the collapsed preview are clickable — a hover style on the whole
            .expandable box would underline every nested row too (they live inside it). */
         .expandable > .toggle, .expandable > .preview { cursor: pointer; }
@@ -215,12 +223,22 @@ export class CreteEvaluateManager implements vscode.Disposable {
         .row .key { color: var(--vscode-symbolIcon-propertyForeground, #c586c0); }
         .row.truncated { color: var(--vscode-descriptionForeground); }
         #bottom { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--vscode-panel-border, #444); }
+        /* Highlighted input: a transparent-text textarea layered over a <pre> backdrop that renders
+           the tokenized source. Both share one box model and typography, so the caret lands exactly
+           on the glyphs behind it. */
+        #editor { position: relative; background: var(--vscode-input-background); }
+        #backdrop, #input {
+            margin: 0; padding: 4px 6px;
+            border: 1px solid transparent;
+            box-sizing: border-box;
+            font-family: var(--vscode-editor-font-family, monospace); font-size: 13px; line-height: 1.45;
+            white-space: pre-wrap; overflow-wrap: break-word;
+        }
+        #backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--vscode-foreground); }
         #input {
-            width: 100%; box-sizing: border-box; min-height: 52px; resize: vertical;
-            background: var(--vscode-input-background); color: var(--vscode-input-foreground);
-            border: 1px solid var(--vscode-input-border, #3c3c3c);
-            font-family: var(--vscode-editor-font-family, monospace); font-size: 13px;
-            padding: 4px 6px;
+            position: relative; width: 100%; min-height: 52px; resize: vertical;
+            background: transparent; color: transparent; caret-color: var(--vscode-editor-foreground, #cccccc);
+            border-color: var(--vscode-input-border, #3c3c3c);
         }
         #input:focus { outline: 1px solid var(--vscode-focusBorder, #007fd4); }
         #actions { display: flex; align-items: center; gap: 8px; }
@@ -239,7 +257,10 @@ export class CreteEvaluateManager implements vscode.Disposable {
     </div>
     <div id="transcript"></div>
     <div id="bottom">
-        <textarea id="input" spellcheck="false" placeholder="Multiple statements are fine — the value of the last expression is the result. console.log prints here and to the Crete output."></textarea>
+        <div id="editor">
+            <pre id="backdrop" aria-hidden="true"></pre>
+            <textarea id="input" spellcheck="false" placeholder="Multiple statements are fine — the value of the last expression is the result. console.log prints here and to the Crete output."></textarea>
+        </div>
         <div id="actions">
             <button id="run">Evaluate</button>
             <span id="hint">Ctrl+Enter — ↑/↓ recall history</span>
