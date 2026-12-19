@@ -200,19 +200,24 @@ export class CreteEvaluateManager implements vscode.Disposable {
         .console.warn { color: var(--vscode-list-warningForeground, #cca700); }
         .console.error { color: var(--vscode-debugConsole-errorForeground, #f48771); }
         .console.info, .console.debug { color: var(--vscode-descriptionForeground); }
-        .v-string { color: var(--vscode-debugTokenExpression.string, #ce9178); }
-        .v-number, .v-bigint { color: var(--vscode-debugTokenExpression.number, #b5cea8); }
-        .v-boolean { color: var(--vscode-debugTokenExpression.boolean, #569cd6); }
-        .v-nullish { color: var(--vscode-debugTokenExpression.name, #9cdcfe); }
-        .v-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); font-style: italic; }
-        .v-artifact { color: var(--vscode-debugTokenExpression.class, #4ec9b0); }
+        /* VS Code maps theme colors to CSS variables as --vscode-<path> with dots replaced by
+           dashes (e.g. debugTokenExpression.string -> --vscode-debugTokenExpression-string).
+           A dotted name like var(--vscode-debugTokenExpression.string) is a parse error, so the
+           whole declaration — fallback included — is dropped. The debugTokenExpression family
+           has no function/class slots; functions use 'value', artifacts use 'type'. */
+        .v-string { color: var(--vscode-debugTokenExpression-string, #ce9178); }
+        .v-number, .v-bigint { color: var(--vscode-debugTokenExpression-number, #b5cea8); }
+        .v-boolean { color: var(--vscode-debugTokenExpression-boolean, #569cd6); }
+        .v-nullish { color: var(--vscode-debugTokenExpression-name, #9cdcfe); }
+        .v-function { color: var(--vscode-debugTokenExpression-value, #dcdcaa); font-style: italic; }
+        .v-artifact { color: var(--vscode-debugTokenExpression-type, #4ec9b0); }
         /* Source tokens (input overlay and highlighted prompts). Keyword borrows the boolean token
            color — the debug theme exposes no keyword slot, and #569cd6 is the editor's keyword blue. */
-        .tk-keyword { color: var(--vscode-debugTokenExpression.boolean, #569cd6); }
-        .tk-string { color: var(--vscode-debugTokenExpression.string, #ce9178); }
-        .tk-number { color: var(--vscode-debugTokenExpression.number, #b5cea8); }
+        .tk-keyword { color: var(--vscode-debugTokenExpression-boolean, #569cd6); }
+        .tk-string { color: var(--vscode-debugTokenExpression-string, #ce9178); }
+        .tk-number { color: var(--vscode-debugTokenExpression-number, #b5cea8); }
         .tk-comment { color: var(--vscode-descriptionForeground); }
-        .tk-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); }
+        .tk-function { color: var(--vscode-debugTokenExpression-value, #dcdcaa); }
         /* Only the arrow and the collapsed preview are clickable — a hover style on the whole
            .expandable box would underline every nested row too (they live inside it). */
         .expandable > .toggle, .expandable > .preview { cursor: pointer; }
