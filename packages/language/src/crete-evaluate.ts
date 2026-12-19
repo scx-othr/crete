@@ -1,11 +1,14 @@
-import { AstUtils, type LangiumDocument } from 'langium';
+import { AstUtils, type AstNode, type LangiumDocument } from 'langium';
 import { artifactProxy, runEvaluation, type EvaluationConsole } from './crete-proxy.js';
 import { getAllConceptChildren } from './crete-scoping.js';
 import { stripDocIndent } from './crete-script-token.js';
-import { isArtifact, type Artifact } from './generated/ast.js';
+import { isArtifact, isUnit, type Artifact } from './generated/ast.js';
 
 /** Method of the custom LSP request the extension host uses to evaluate one script. */
 export const CRETE_EVALUATE_METHOD = 'crete/evaluate';
+
+/** Method of the custom LSP request the extension host uses to resolve the artifact under a position. */
+export const CRETE_CONTEXT_METHOD = 'crete/context';
 
 /**
  * A value serialized for the console view: a tagged node the webview renders as — and expands into —
@@ -46,6 +49,50 @@ export interface EvaluateResult {
     error?: string;
     /** Label of the artifact bound as `self`, e.g. `state NoQuarter`. */
     context?: string;
+}
+
+/** Params of the `crete/context` request: one document, one position. */
+export interface ContextParams {
+    textDocument: { uri: string };
+    position: { line: number; character: number };
+}
+
+/** The reply of `crete/context` — the artifact under the cursor, or the reason there is none. */
+export interface ContextResult {
+    /** The artifact's fully qualified name, e.g. `Machine.m`, `Machine.s1`. */
+    fqn?: string;
+    error?: string;
+}
+
+/**
+ * Resolve the artifact under `params.position` to its fully qualified name — what the evaluate
+ * console shows when it (re)binds `self`: `filename#p.Concept.name`.
+ */
+export function resolveContext(document: LangiumDocument, params: ContextParams): ContextResult {
+    const found = artifactAtPosition(document, params.position);
+    if (found === undefined) {
+        return { error: 'No Crete artifact at the cursor.' };
+    }
+    return { fqn: artifactFqn(found) };
+}
+
+/**
+ * The fully qualified name of an artifact: the chain of names from the unit root down to it — the
+ * kernel reads `crete.core.concept` because `core.package crete` and `package core` are named while
+ * the `concept concept` declaration below them is not and stands under its concept. Unnamed artifacts
+ * with no concept in sight contribute no segment.
+ */
+export function artifactFqn(artifact: Artifact): string {
+    const segments: string[] = [];
+    let current: AstNode | undefined = artifact;
+    while (current !== undefined && !isUnit(current)) {
+        if (isArtifact(current)) {
+            const segment = current.name ?? current.concept?.ref?.name ?? current.concept?.$refText;
+            if (segment) segments.unshift(segment);
+        }
+        current = current.$container;
+    }
+    return segments.join('.');
 }
 
 /**

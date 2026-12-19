@@ -1,13 +1,14 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { flattenConsoleEntry, flattenInspect, type EvaluateParams, type EvaluateResult } from 'crete-language';
+import { flattenConsoleEntry, flattenInspect, type ContextResult, type EvaluateParams, type EvaluateResult } from 'crete-language';
 
 /**
- * Wire format of the `crete/evaluate` request (kept local so the client bundle does not pull in the
- * whole language library; the server defines the matching constant in crete-evaluate.ts).
+ * Wire format of the `crete/evaluate` and `crete/context` requests (kept local so the client bundle does
+ * not pull in the whole language library; the server defines the matching constants in crete-evaluate.ts).
  */
 const CRETE_EVALUATE_METHOD = 'crete/evaluate';
+const CRETE_CONTEXT_METHOD = 'crete/context';
 
 /** Message length cap for the transient result popup; the channel keeps everything. */
 const MESSAGE_LIMIT = 160;
@@ -22,6 +23,8 @@ const MESSAGE_LIMIT = 160;
 export class CreteEvaluateManager implements vscode.Disposable {
     private panel: vscode.WebviewPanel | undefined;
     private context: { uri: string; position: vscode.Position } | undefined;
+    /** The context path last announced to this panel — re-announcing the same one would spam the transcript. */
+    private announcedPath: string | undefined;
 
     constructor(
         private readonly extensionUri: vscode.Uri,
@@ -48,10 +51,16 @@ export class CreteEvaluateManager implements vscode.Disposable {
             return;
         }
         this.context = { uri: editor.document.uri.toString(), position: editor.selection.active };
-        const label = this.contextLabel();
+        const label = this.pathLabel(this.context);
+        const existing = this.panel !== undefined;
         const panel = this.showPanel();
         panel.title = `Evaluate — ${label}`;
-        panel.webview.postMessage({ type: 'context', label });
+        // A fresh webview has no listener yet (postMessage before the script loads is lost): its
+        // `ready` handshake triggers the announcement. A reused panel keeps its script alive
+        // (retainContextWhenHidden), so the new context can be posted straight away.
+        if (existing) {
+            void this.announceContext();
+        }
     }
 
     private showPanel(): vscode.WebviewPanel {
@@ -59,6 +68,9 @@ export class CreteEvaluateManager implements vscode.Disposable {
             this.panel.reveal(vscode.ViewColumn.Beside, true);
             return this.panel;
         }
+        // A new panel starts with an empty transcript — the context line must be announced again,
+        // even if the previous panel had announced the same path.
+        this.announcedPath = undefined;
         const panel = vscode.window.createWebviewPanel('creteEvaluate', 'Crete Evaluate', vscode.ViewColumn.Beside, {
             enableScripts: true,
             retainContextWhenHidden: true,
@@ -75,10 +87,44 @@ export class CreteEvaluateManager implements vscode.Disposable {
         return panel;
     }
 
+    /**
+     * Announce the current context in the console: `changed context to <file>#<fqn>` — on open and
+     * whenever a re-invocation bound a different artifact. The path is resolved through the language
+     * server; if that fails (no artifact, server hiccup) the file:line:col label stands in.
+     */
+    private async announceContext(): Promise<void> {
+        const ctx = this.context;
+        if (ctx === undefined) return;
+        const path = await this.resolvePath(ctx);
+        if (path === this.announcedPath) return;
+        this.announcedPath = path;
+        this.output.appendLine(`[evaluate] context: ${path}`);
+        await this.panel?.webview.postMessage({ type: 'context', path });
+    }
+
+    private async resolvePath(ctx: { uri: string; position: vscode.Position }): Promise<string> {
+        const fallback = this.pathLabel(ctx);
+        try {
+            const result = await this.client.sendRequest<ContextResult>(CRETE_CONTEXT_METHOD, {
+                textDocument: { uri: ctx.uri },
+                position: { line: ctx.position.line, character: ctx.position.character }
+            });
+            if (result.fqn === undefined) return fallback;
+            return `${vscode.workspace.asRelativePath(ctx.uri, false)}#${result.fqn}`;
+        } catch {
+            return fallback;
+        }
+    }
+
     // ---- evaluation ---------------------------------------------------------------------------------
 
     private async onMessage(message: unknown): Promise<void> {
         const msg = message as { type?: string; expression?: string } | undefined;
+        if (msg?.type === 'ready') {
+            // The webview script just loaded: hand it the context line for the (possibly fresh) transcript.
+            await this.announceContext();
+            return;
+        }
         if (msg?.type !== 'evaluate' || typeof msg.expression !== 'string') {
             return;
         }
@@ -91,7 +137,7 @@ export class CreteEvaluateManager implements vscode.Disposable {
             position: { line: this.context.position.line, character: this.context.position.character },
             expression: msg.expression
         };
-        this.output.appendLine(`[evaluate] ${this.contextLabel()}`);
+        this.output.appendLine(`[evaluate] ${this.pathLabel(this.context)}`);
         this.output.appendLine(msg.expression.split('\n').map(text => `> ${text}`).join('\n'));
         try {
             const result = await this.client.sendRequest<EvaluateResult>(CRETE_EVALUATE_METHOD, params);
@@ -146,6 +192,7 @@ export class CreteEvaluateManager implements vscode.Disposable {
         }
         #transcript { flex: 1; overflow-y: auto; padding: 6px 8px; font-family: var(--vscode-editor-font-family, monospace); }
         .entry { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+        .entry.context { color: var(--vscode-descriptionForeground); font-style: italic; }
         .prompt { color: var(--vscode-debugConsole-inputForeground, #569cd6); }
         .marker { color: var(--vscode-descriptionForeground); }
         .error { color: var(--vscode-debugConsole-errorForeground, #f48771); }
@@ -158,8 +205,10 @@ export class CreteEvaluateManager implements vscode.Disposable {
         .v-nullish { color: var(--vscode-debugTokenExpression.name, #9cdcfe); }
         .v-function { color: var(--vscode-debugTokenExpression.function, #dcdcaa); font-style: italic; }
         .v-artifact { color: var(--vscode-debugTokenExpression.class, #4ec9b0); }
-        .expandable { cursor: pointer; }
-        .expandable:hover { text-decoration: underline; }
+        /* Only the arrow and the collapsed preview are clickable — a hover style on the whole
+           .expandable box would underline every nested row too (they live inside it). */
+        .expandable > .toggle, .expandable > .preview { cursor: pointer; }
+        .expandable > .toggle:hover, .expandable > .preview:hover { text-decoration: underline; }
         .toggle { color: var(--vscode-textLink-foreground, #3794ff); font-size: 10px; margin-right: 4px; }
         .rows { margin-left: 16px; }
         .row { white-space: pre-wrap; word-break: break-word; }
@@ -203,10 +252,9 @@ export class CreteEvaluateManager implements vscode.Disposable {
 
     // ---- helpers --------------------------------------------------------------------------------------
 
-    private contextLabel(): string {
-        if (this.context === undefined) return '';
-        const rel = vscode.workspace.asRelativePath(this.context.uri, false);
-        const { line, character } = this.context.position;
+    private pathLabel(ctx: { uri: string; position: vscode.Position }): string {
+        const rel = vscode.workspace.asRelativePath(ctx.uri, false);
+        const { line, character } = ctx.position;
         return `${rel}:${line + 1}:${character + 1}`;
     }
 }

@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { LangiumDocument } from 'langium';
 import { makeServices, registerKernel, build, diagnostics } from './helper.js';
-import { evaluateExpression, flattenInspect, flattenConsoleEntry, type EvaluateResult } from '../src/index.js';
+import { evaluateExpression, flattenInspect, flattenConsoleEntry, resolveContext, type ContextResult, type EvaluateResult } from '../src/index.js';
 
 /**
  * The evaluate console runs a script against the innermost artifact under the cursor. These tests
- * drive `evaluateExpression` directly (the same function the `crete/evaluate` request calls).
+ * drive `evaluateExpression` and `resolveContext` directly (the functions the `crete/evaluate` and
+ * `crete/context` requests call).
  *
  * The fixture mirrors the gumball example: concepts live in a metamodel file (concept declarations
  * are not allowed at the unit root), the model file imports them and declares the instance.
@@ -213,5 +214,42 @@ describe('evaluate: flattening for the output channel', () => {
         expect(flattenInspect({ t: 'undefined' })).toBe('undefined');
         expect(flattenInspect({ t: 'array', v: 'Array(2)', e: [{ k: '0', v: { t: 'number', v: '1' } }, { k: '1', v: { t: 'number', v: '2' } }] })).toBe('[1, 2]');
         expect(flattenInspect({ t: 'object', v: '[object]', e: [{ k: 'a', v: { t: 'string', v: 'x' } }] })).toBe('{a: x}');
+    });
+});
+
+describe('evaluate: context resolution (the console context line)', () => {
+    function ctxAt(d: LangiumDocument, offset: number): ContextResult {
+        return resolveContext(d, { textDocument: { uri: d.uri.toString() }, position: d.textDocument.positionAt(offset) });
+    }
+    it('resolves a named artifact under its name chain', async () => {
+        const d = await doc(MACHINE);
+        expect(ctxAt(d, MACHINE.indexOf('Machine m')).fqn).toBe('m');
+        expect(ctxAt(d, MACHINE.indexOf('state s1')).fqn).toBe('m.s1');
+    });
+    it('resolves a concept under the package artifact (the package is an artifact, not a namespace)', async () => {
+        const ctx = makeServices();
+        await registerKernel(ctx);
+        const docs = await build(ctx, { 'file:///meta.crete': META });
+        const d = docs.find(x => x.uri.toString() === 'file:///meta.crete')!;
+        expect(ctxAt(d, META.indexOf('concept Machine')).fqn).toBe('p.Machine');
+    });
+    it('names an unnamed artifact after its concept — the kernel reads crete.core.concept', async () => {
+        // Mirrors the kernel's shape: `package crete { package core { concept concept } }` —
+        // the last declaration is unnamed, so it stands under its concept name.
+        const src = `import crete.core.*
+package crete {
+    package core {
+        @final concept concept :extends type { }
+    }
+}`;
+        const ctx = makeServices();
+        await registerKernel(ctx);
+        const docs = await build(ctx, { 'file:///k.crete': src });
+        const d = docs.find(x => x.uri.toString() === 'file:///k.crete')!;
+        expect(ctxAt(d, src.indexOf('concept concept')).fqn).toBe('crete.core.concept');
+    });
+    it('reports an error when the document holds no artifact', async () => {
+        const d = await doc('import crete.core.*');
+        expect(ctxAt(d, 0).error).toContain('No Crete artifact');
     });
 });

@@ -177,14 +177,18 @@ function renderValue(node: InspectNode | undefined, opts: RenderOptions): HTMLEl
     toggle.className = 'toggle';
     toggle.textContent = '▶';
     const previewSpan = document.createElement('span');
-    previewSpan.className = colorClass(node);
+    previewSpan.className = `preview ${colorClass(node)}`;
     previewSpan.textContent = preview(node, opts);
     const rows = document.createElement('div');
     rows.className = 'rows';
     rows.hidden = true;
     box.append(toggle, previewSpan, rows);
     let built = false;
-    box.addEventListener('click', () => {
+    // The click belongs to *this* value alone: the listener sits on the arrow and the preview — not
+    // on `box`, which also contains the child rows — and stops propagation, so clicking a nested
+    // arrow no longer toggles the ancestors on the way up.
+    const onClick = (event: MouseEvent): void => {
+        event.stopPropagation();
         if (!built) {
             built = true;
             for (const entry of node.e ?? []) {
@@ -205,7 +209,9 @@ function renderValue(node: InspectNode | undefined, opts: RenderOptions): HTMLEl
         }
         rows.hidden = !rows.hidden;
         toggle.textContent = rows.hidden ? '▶' : '▼';
-    });
+    };
+    toggle.addEventListener('click', onClick);
+    previewSpan.addEventListener('click', onClick);
     return box;
 }
 
@@ -242,9 +248,14 @@ input.addEventListener('keydown', event => {
 });
 
 window.addEventListener('message', event => {
-    const message = event.data as { type?: string; label?: string; result?: EvaluateResult; message?: string } | undefined;
+    const message = event.data as { type?: string; path?: string; result?: EvaluateResult; message?: string } | undefined;
     if (message?.type === 'context') {
-        contextLine.textContent = message.label ?? '';
+        const path = message.path ?? '';
+        contextLine.textContent = path;
+        // A context marker in the transcript, browser-console style: it announces what `self` is
+        // bound to now — on open and whenever a re-invocation pointed at another artifact.
+        line('context', `changed context to ${path}`);
+        scrollDown();
     } else if (message?.type === 'result' && message.result !== undefined) {
         appendResult(message.result);
     } else if (message?.type === 'error') {
@@ -252,5 +263,8 @@ window.addEventListener('message', event => {
         scrollDown();
     }
 });
+
+// Handshake: the extension host may have posted the context before this script existed — ask for it.
+vscodeApi?.postMessage({ type: 'ready' });
 
 input.focus();
