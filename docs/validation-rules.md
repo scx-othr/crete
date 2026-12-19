@@ -1,14 +1,14 @@
 # Well-Formedness Rules — the Built-in Checks
 
 The validator (`packages/language/src/crete-validator.ts`) is **generic**: it contains no knowledge
-of any domain language. It registers **37 check methods** — 36 language-independent structural
+of any domain language. It registers **42 check methods** — 41 language-independent structural
 rules plus the interpreter that evaluates the *user-declared* constraints of each metamodel — and
 wires them to AST types in `registerValidationChecks`:
 
 | AST type | Checks registered |
 |---|---|
 | `Import` | 1 |
-| `Artifact` | 21 (incl. the constraint interpreter) |
+| `Artifact` | 26 (incl. the constraint interpreter) |
 | `Clause` | 6 |
 | `Attribute` | 3 |
 | `Reference` | 6 |
@@ -112,6 +112,27 @@ registered for both — one method per kind, diagnostics differing only in the n
 | `oppositeClauseTargets` / `oppositeReferenceTargets` | A use lacks the corresponding usage of the declared opposite at the target | *Opposite clause/reference o from T to P is missing.* |
 
 ## 8. Behavior (queries and constraints)
+
+**Query modifiers (`@abstract`, `@final`, `@override`)** — the kernel `query` concept declares
+three modifier flags, and five checks give them Java-like semantics at definition time. Like the
+other kernel-name checks they are keyed on the kernel concept names, so they bind the built-in
+kernel, the custom `example/crete2/crete2.crete`, and every authored language alike.
+
+| Check | Reported when | Message |
+|---|---|---|
+| `queryDeclaration` | An `@abstract` query has a `body` | *Abstract query "q" must not have a body.* |
+| `queryDeclaration` | A non-`@abstract` query has no `body` | *Query "q" is not abstract and must have a body (or be marked @abstract).* |
+| `abstractQueryOwner` | An `@abstract` query is declared on a non-`@abstract` concept | *Abstract query "q" requires an abstract concept: only @abstract concepts may declare abstract queries.* |
+| `abstractQueryImplemented` | A non-`@abstract` concept does not redeclare an inherited `@abstract` query (keyed on concept declarations, like `finalConcept`) | *Concept "C" is not abstract and must implement inherited abstract query "q" with a body.* |
+| `finalQueryNotOverridden` | A query redeclares a `@final` query of any supertype (with or without `@override`) | *Final query "q" cannot be overridden.* |
+| `overrideQueryDeclaredInSuper` | A query is marked `@override` but no supertype defines it by name — directly or transitively | *Query "q" is marked @override, but no supertype defines it.* |
+
+`@abstract` and `@final` are declared mutually exclusive on the kernel `query` concept, so the
+generic `excludedFlag` check rejects `@abstract @final` on one query. At runtime, calling an
+abstract query without an implementation throws — the semantic adapter's backstop for unvalidated
+models; validation normally makes this unreachable.
+
+**Constraints**
 
 | Check | Reported when | Severity |
 |---|---|---|

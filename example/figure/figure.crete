@@ -1,0 +1,38 @@
+// A small geometry language demonstrating the kernel query modifiers:
+//   @abstract query  — a contract with no body, declared only on the abstract `shape`
+//   @override query  — a concrete shape's implementation of that contract
+//   @final query     — `label`, shared by every shape and not overridable; it calls the
+//                      abstract `area`, so dispatch still reaches each shape's own body
+import crete.core.*
+
+package crete {
+    package figure {
+        @rootable @named concept drawing {
+            @many child :ofType shape
+        }
+
+        @abstract @named concept shape {
+            @abstract query area :ofType number {
+                spec = """Contract: every concrete shape computes its area."""
+            }
+            @final query label :ofType string {
+                body = {{ return self.concept.name + " with area " + self.area().toFixed(2); }}
+            }
+        }
+
+        @named concept circle :extends shape {
+            attribute radius :ofType number
+            @override query area :ofType number {
+                body = {{ return Math.PI * self.radius * self.radius; }}
+            }
+        }
+
+        @named concept rectangle :extends shape {
+            attribute width :ofType number
+            attribute height :ofType number
+            @override query area :ofType number {
+                body = {{ return self.width * self.height; }}
+            }
+        }
+    }
+}

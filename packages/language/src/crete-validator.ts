@@ -9,7 +9,10 @@ export function registerValidationChecks(services: CreteServices) {
     const validator = services.validation.CreteValidator;
     const checks: ValidationChecks<CreteAstType> = {
         Import: [ validator.wildcardImportHasChildren ],
-        Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.rootConcept, validator.requiredFlag, validator.excludedFlag,
+        Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.queryDeclaration,
+            validator.abstractQueryOwner, validator.abstractQueryImplemented,
+            validator.finalQueryNotOverridden, validator.overrideQueryDeclaredInSuper,
+            validator.rootConcept, validator.requiredFlag, validator.excludedFlag,
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope,
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
             validator.reflexiveClauseSameType, validator.oppositeClauseDefined, validator.reflexiveReferenceSameType, validator.oppositeReferenceDefined,
@@ -52,6 +55,98 @@ export class CreteValidator {
                     }
                 }
             }
+        }
+    }
+
+    // ---- Query modifiers: abstract / final / override -----------------------------------------
+    //
+    // Keyed on the kernel `query` concept, like the other kernel-name checks. Three rules:
+    //   1. `queryDeclaration`           — abstract ⇏ body, non-abstract ⇏ no body;
+    //   2. `abstractQueryOwner`         — abstract queries only inside abstract concepts;
+    //      `abstractQueryImplemented`   — non-abstract concepts implement every inherited
+    //                                     abstract query (Java: no abstract methods in a
+    //                                     concrete class);
+    //   3. `finalQueryNotOverridden` / `overrideQueryDeclaredInSuper` — finality and the
+    //      optional `@override` annotation.
+
+    private isQueryArtifact(artifact: Artifact): boolean {
+        const concept = artifact.concept.ref;
+        return !!concept && getSuperConcepts(concept).some(c => c.name === "query");
+    }
+
+    private hasQueryFlag(artifact: Artifact, name: string): boolean {
+        return artifact.flags.some(f => f.flag.ref?.name === name);
+    }
+
+    /** Abstract queries must not have a body; non-abstract queries must have one. */
+    queryDeclaration(artifact: Artifact, accept: ValidationAcceptor): void {
+        if (!this.isQueryArtifact(artifact)) return;
+        const isAbstract = this.hasQueryFlag(artifact, "abstract");
+        const hasBody = artifact.attributes.some(a => a.attribute.ref?.name === "body" && a.values.length > 0);
+        if (isAbstract && hasBody) {
+            accept('error', `Abstract query "${artifact.name}" must not have a body.`, { node: artifact, property: 'name' });
+        } else if (!isAbstract && !hasBody) {
+            accept('error', `Query "${artifact.name}" is not abstract and must have a body (or be marked @abstract).`, { node: artifact, property: 'name' });
+        }
+    }
+
+    /** An abstract query may only be declared inside an abstract concept. */
+    abstractQueryOwner(artifact: Artifact, accept: ValidationAcceptor): void {
+        if (!this.isQueryArtifact(artifact) || !this.hasQueryFlag(artifact, "abstract")) return;
+        const owner = artifact.$container;
+        if (!isArtifact(owner)) return;
+        if (!owner.flags.some(f => f.flag.ref?.name === "abstract")) {
+            accept('error', `Abstract query "${artifact.name}" requires an abstract concept: only @abstract concepts may declare abstract queries.`, { node: artifact, property: 'name' });
+        }
+    }
+
+    /** A non-abstract concept must redeclare every abstract query it inherits (with a body). */
+    abstractQueryImplemented(artifact: Artifact, accept: ValidationAcceptor): void {
+        // Runs on concept declarations — the same keying as `finalConcept`.
+        const concept = artifact.concept.ref;
+        if (!concept || !getSuperConcepts(concept).some(c => c.name === "concept")) return;
+        if (artifact.flags.some(f => f.flag.ref?.name === "abstract")) return; // abstract concepts may leave queries abstract
+        const ownQueryNames = new Set(
+            artifact.children
+                .filter(c => c.concept?.ref?.name === "query" && c.name)
+                .map(c => c.name as string)
+        );
+        const reported = new Set<string>();
+        for (const inherited of getAllConceptChildren(artifact)) {
+            if (inherited.$container === artifact) continue; // own children, not inherited
+            if (inherited.concept?.ref?.name !== "query" || !inherited.name) continue;
+            if (!this.hasQueryFlag(inherited, "abstract")) continue;
+            if (ownQueryNames.has(inherited.name) || reported.has(inherited.name)) continue;
+            reported.add(inherited.name);
+            accept('error', `Concept "${artifact.name}" is not abstract and must implement inherited abstract query "${inherited.name}" with a body.`, { node: artifact, property: 'name' });
+        }
+    }
+
+    /** A query that redeclares a `@final` query of any supertype is rejected. */
+    finalQueryNotOverridden(artifact: Artifact, accept: ValidationAcceptor): void {
+        if (!this.isQueryArtifact(artifact) || !artifact.name) return;
+        const owner = artifact.$container;
+        if (!isArtifact(owner)) return;
+        for (const inherited of getAllConceptChildren(owner)) {
+            if (inherited === artifact) continue;
+            if (inherited.concept?.ref?.name !== "query" || inherited.name !== artifact.name) continue;
+            if (this.hasQueryFlag(inherited, "final")) {
+                accept('error', `Final query "${artifact.name}" cannot be overridden.`, { node: artifact, property: 'name' });
+            }
+        }
+    }
+
+    /** `@override` requires a same-named query defined (or inherited) by a supertype. */
+    overrideQueryDeclaredInSuper(artifact: Artifact, accept: ValidationAcceptor): void {
+        if (!this.isQueryArtifact(artifact) || !artifact.name) return;
+        if (!this.hasQueryFlag(artifact, "override")) return;
+        const owner = artifact.$container;
+        if (!isArtifact(owner)) return;
+        const declaredInSuper = getAllConceptChildren(owner).some(
+            c => c !== artifact && c.concept?.ref?.name === "query" && c.name === artifact.name
+        );
+        if (!declaredInSuper) {
+            accept('error', `Query "${artifact.name}" is marked @override, but no supertype defines it.`, { node: artifact, property: 'name' });
         }
     }
 

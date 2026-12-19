@@ -38,7 +38,7 @@ The short formula: **Crete ≈ Ecore + Xcore + UML-style constraints + multi-lev
 | `reference` | non-containment `EReference` | cross-reference resolved by qualified name |
 | `clause` | non-containment `EReference` | specific semi-concrete syntax resembling natural-language "verbs" |
 | `enum`, `literal` | `EEnum`, `EEnumLiteral` | domain-level, not kernel-level in Crete |
-| `query`, `parameter` | `EOperation`, `EParameter` | |
+| `query`, `parameter` | `EOperation`, `EParameter` | Crete adds the method modifiers `@abstract`, `@final`, `@override` on `query` (Java-style contracts, finality and override assertions, checked at definition time); Ecore operations carry none of these |
 | `spec` / `body` | the `body`/`spec` `EAnnotation`s, `EOperation.eBody` | Crete: natural language vs executable JS |
 | `constraint` | constraint in an `EAnnotation`, checked by OCL | `@weak` ≈ warning severity |
 | `:oppositeOf` | `EReference.eOpposite` | Crete enforces symmetry at every level |

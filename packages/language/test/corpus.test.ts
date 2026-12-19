@@ -40,7 +40,7 @@ async function buildCorpus() {
 describe('example corpus (regression)', () => {
     it('has all example files, and no kernel among them', async () => {
         const { files } = await buildCorpus();
-        expect(files).toHaveLength(15);
+        expect(files).toHaveLength(17);
         expect(files.some(f => f.endsWith('/crete.crete') || f === 'crete.crete')).toBe(false);
         // `crete2.crete` is in the corpus on purpose: a *custom* kernel, validated here like every
         // other file — the built-in `crete.crete` is special only through the registry below.
@@ -72,22 +72,27 @@ describe('example corpus (regression)', () => {
         expect(warnings).toHaveLength(0);
     });
 
-    // 657 = the fifteen example files (incl. the feature-modelling files written for the tool paper:
+    // 689 = the seventeen example files (incl. the feature-modelling files written for the tool paper:
     // `featuremodel`, `tv`, `coffee`; plus the self-hosting custom kernel `crete2.crete` and its
     // language `usecasemodel.crete2.crete`, which together with `plusplus.usecasemodel.crete2.crete`
     // carry the second-kernel demo; plus the statemachine constraint "The initial state must be a
     // state of this machine", whose `constraint` child carries one concept reference).
-    // 657 accounts for the DOC extension of the custom kernel `crete2.crete`: its `modelElement`
+    // 662 accounts for the DOC extension of the custom kernel `crete2.crete`: its `modelElement`
     // concept, the `doc` attribute with its `:ofType core.doc`, the `primitive doc`, and the
     // `:extends modelElement` targets on package/flag/constraint plus the widened extends clauses
-    // of concept/attribute/clause/reference/child/query.
+    // of concept/attribute/clause/reference/child/query; and for the five references the query
+    // modifier flags add to `crete2.crete` (the `flag` concept reference on `abstract`, `final`,
+    // `override`, plus the two `:excludes` targets).
+    // 689 adds the figure example (`figure.crete` + `gallery.figure.crete`): 24 references in the
+    // metamodel (concept references, `:ofType` targets on the queries and attributes, and the
+    // `:extends shape` clauses) and 3 in the model (the `drawing` root and its two children).
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
     // Transformation-exclusive derivations contribute nothing: the twelve queries that used to
     // live in `er.crete`, `featuremodel.crete` and `classmodel.crete` are `{{#extension}}` blocks
     // of the `.crete2t.hbs` specifications now — each cost two references (its own concept
     // reference and its `:ofType` target), which is the 24 this fingerprint lost when they moved.
-    it('produces the expected resolved-reference fingerprint (657)', async () => {
+    it('produces the expected resolved-reference fingerprint (689)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -99,7 +104,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(657);
+        expect(refs).toBe(689);
     });
 });
 

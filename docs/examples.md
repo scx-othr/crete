@@ -2,7 +2,7 @@
 
 Crete2T is best understood through the artifacts it produces. The corpus in [`../example`](../example) is grouped by language: `example/er/`,
 `example/featuremodel/`, `example/classmodel/`, `example/statemachine/`, `example/usecasemodel/`,
-`example/crete2/`. Each language directory holds its metamodels and models; transformations live in a
+`example/figure/`, `example/crete2/`. Each language directory holds its metamodels and models; transformations live in a
 subdirectory per target (`example/er/sql/`, `example/classmodel/plantuml/`, …) with their generated
 output tracked under `out/` beside the specification, and reference artifacts under
 `reference/`. The corpus renders three kinds of model through five specifications to four target
@@ -30,7 +30,7 @@ Crete equivalents are compared against. They are inputs to comparison only — n
 
 ## The corpus
 
-`example/` holds fifteen `.crete` files plus the interpreters and specifications, grouped by language
+`example/` holds seventeen `.crete` files plus the interpreters and specifications, grouped by language
 into the directories above. Each language comes with a model written against it; these are sample
 files to read and edit, not a runtime library — the kernel that types them all lives in
 `packages/language/builtins/crete.crete`, and every file here reaches it with a path-less
@@ -53,6 +53,8 @@ files to read and edit, not a runtime library — the kernel that types them all
 | `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and the `leaves` query — the configurator interpreter consumes it, so it stays; the SysML target's `sysmlName`/`sysmlClause` are extensions of its specification |
 | `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example |
 | `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
+| `figure.crete` | 1 | Geometry language exercising the kernel query modifiers: an `@abstract` `area` contract and a `@final` `label` on the abstract `shape`, implemented by `circle` and `rectangle` with `@override query area` |
+| `gallery.figure.crete` | 0 | A drawing with one circle and one rectangle — the model the `figure` language is written for |
 
 ### Invalid copies
 

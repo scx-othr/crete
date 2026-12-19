@@ -70,6 +70,9 @@ core.package crete {
         }
 
         @final @named concept query :extends [cardinality, modelElement] {
+            flag abstract :excludes final
+            flag final :excludes abstract
+            flag override
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
             attribute spec :ofType doc

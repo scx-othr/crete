@@ -164,6 +164,9 @@ core.package crete {
         }
 
         @final @named concept query :extends [cardinality, modelElement] {
+            flag abstract :excludes final
+            flag final :excludes abstract
+            flag override
             @mandatory clause ofType :ofType type
             @many child :ofType parameter
             attribute spec :ofType doc
@@ -202,7 +205,7 @@ core.package crete {
 | `reference` | `@final` | Cross-reference typed by a `concept`, language-given |
 | `clause` | `@final` | Cross-reference whose *kind* is authored by the metamodel — `:extends`, `:includes`, `:requires` are clauses, not built-ins |
 | `conceptTypedProperty` | `@abstract @named` | Shared parent of `clause` and `reference`; adds `@reflexive`, `@acyclic` |
-| `query` | `@final @named` | Behavior: `spec` in Markdown (`""" … """`), `body` in `{{ … }}` scripts |
+| `query` | `@final @named` | Behavior: `spec` in Markdown (`""" … """`), `body` in `{{ … }}` scripts; the modifier flags `@abstract`, `@final` and `@override` (below) |
 | `parameter` | `@final @named` | Query parameter, typed by any `type` |
 | `constraint` | `@final` | `message` plus a mandatory `body` script; `@weak` downgrades to a warning |
 
@@ -224,10 +227,29 @@ highlighted as a heading at any indent instead of collapsing into an indented co
 a fenced code block must be closed — an unclosed fence leaves the rest of the file highlighted as code,
 because TextMate does not end an outer region while a nested one is open.
 
-The eleven kernel flags: `rootable`, `named`, `unnamed`, `abstract`, `final` (on `concept`);
+The fourteen kernel flags: `rootable`, `named`, `unnamed`, `abstract`, `final` (on `concept`);
 `mandatory`, `many`, `unique` (on `cardinality`); `reflexive`, `acyclic` (on
-`conceptTypedProperty`); `weak` (on `constraint`). A language may author further flags of its own —
-flags are declarations, not keywords.
+`conceptTypedProperty`); `abstract`, `final`, `override` (on `query`); `weak` (on `constraint`).
+A language may author further flags of its own — flags are declarations, not keywords.
+
+### Query modifiers
+
+The `query` concept declares three modifier flags that give queries Java-like method semantics,
+enforced at definition time (see [the validation rules](validation-rules.md), section *Query
+modifiers*):
+
+- `@abstract` — a contract with no body. Only `@abstract` concepts may declare abstract queries,
+  and every non-abstract concept must implement each abstract query it inherits, with a body.
+  Calling an abstract query without an implementation throws — the semantic adapter's backstop
+  for unvalidated models; validation normally makes this unreachable.
+- `@final` — a query that cannot be overridden: redeclaring a `@final` query of any supertype is
+  rejected. `@abstract` and `@final` are declared mutually exclusive.
+- `@override` — the optional Java-style assertion that a supertype already defines the query (by
+  name, directly or transitively); marking one without such a definition is rejected.
+
+`example/figure/figure.crete` is a worked example: an `@abstract` `shape` with an `@abstract`
+`area` contract and a `@final` `label` that calls `area`, implemented by `circle` and `rectangle`
+with `@override query area`.
 
 ---
 

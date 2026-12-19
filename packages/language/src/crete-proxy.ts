@@ -334,6 +334,21 @@ function makeBodyFn(receiver: Artifact, js: string | undefined, env: CreteExtens
 }
 
 function makeQueryFn(receiver: Artifact, query: Artifact, env?: CreteExtensionEnv): BodyFn {
+    // An @abstract query is a contract, not an implementation: calling it is a modelling
+    // error (the body belongs to a subclass), so the call throws instead of silently
+    // returning undefined. Validation normally makes this unreachable — abstract queries
+    // live on abstract concepts and concrete subclasses must implement them — so this is
+    // the backstop for unvalidated models (`--no-validate`, live editing).
+    if (query.flags.some(f => f.flag?.ref?.name === 'abstract')) {
+        const fn = ((...args: unknown[]): unknown => {
+            throw new Error(
+                `Abstract query "${query.name}" has no implementation: ` +
+                `override it in a subclass, or remove @abstract and provide a body.`);
+        }) as BodyFn;
+        fn.ast = receiver; // identity escape hatch, mirroring the element adapter
+        return fn;
+    }
+
     const body = query.attributes.find(a => a.attribute?.ref?.name === 'body')?.values[0];
     const params = query.children
         .filter(c => c.concept?.ref?.name === 'parameter')
