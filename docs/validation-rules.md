@@ -1,14 +1,14 @@
 # Well-Formedness Rules — the Built-in Checks
 
 The validator (`packages/language/src/crete-validator.ts`) is **generic**: it contains no knowledge
-of any domain language. It registers **42 check methods** — 41 language-independent structural
+of any domain language. It registers **44 check methods** — 43 language-independent structural
 rules plus the interpreter that evaluates the *user-declared* constraints of each metamodel — and
 wires them to AST types in `registerValidationChecks`:
 
 | AST type | Checks registered |
 |---|---|
 | `Import` | 1 |
-| `Artifact` | 26 (incl. the constraint interpreter) |
+| `Artifact` | 28 (incl. the constraint interpreter) |
 | `Clause` | 6 |
 | `Attribute` | 3 |
 | `Reference` | 6 |
@@ -123,14 +123,33 @@ kernel, the custom `example/crete2/crete2.crete`, and every authored language al
 | `queryDeclaration` | An `@abstract` query has a `body` | *Abstract query "q" must not have a body.* |
 | `queryDeclaration` | A non-`@abstract` query has no `body` | *Query "q" is not abstract and must have a body (or be marked @abstract).* |
 | `abstractQueryOwner` | An `@abstract` query is declared on a non-`@abstract` concept | *Abstract query "q" requires an abstract concept: only @abstract concepts may declare abstract queries.* |
-| `abstractQueryImplemented` | A non-`@abstract` concept does not redeclare an inherited `@abstract` query (keyed on concept declarations, like `finalConcept`) | *Concept "C" is not abstract and must implement inherited abstract query "q" with a body.* |
-| `finalQueryNotOverridden` | A query redeclares a `@final` query of any supertype (with or without `@override`) | *Final query "q" cannot be overridden.* |
-| `overrideQueryDeclaredInSuper` | A query is marked `@override` but no supertype defines it by name — directly or transitively | *Query "q" is marked @override, but no supertype defines it.* |
+| `abstractQueryImplemented` | A non-`@abstract` concept does not redeclare an inherited `@abstract` query, by name **and parameter signature** (keyed on concept declarations, like `finalConcept`) | *Concept "C" is not abstract and must implement inherited abstract query "q" with a body.* |
+| `finalQueryNotOverridden` | A query redeclares a `@final` query of any supertype **with the same parameter signature** (finality binds per signature; with or without `@override`) | *Final query "q" cannot be overridden.* |
+| `overrideQueryDeclaredInSuper` | A query is marked `@override` but no *supertype* defines the same parameter signature — directly or transitively (same-concept siblings are overloads and never satisfy the assertion) | *Query "q" is marked @override, but no supertype defines it.* |
 
 `@abstract` and `@final` are declared mutually exclusive on the kernel `query` concept, so the
 generic `excludedFlag` check rejects `@abstract @final` on one query. At runtime, calling an
 abstract query without an implementation throws — the semantic adapter's backstop for unvalidated
 models; validation normally makes this unreachable.
+
+**Query signatures** — a query's *signature* is its ordered parameter types (with `@many`
+markers) and its return type. Two checks give overriding and overloading Java-like semantics
+(`packages/language/src/crete-signatures.ts`):
+
+| Check | Reported when | Message |
+|---|---|---|
+| `overrideSignatureCompatible` | A query redeclares an inherited same-named query with **identical parameters** (which occupies the inherited slot) but a **widened return type** (may only narrow); a redeclaration with *different* parameters is a new overload and is legal; same-concept siblings are overloads and exempt; fires with or without `@override` | *Query "q" overrides "base.q" with an incompatible signature: the return type may only narrow.* |
+| `ambiguousInheritedQuery` | Two branches of a diamond inherit the same query name with identical parameter signatures at equal depth, and the concept does not redeclare it (keyed on concept declarations) | *Query "q" is inherited from "A" and "B" with identical signatures — ambiguous override; rename one or redeclare it here.* |
+
+`uniqueNameInScope` correspondingly exempts **overloads**: two same-named queries on one concept
+are legal when their parameter signatures differ. An identical parameter signature is still a
+duplicate — even when the return types differ, because the return type is not part of the overload
+signature (*Query "q" is declared twice with identical parameters but different return types …*).
+
+At runtime the adapter selects the declaration a call runs: per parameter signature the most
+derived declaration wins (overriding); the remaining signatures form the overload set, and the
+call's arguments select among them — the most specific applicable overload wins, an ambiguous or
+unmatched call throws, and every call is arity/type-checked strictly.
 
 **Constraints**
 

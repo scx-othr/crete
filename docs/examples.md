@@ -53,7 +53,7 @@ files to read and edit, not a runtime library — the kernel that types them all
 | `featuremodel.crete` | 1 | Feature-modelling language: recursive features, `mandatory`/`optional` flags, `requires`/`excludes` clauses, a one-root constraint, and the `leaves` query — the configurator interpreter consumes it, so it stays; the SysML target's `sysmlName`/`sysmlClause` are extensions of its specification |
 | `tv.featuremodel.crete` | 0 | The television feature model — the paper's running example |
 | `coffee.featuremodel.crete` | 0 | The coffee-machine feature model — second instance of the feature-modeling language |
-| `figure.crete` | 1 | Geometry language exercising the kernel query modifiers: an `@abstract` `area` contract and a `@final` `label` on the abstract `shape`, implemented by `circle` and `rectangle` with `@override query area` |
+| `figure.crete` | 1 | Geometry language exercising the kernel query modifiers and overloading: an `@abstract` `area` contract and a `@final` `label` on the abstract `shape`, implemented by `circle` and `rectangle` with `@override query area`, plus two overloaded `format` queries selected by the call's argument |
 | `gallery.figure.crete` | 0 | A drawing with one circle and one rectangle — the model the `figure` language is written for |
 
 ### Invalid copies

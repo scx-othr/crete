@@ -72,7 +72,7 @@ describe('example corpus (regression)', () => {
         expect(warnings).toHaveLength(0);
     });
 
-    // 689 = the seventeen example files (incl. the feature-modelling files written for the tool paper:
+    // 695 = the seventeen example files (incl. the feature-modelling files written for the tool paper:
     // `featuremodel`, `tv`, `coffee`; plus the self-hosting custom kernel `crete2.crete` and its
     // language `usecasemodel.crete2.crete`, which together with `plusplus.usecasemodel.crete2.crete`
     // carry the second-kernel demo; plus the statemachine constraint "The initial state must be a
@@ -86,13 +86,15 @@ describe('example corpus (regression)', () => {
     // 689 adds the figure example (`figure.crete` + `gallery.figure.crete`): 24 references in the
     // metamodel (concept references, `:ofType` targets on the queries and attributes, and the
     // `:extends shape` clauses) and 3 in the model (the `drawing` root and its two children).
+    // 695 adds the overloaded `format` query on `shape`: two query declarations with their
+    // `:ofType` targets, plus the `parameter` child and its `:ofType` target.
     // The built-in kernel contributes no references here because it is registered as a built-in
     // instead of being built as part of the set (see the kernel test below).
     // Transformation-exclusive derivations contribute nothing: the twelve queries that used to
     // live in `er.crete`, `featuremodel.crete` and `classmodel.crete` are `{{#extension}}` blocks
     // of the `.crete2t.hbs` specifications now — each cost two references (its own concept
     // reference and its `:ofType` target), which is the 24 this fingerprint lost when they moved.
-    it('produces the expected resolved-reference fingerprint (689)', async () => {
+    it('produces the expected resolved-reference fingerprint (695)', async () => {
         const { docs } = await buildCorpus();
         let refs = 0;
         for (const d of docs) {
@@ -104,7 +106,7 @@ describe('example corpus (regression)', () => {
                 }
             }
         }
-        expect(refs).toBe(689);
+        expect(refs).toBe(695);
     });
 });
 

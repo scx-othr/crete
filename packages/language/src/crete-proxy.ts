@@ -2,6 +2,7 @@ import { Script, createContext } from 'node:vm';
 import { type Artifact, isArtifact } from './generated/ast.js';
 import { getAllConceptChildren } from './crete-scoping.js';
 import { stripDocIndent } from './crete-script-token.js';
+import { querySignature, overloadKey, isSubtypeOf, type QuerySignature } from './crete-signatures.js';
 
 /**
  * The semantic adapter that exposes a Crete {@link Artifact} as an ordinary JavaScript object.
@@ -148,8 +149,8 @@ function buildProxy(artifact: Artifact, env?: CreteExtensionEnv): unknown {
         if (extension) return { found: true, value: makeExtensionFn(artifact, extension, env) };
 
         // 7. queries — operations declared on the element's concept, exposed as callables
-        const query = declaredQuery(artifact, prop);
-        if (query) return { found: true, value: makeQueryFn(artifact, query, env) };
+        const candidates = declaredQueries(artifact, prop);
+        if (candidates.length > 0) return { found: true, value: makeQueryFn(artifact, candidates, env) };
 
         return { found: false, value: undefined };
     };
@@ -251,11 +252,93 @@ function childMap(artifact: Artifact, env?: CreteExtensionEnv): Record<string, u
     return map;
 }
 
-function declaredQuery(artifact: Artifact, name: string): Artifact | undefined {
+// ---- query resolution: overloads ------------------------------------------------------------------
+//
+// A property resolves to *all* same-named query declarations on the receiver's concept chain —
+// its own and every supertype's. Declarations are then grouped by parameter signature: within a
+// group the most derived declaration wins (that is overriding); the remaining groups are the
+// overloads, and the call's arguments select among them at call time (Crete's call sites are
+// untyped JavaScript bodies and templates, so the selection cannot be static, as in Java).
+
+/** One same-named query declaration reachable from the receiver, with its inheritance depth. */
+interface QueryCandidate {
+    query: Artifact;
+    /** BFS distance of the declaring concept from the receiver's concept (0 = the concept itself). */
+    depth: number;
+    /** The declaration's signature, when all its `:ofType` targets resolve. */
+    sig: QuerySignature | undefined;
+}
+
+function declaredQueries(artifact: Artifact, name: string): QueryCandidate[] {
     const concept = artifact.concept?.ref;
-    if (!concept) return undefined;
-    return getAllConceptChildren(concept).find(
-        c => c.concept?.ref?.name === 'query' && c.name === name);
+    if (!concept) return [];
+    const depths = conceptDepths(concept);
+    const out: QueryCandidate[] = [];
+    for (const c of getAllConceptChildren(concept)) {
+        if (c.concept?.ref?.name !== 'query' || c.name !== name) continue;
+        const owner = isArtifact(c.$container) ? c.$container.name : undefined;
+        const depth = owner !== undefined ? depths.get(owner) : undefined;
+        if (depth === undefined) continue;
+        out.push({ query: c, depth, sig: querySignature(c) });
+    }
+    return out;
+}
+
+/**
+ * The declarations a call of `name` on the receiver may run, grouped by parameter signature:
+ * per group the most derived declaration wins — the smallest inheritance depth (overriding);
+ * equal-depth duplicates of one signature are a diamond conflict the validator rejects at
+ * definition time — at runtime (unvalidated models) the first wins, mirroring the old positional
+ * behaviour. Candidates with an unresolved signature cannot take part in argument-based
+ * selection; when any exists the call falls back to the old positional winner and runs leniently
+ * — the broken `:ofType` is the validator's diagnosis.
+ */
+function resolveOverloads(candidates: QueryCandidate[]): QueryCandidate[] {
+    const groups = new Map<string, QueryCandidate[]>();
+    let hasUnresolved = false;
+    for (const c of candidates) {
+        if (!c.sig) { hasUnresolved = true; continue; }
+        const key = overloadKey(c.sig);
+        const list = groups.get(key);
+        if (list) list.push(c); else groups.set(key, [c]);
+    }
+    if (hasUnresolved) return [candidates[0]];
+    const winners: QueryCandidate[] = [];
+    for (const list of groups.values()) {
+        // The receiver's own concept is depth 0, supertypes 1, 2, … — the *smallest* depth is
+        // the most derived declaration, i.e. the one that overrides.
+        const minDepth = Math.min(...list.map(c => c.depth));
+        winners.push(...list.filter(c => c.depth === minDepth));
+    }
+    return winners;
+}
+
+/** Does one call argument fit one (possibly `@many`) parameter? */
+function argumentFits(value: unknown, param: { type: Artifact; many: boolean }): boolean {
+    if (param.many) {
+        if (!Array.isArray(value)) return false;
+        return value.every(el => elementFits(el, param.type));
+    }
+    return elementFits(value, param.type);
+}
+
+function elementFits(value: unknown, type: Artifact): boolean {
+    switch (typeof value) {
+        case 'number': return type.name === 'number';
+        case 'string': return type.name === 'string';
+        case 'boolean': return type.name === 'boolean';
+        default: break;
+    }
+    // Artifacts arrive as proxies or raw nodes; the proxy's `.ast` escape hatch unwraps it.
+    const raw = isArtifact(value) ? value : (value as { ast?: unknown } | undefined)?.ast;
+    if (!isArtifact(raw)) return false;
+    const concept = raw.concept?.ref;
+    return !!concept && isSubtypeOf(concept, type);
+}
+
+/** Java's most-specific rule: every parameter type of `a` is a subtype of the corresponding one of `b`. */
+function isMoreSpecific(a: QuerySignature, b: QuerySignature): boolean {
+    return a.params.every((p, i) => isSubtypeOf(p.type, b.params[i].type));
 }
 
 // ---- extension resolution -----------------------------------------------------------------------
@@ -333,33 +416,79 @@ function makeBodyFn(receiver: Artifact, js: string | undefined, env: CreteExtens
     return fn;
 }
 
-function makeQueryFn(receiver: Artifact, query: Artifact, env?: CreteExtensionEnv): BodyFn {
-    // An @abstract query is a contract, not an implementation: calling it is a modelling
-    // error (the body belongs to a subclass), so the call throws instead of silently
-    // returning undefined. Validation normally makes this unreachable — abstract queries
-    // live on abstract concepts and concrete subclasses must implement them — so this is
-    // the backstop for unvalidated models (`--no-validate`, live editing).
-    if (query.flags.some(f => f.flag?.ref?.name === 'abstract')) {
-        const fn = ((...args: unknown[]): unknown => {
+function makeQueryFn(receiver: Artifact, candidates: QueryCandidate[], env?: CreteExtensionEnv): BodyFn {
+    // Overload selection happens at *call* time: Crete's call sites are untyped JavaScript bodies
+    // and templates, so the choice among same-named declarations cannot be static (Java selects
+    // at compile time). A lone declaration goes through the same strict argument check.
+    const fn = ((...args: unknown[]): unknown => {
+        const set = resolveOverloads(candidates);
+        const query = selectDeclaration(set, args, candidates[0].query.name);
+        // An @abstract query is a contract, not an implementation: calling it is a modelling
+        // error (the body belongs to a subclass), so the call throws instead of silently
+        // returning undefined. Validation normally makes this unreachable — abstract queries
+        // live on abstract concepts and concrete subclasses must implement them — so this is
+        // the backstop for unvalidated models (`--no-validate`, live editing).
+        if (query.flags.some(f => f.flag?.ref?.name === 'abstract')) {
             throw new Error(
                 `Abstract query "${query.name}" has no implementation: ` +
                 `override it in a subclass, or remove @abstract and provide a body.`);
-        }) as BodyFn;
-        fn.ast = receiver; // identity escape hatch, mirroring the element adapter
-        return fn;
-    }
+        }
+        const sig = querySignature(query);
+        if (sig) checkArguments(query.name ?? '?', sig, args); // strict arity and argument types
+        return runQueryBody(receiver, query, args, env);
+    }) as BodyFn;
 
+    fn.ast = receiver; // identity escape hatch, mirroring the element adapter
+    return fn;
+}
+
+/**
+ * The declaration a call runs: with one candidate, its member; with several overloads, the most
+ * specific applicable one (Java's rule) — no applicable overload, or no most specific one, throws
+ * and names the candidates.
+ */
+function selectDeclaration(set: QueryCandidate[], args: unknown[], name: string | undefined): Artifact {
+    if (set.length === 1) return set[0].query;
+    const applicable = set.filter(c => c.sig!.params.length === args.length
+        && c.sig!.params.every((p, i) => argumentFits(args[i], p)));
+    if (applicable.length === 0) {
+        throw new Error(`No overload of query "${name}" matches the call (arity or argument types).`);
+    }
+    // Maximal elements of the "is more specific than" order; a unique one wins, a tie is ambiguous.
+    // An empty maximal set means the applicable declarations are mutually "more specific" —
+    // equivalent signatures, i.e. the diamond conflict the validator rejects at definition time.
+    const maximal = applicable.filter(c => !applicable.some(o => o !== c && isMoreSpecific(o.sig!, c.sig!)));
+    if (maximal.length !== 1) {
+        const contenders = maximal.length > 0 ? maximal : applicable;
+        const where = contenders.map(c => `(${c.sig!.params.map(p => p.type.name + (p.many ? '[]' : '')).join(', ')})`).join(' vs ');
+        throw new Error(`Ambiguous call of query "${name}": overloads ${where} both apply — none is more specific.`);
+    }
+    return maximal[0].query;
+}
+
+/** Strict arity and argument-type check — every query call is checked, overloaded or not. */
+function checkArguments(name: string, sig: QuerySignature, args: unknown[]): void {
+    if (args.length !== sig.params.length) {
+        throw new Error(`Query "${name}" expects ${sig.params.length} argument(s) but the call passes ${args.length}.`);
+    }
+    sig.params.forEach((p, i) => {
+        if (!argumentFits(args[i], p)) {
+            throw new Error(`Argument ${i + 1} of query "${name}" does not fit parameter of type ${p.type.name}${p.many ? '[]' : ''}.`);
+        }
+    });
+}
+
+/** Runs one selected declaration: extracts body and parameter names, binds the arguments positionally. */
+function runQueryBody(receiver: Artifact, query: Artifact, args: unknown[], env: CreteExtensionEnv | undefined): unknown {
     const body = query.attributes.find(a => a.attribute?.ref?.name === 'body')?.values[0];
     const params = query.children
         .filter(c => c.concept?.ref?.name === 'parameter')
         .map(p => p.name)
         .filter((n): n is string => typeof n === 'string');
-
     const js = typeof body === 'string' && body.trim().startsWith('{{') && body.trim().endsWith('}}')
         ? body.trim().slice(2, -2).trim()
         : undefined;
-
-    return makeBodyFn(receiver, js, env, params);
+    return makeBodyFn(receiver, js, env, params)(...args);
 }
 
 function makeExtensionFn(receiver: Artifact, extension: CreteExtension, env?: CreteExtensionEnv): BodyFn {

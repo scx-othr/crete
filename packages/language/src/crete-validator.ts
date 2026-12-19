@@ -3,6 +3,7 @@ import { type CreteAstType, Artifact, Import, Attribute, Reference, Clause, isAr
 import type { CreteServices } from './crete-module.js';
 import { getAllConceptChildren, getAllConceptFlags, getSuperConcepts, isCompatibleConcept } from './crete-scoping.js';
 import { evaluateConstraint, RESERVED_FEATURE_NAMES } from './crete-proxy.js';
+import { querySignature, parametersEqual, signatureCompatible, overloadKey } from './crete-signatures.js';
 
 export function registerValidationChecks(services: CreteServices) {
     const registry = services.validation.ValidationRegistry;
@@ -12,6 +13,7 @@ export function registerValidationChecks(services: CreteServices) {
         Artifact: [ validator.nonAbstractConcept, validator.finalConcept, validator.queryDeclaration,
             validator.abstractQueryOwner, validator.abstractQueryImplemented,
             validator.finalQueryNotOverridden, validator.overrideQueryDeclaredInSuper,
+            validator.overrideSignatureCompatible, validator.ambiguousInheritedQuery,
             validator.rootConcept, validator.requiredFlag, validator.excludedFlag,
             validator.allowedChildType, validator.named, validator.unnamed, validator.uniqueNameInScope,
             validator.manyChild, validator.mandatoryChild, validator.mandatoryClause, validator.mandatoryAttribute, validator.mandatoryReference,
@@ -100,54 +102,165 @@ export class CreteValidator {
         }
     }
 
-    /** A non-abstract concept must redeclare every abstract query it inherits (with a body). */
+    /** A non-abstract concept must redeclare every abstract query it inherits, by signature. */
     abstractQueryImplemented(artifact: Artifact, accept: ValidationAcceptor): void {
         // Runs on concept declarations — the same keying as `finalConcept`.
         const concept = artifact.concept.ref;
         if (!concept || !getSuperConcepts(concept).some(c => c.name === "concept")) return;
         if (artifact.flags.some(f => f.flag.ref?.name === "abstract")) return; // abstract concepts may leave queries abstract
-        const ownQueryNames = new Set(
-            artifact.children
-                .filter(c => c.concept?.ref?.name === "query" && c.name)
-                .map(c => c.name as string)
-        );
+        const ownQueries = artifact.children.filter(c => c.concept?.ref?.name === "query" && c.name);
         const reported = new Set<string>();
         for (const inherited of getAllConceptChildren(artifact)) {
             if (inherited.$container === artifact) continue; // own children, not inherited
             if (inherited.concept?.ref?.name !== "query" || !inherited.name) continue;
             if (!this.hasQueryFlag(inherited, "abstract")) continue;
-            if (ownQueryNames.has(inherited.name) || reported.has(inherited.name)) continue;
+            const sig = querySignature(inherited);
+            if (!sig || reported.has(inherited.name)) continue; // unresolved signature: nothing to match
+            // An implementation matches the abstract query's name and parameter signature; an
+            // unresolved own signature is treated leniently (name match) to avoid cascades.
+            const implemented = ownQueries.some(own => {
+                if (own.name !== inherited.name) return false;
+                const ownSig = querySignature(own);
+                return !ownSig || parametersEqual(ownSig, sig);
+            });
+            if (implemented) continue;
             reported.add(inherited.name);
             accept('error', `Concept "${artifact.name}" is not abstract and must implement inherited abstract query "${inherited.name}" with a body.`, { node: artifact, property: 'name' });
         }
     }
 
-    /** A query that redeclares a `@final` query of any supertype is rejected. */
+    /** A query that redeclares a `@final` query of any supertype, with the same parameters, is rejected. */
     finalQueryNotOverridden(artifact: Artifact, accept: ValidationAcceptor): void {
         if (!this.isQueryArtifact(artifact) || !artifact.name) return;
         const owner = artifact.$container;
         if (!isArtifact(owner)) return;
+        const own = querySignature(artifact);
         for (const inherited of getAllConceptChildren(owner)) {
             if (inherited === artifact) continue;
             if (inherited.concept?.ref?.name !== "query" || inherited.name !== artifact.name) continue;
-            if (this.hasQueryFlag(inherited, "final")) {
-                accept('error', `Final query "${artifact.name}" cannot be overridden.`, { node: artifact, property: 'name' });
-            }
+            if (!this.hasQueryFlag(inherited, "final")) continue;
+            // Finality binds per signature: a different-parameter sibling is an overload, not an
+            // override (and an incompatible redeclaration is rejected by `overrideSignatureCompatible`).
+            const sup = querySignature(inherited);
+            if (own && sup && !parametersEqual(own, sup)) continue;
+            accept('error', `Final query "${artifact.name}" cannot be overridden.`, { node: artifact, property: 'name' });
         }
     }
 
-    /** `@override` requires a same-named query defined (or inherited) by a supertype. */
+    /**
+     * `@override` requires a same-named query defined (or inherited) by a *supertype* whose
+     * signature this query is compatible with. Same-concept siblings are overloads, not overrides,
+     * and never satisfy the assertion.
+     */
     overrideQueryDeclaredInSuper(artifact: Artifact, accept: ValidationAcceptor): void {
         if (!this.isQueryArtifact(artifact) || !artifact.name) return;
         if (!this.hasQueryFlag(artifact, "override")) return;
         const owner = artifact.$container;
         if (!isArtifact(owner)) return;
-        const declaredInSuper = getAllConceptChildren(owner).some(
-            c => c !== artifact && c.concept?.ref?.name === "query" && c.name === artifact.name
-        );
+        const own = querySignature(artifact);
+        const declaredInSuper = getAllConceptChildren(owner).some(c => {
+            if (c === artifact || c.$container === owner) return false; // siblings are overloads
+            if (c.concept?.ref?.name !== "query" || c.name !== artifact.name) return false;
+            if (!own) return true; // unresolved own signature: a name match is enough
+            const sup = querySignature(c);
+            // A supertype "defines it" when it declares the same parameter signature; the return
+            // type is checked separately (`overrideSignatureCompatible`).
+            return !sup || parametersEqual(own, sup);
+        });
         if (!declaredInSuper) {
             accept('error', `Query "${artifact.name}" is marked @override, but no supertype defines it.`, { node: artifact, property: 'name' });
         }
+    }
+
+    /**
+     * Java's permissive rule. A redeclaration of an inherited query name occupies the inherited
+     * query's slot exactly when the parameter signatures are equal — then it overrides, and the
+     * return type may only narrow (covariant); a widened return is rejected. A redeclaration with
+     * a *different* parameter list is a new overload that coexists with the inherited queries —
+     * legal, no diagnostic. Same-concept siblings are overloads and are exempt (checked by
+     * `uniqueNameInScope`). Fires with or without `@override`.
+     */
+    overrideSignatureCompatible(artifact: Artifact, accept: ValidationAcceptor): void {
+        if (!this.isQueryArtifact(artifact) || !artifact.name) return;
+        const owner = artifact.$container;
+        if (!isArtifact(owner)) return;
+        const own = querySignature(artifact);
+        if (!own) return; // unresolved: the broken `:ofType` is diagnosed separately
+        const reported = new Set<Artifact>();
+        for (const inherited of getAllConceptChildren(owner)) {
+            if (inherited === artifact || inherited.$container === owner) continue; // self / sibling overload
+            if (inherited.concept?.ref?.name !== "query" || inherited.name !== artifact.name) continue;
+            const sup = querySignature(inherited);
+            // Different parameters: a new overload, not an override — nothing to check.
+            if (!sup || !parametersEqual(own, sup) || reported.has(inherited)) continue;
+            // Same slot: the return type must not widen.
+            if (signatureCompatible(own, sup)) continue;
+            reported.add(inherited);
+            const where = isArtifact(inherited.$container) ? (inherited.$container.name ?? "?") : "?";
+            accept('error', `Query "${artifact.name}" overrides "${where}.${artifact.name}" with an incompatible signature: the return type may only narrow.`, { node: artifact, property: 'name' });
+        }
+    }
+
+    /**
+     * Diamond conflict: two branches inheriting the same query name with identical parameter
+     * signatures, at equal inheritance depth, and no redeclaration here to resolve them. (A
+     * deeper declaration overrides — that is not an ambiguity; differing signatures form an
+     * overload set — also not an ambiguity.)
+     */
+    ambiguousInheritedQuery(artifact: Artifact, accept: ValidationAcceptor): void {
+        // Runs on concept declarations — the same keying as `abstractQueryImplemented`.
+        const concept = artifact.concept.ref;
+        if (!concept || !getSuperConcepts(concept).some(c => c.name === "concept")) return;
+        // A redeclaration here resolves any ambiguity for that name (its compatibility is checked elsewhere).
+        const ownNames = new Set(
+            artifact.children
+                .filter(c => c.concept?.ref?.name === "query" && c.name)
+                .map(c => c.name as string)
+        );
+        const depths = this.conceptDepths(artifact);
+        const groups = new Map<string, Array<{ owner: string; depth: number }>>();
+        for (const inherited of getAllConceptChildren(artifact)) {
+            if (inherited.$container === concept || !inherited.name) continue; // own children
+            if (inherited.concept?.ref?.name !== "query") continue;
+            if (ownNames.has(inherited.name)) continue;
+            const sig = querySignature(inherited);
+            if (!sig) continue;
+            const owner = isArtifact(inherited.$container) ? (inherited.$container.name ?? '?') : '?';
+            const key = inherited.name + "|" + overloadKey(sig);
+            const list = groups.get(key) ?? [];
+            list.push({ owner, depth: depths.get(owner) ?? 0 });
+            groups.set(key, list);
+        }
+        const reported = new Set<string>();
+        for (const [key, list] of groups) {
+            if (list.length < 2) continue;
+            // The concept itself is depth 0, supertypes 1, 2, … — the *smallest* depth is the
+            // most derived level; two declarations tied there cannot be resolved by overriding.
+            const minDepth = Math.min(...list.map(x => x.depth));
+            const winners = list.filter(x => x.depth === minDepth);
+            if (winners.length < 2) continue; // a single most-derived declaration overrides — fine
+            const name = key.slice(0, key.indexOf("|"));
+            if (reported.has(name)) continue;
+            reported.add(name);
+            const where = winners.map(w => `"${w.owner}"`).join(" and ");
+            accept('error', `Query "${name}" is inherited from ${where} with identical signatures — ambiguous override; rename one or redeclare it here.`, { node: artifact, property: 'name' });
+        }
+    }
+
+    /** Concept names reachable from `concept` through `extends`, mapped to their BFS distance. */
+    private conceptDepths(concept: Artifact): Map<string, number> {
+        const depths = new Map<string, number>();
+        const queue: Array<[Artifact, number]> = [[concept, 0]];
+        while (queue.length > 0) {
+            const [current, distance] = queue.shift()!;
+            if (current.name && !depths.has(current.name)) depths.set(current.name, distance);
+            const extendsClause = current.clauses?.find(c => c.clause.$refText === 'extends');
+            for (const target of extendsClause?.targets ?? []) {
+                const ref = target.ref;
+                if (ref && ref.name && !depths.has(ref.name)) queue.push([ref, distance + 1]);
+            }
+        }
+        return depths;
     }
 
     rootConcept(artifact: Artifact, accept: ValidationAcceptor): void {
@@ -241,9 +354,20 @@ export class CreteValidator {
         if (concept && artifact.name && getAllConceptFlags(concept).some(f => f.flag.ref?.name === "named")) {
             const childrenOfParent = isArtifact(artifact.$container) ? (artifact.$container as Artifact).children : (artifact.$container as Unit).artifacts;
             for (const c of childrenOfParent) {
-                if (c !== artifact && c.name === artifact.name) {
-                    accept('error', "Duplicate name " + artifact.name + " in parent scope", { node: artifact, property: "name" });
+                if (c === artifact || c.name !== artifact.name) continue;
+                // Two same-named queries are overloads when their parameter signatures differ;
+                // an identical parameter signature is a duplicate even when the return types
+                // differ — the return type is not part of the overload signature (Java's rule).
+                if (this.isQueryArtifact(artifact) && this.isQueryArtifact(c)) {
+                    const a = querySignature(artifact);
+                    const b = querySignature(c);
+                    if (a && b && !parametersEqual(a, b)) continue; // legal overload
+                    if (a && b && a.returns !== b.returns) {
+                        accept('error', `Query "${artifact.name}" is declared twice with identical parameters but different return types — the return type is not part of the overload signature.`, { node: artifact, property: "name" });
+                        continue;
+                    }
                 }
+                accept('error', "Duplicate name " + artifact.name + " in parent scope", { node: artifact, property: "name" });
             }
         }
     }

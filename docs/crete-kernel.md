@@ -242,14 +242,30 @@ modifiers*):
   and every non-abstract concept must implement each abstract query it inherits, with a body.
   Calling an abstract query without an implementation throws — the semantic adapter's backstop
   for unvalidated models; validation normally makes this unreachable.
-- `@final` — a query that cannot be overridden: redeclaring a `@final` query of any supertype is
-  rejected. `@abstract` and `@final` are declared mutually exclusive.
-- `@override` — the optional Java-style assertion that a supertype already defines the query (by
-  name, directly or transitively); marking one without such a definition is rejected.
+- `@final` — a query that cannot be overridden: redeclaring a `@final` query of any supertype
+  *with the same parameter signature* is rejected. Finality binds per signature, so a
+  different-signature overload is still allowed. `@abstract` and `@final` are mutually exclusive.
+- `@override` — the optional Java-style assertion that a supertype already defines the query with
+  a compatible signature (directly or transitively); marking one without such a definition is
+  rejected.
+
+**Signatures and overloading.** A query's *signature* is its ordered parameter types (with
+`@many` markers) and its return type. Java's permissive rule governs redeclaration: a
+redeclaration with the *same* parameters occupies the inherited slot — it overrides, and the
+return type may only narrow (covariant). A redeclaration with *different* parameters is a **new
+overload** that coexists with the inherited queries — a subclass may override an inherited query
+and overload it at the same time. Two same-named queries on one concept are overloads when their
+parameter signatures differ; the adapter selects the overload at call time by the arguments of
+the call (the most specific applicable one wins; an ambiguous or unmatched call throws, and every
+call is arity/type-checked). Two branches of a diamond inheriting the same name with identical
+signatures at equal depth are an **ambiguous override**, reported at definition time unless a
+redeclaration resolves them. See [the validation rules](validation-rules.md), section *Query
+signatures*.
 
 `example/figure/figure.crete` is a worked example: an `@abstract` `shape` with an `@abstract`
 `area` contract and a `@final` `label` that calls `area`, implemented by `circle` and `rectangle`
-with `@override query area`.
+with `@override query area`; `shape` also carries two overloaded `format` queries selected by the
+call's argument.
 
 ---
 

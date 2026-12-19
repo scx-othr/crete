@@ -153,6 +153,7 @@ with the repository, a state-machine runner and a browser-resident feature confi
 | **Well-formedness** | built-in rules (see `crete-validator.ts`) plus user `constraint`s with `weak` severity |
 | **Behavior** | `spec` (natural language) and `body` (`{{ … }}` JavaScript) on queries and constraints; the scanner tracks brace depth, so object literals, strings and comments are safe |
 | **Query modifiers** | `@abstract`, `@final` and `@override` on queries — abstract contracts, non-overridable methods and Java-style override assertions, enforced at definition time (see [`docs/validation-rules.md`](docs/validation-rules.md)) |
+| **Signatures & overloading** | Queries carry a signature (ordered parameter types + return type); a same-parameter redeclaration overrides (return may only narrow), a different-parameter one is a new overload — a subclass may override and overload at the same time; the call's arguments select the overload at call time |
 | **Values** | `x = 1` for a single value or reference, `x = [1, 2]` / `:rel [a, b]` for a list; `true` and `false` are reserved words |
 | **Surface syntax** | one body, `{ … }`, for attributes, references and children alike; no terminators anywhere, `@` for flags and `:` for clauses |
 | **Modularity** | `import X from "file.crete"` for a file, or `import crete.core` with no path for a built-in package contributed by the hosting extension; `.*` makes an import a wildcard |
@@ -237,12 +238,11 @@ Tests run on Vitest:
 npm test
 ```
 
-282 tests in two suites comprise:
-- **Language (218 tests)** — parsing, scoping and validation of the kernel and of every example
+306 tests in two suites comprise:
+- **Language (242 tests)** — parsing, scoping and validation of the kernel and of every example
   language and model, the semantic adapter (including `{{#extension}}` injection), query
-  inheritance, and the query modifiers. Two tests are deliberately left failing: they mark the
-  deferred gaps (overloading, signature-compatible overriding). A corpus test loads all
-  seventeen `example/` files as one workspace and asserts a 689 resolved-reference fingerprint
+  inheritance, the query modifiers, and query signatures with overloading. A corpus test loads
+  all seventeen `example/` files as one workspace and asserts a 695 resolved-reference fingerprint
   and no errors or warnings.
 - **Transformation (64 tests)** — every `*.crete2t.hbs` specification is run against its models
   and the output is compared byte-for-byte with the tracked files under each target's `out/` directory

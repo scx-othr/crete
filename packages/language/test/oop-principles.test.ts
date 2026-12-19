@@ -23,13 +23,19 @@ import { build, diagnostics, makeServices, registerKernel } from './helper.js';
  *     (the adapter's backstop for unvalidated models).
  *   - (Co)recursion: supported — query bodies are JavaScript; a query may recurse
  *     on itself, on its parameters, or mutually with another query.
- *   - Redefinition/overriding: supported for queries, but name-based only — no
- *     signature compatibility is checked, and in a diamond the winner is positional.
- *     `@override` optionally asserts that a supertype defines the query.
+ *   - Redefinition/overriding: Java's permissive rule — a redeclaration with the *same*
+ *     parameters occupies the inherited slot and must not widen the return type; a
+ *     redeclaration with *different* parameters is a new overload that coexists with the
+ *     inherited queries (a subclass may override and overload at the same time). In a
+ *     diamond, an identical signature inherited from two branches is an ambiguous
+ *     override; a redeclaration resolves it. `@override` optionally asserts that a
+ *     supertype defines the same parameter signature.
  *   - Finality: classes — `@final` concepts cannot be extended. Methods —
- *     `@final query` cannot be overridden (rejected at definition time).
- *   - Overloading: NOT supported (deferred) — `uniqueNameInScope` rejects two
- *     queries of the same name on one concept, and dispatch matches on name alone.
+ *     `@final query` cannot be overridden (rejected at definition time); finality
+ *     binds per signature, so a different-parameter overload is still allowed.
+ *   - Overloading: supported — same-named queries on one concept are overloads when
+ *     their parameter signatures differ; the call's arguments select the overload at
+ *     call time (most specific wins; ambiguity and no-match throw).
  */
 
 async function loadLanguage(L1: string, L0: string, options: { validation?: boolean } = {}) {
@@ -343,7 +349,7 @@ holder h {
         expect(d.describe()).toBe('derived:d');
     });
 
-    it('pins current semantics: in a diamond, resolution is positional, not specificity-based', async () => {
+    it('a diamond inherits an ambiguous override; redeclaring the query resolves it', async () => {
         const L1 = `import crete.core.*
 package ovr {
     @rootable concept holder {
@@ -369,35 +375,36 @@ holder h {
 }`;
 
         const { l1Diags, l0doc } = await loadLanguage(L1, L0);
-        expect(l1Diags).toEqual([]);
+        // Two branches declare `same` with identical signatures at equal depth: an ambiguous
+        // override, reported once — on the concept that inherits it without redeclaring.
+        expect(l1Diags.filter(d => d.severity === 'error' && /ambiguous override/i.test(d.message))).toHaveLength(1);
         const root = (l0doc.parseResult.value as Unit).artifacts[0];
         const holder = artifactProxy(root) as any;
 
-        // Depth-first pre-order over `:extends` targets: the first supertype wins,
-        // with no ambiguity error (contrast: Crete2T extensions resolve by BFS
-        // depth and report an ambiguity at equal depth).
-        expect(holder.children['mix'][0].same()).toBe('a');
-        // A concept's own declaration shadows every supertype's.
+        // A concept's own declaration overrides — the redeclaration resolves the ambiguity.
         expect(holder.children['selfmix'][0].same()).toBe('self');
+        // Backstop for unvalidated models: the ambiguous diamond throws at call time.
+        expect(() => holder.children['mix'][0].same()).toThrow(/Ambiguous call/i);
     });
 
-    it('NOT YET SUPPORTED: overriding with an incompatible signature is rejected', async () => {
+    it('overriding with an incompatible return type is rejected', async () => {
         const L1 = `import crete.core.*
 package ovr {
     @rootable concept holder {
         @many child :ofType base
     }
+    @named concept animal
+    @named concept dog :extends animal
     @named concept base {
-        query process :ofType string {
-            parameter input :ofType string
-            body = {{ return "base processed"; }}
+        query make :ofType dog {
+            body = {{ return "base"; }}
         }
     }
     @named concept derived :extends base {
-        // Incompatible override: the parameter type changed.
-        query process :ofType string {
-            parameter input :ofType number
-            body = {{ return "derived processed"; }}
+        // Incompatible override: the return type widened (parameters are identical, so this
+        // occupies the inherited slot — the return type may only narrow).
+        query make :ofType animal {
+            body = {{ return "derived"; }}
         }
     }
 }`;
@@ -408,12 +415,57 @@ holder h {
 }`;
 
         const { l1Diags } = await loadLanguage(L1, L0);
-        // Ideal: overriding is name-based in Crete today, so an override whose
-        // parameters (or return type) disagree with the inherited query is
-        // accepted silently. Sound overriding should diagnose it.
+        // A redeclaration with the *same* parameters overrides, and an incompatible return type
+        // is rejected at definition time.
         expect(
             l1Diags.some(d => d.severity === 'error' && /override|signature|incompatible/i.test(d.message))
         ).toBe(true);
+    });
+
+    it('a subclass may override an inherited query and overload it at the same time', async () => {
+        const L1 = `import crete.core.*
+package ovr {
+    @rootable concept holder {
+        @many child :ofType derived
+        @many child :ofType a
+        @many child :ofType b
+    }
+    @named concept a
+    @named concept b
+    @named concept base {
+        query x :ofType string {
+            parameter v :ofType a
+            body = {{ return "base a"; }}
+        }
+    }
+    @named concept derived :extends base {
+        @override query x :ofType string {
+            parameter v :ofType a
+            body = {{ return "override a"; }}
+        }
+        query x :ofType string {
+            parameter v :ofType b
+            body = {{ return "overload b"; }}
+        }
+    }
+}`;
+
+        const L0 = `import ovr.* from "lang.crete"
+holder h {
+    derived d
+    a av
+    b bv
+}`;
+
+        const { l1Diags, l0doc } = await loadLanguage(L1, L0);
+        // Java's permissive rule: `derived` overrides `x(a)` and declares the overload `x(b)`
+        // at the same time — both coexist, and the call's argument selects between them.
+        expect(l1Diags).toEqual([]);
+        const root = (l0doc.parseResult.value as Unit).artifacts[0];
+        const holder = artifactProxy(root) as any;
+        const d = holder.children['derived'][0];
+        expect(d.x(holder.children['a'][0])).toBe('override a');
+        expect(d.x(holder.children['b'][0])).toBe('overload b');
     });
 });
 
@@ -478,7 +530,7 @@ holder h {
 // =================================================================================================
 
 describe('overloading', () => {
-    it('NOT YET SUPPORTED: two queries with the same name but different parameters', async () => {
+    it('two queries with the same name but different parameters are overloads', async () => {
         const L1 = `import crete.core.*
 package ovl {
     @rootable concept holder {
@@ -503,11 +555,8 @@ holder h {
 }`;
 
         const { l1Diags, l0doc } = await loadLanguage(L1, L0);
-        // Ideal: queries may share a name when their parameter lists differ, and
-        // dispatch selects the overload by the arguments of the call.
-        // Current behaviour: `uniqueNameInScope` rejects the second declaration
-        // ("Duplicate name process in parent scope") and the adapter dispatches
-        // on name alone, ignoring parameters entirely.
+        // Queries may share a name when their parameter lists differ, and dispatch
+        // selects the overload by the arguments of the call.
         expect(l1Diags).toEqual([]);
 
         const root = (l0doc.parseResult.value as Unit).artifacts[0];
