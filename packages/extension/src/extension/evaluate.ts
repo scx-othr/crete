@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { flattenConsoleEntry, flattenInspect, type ContextResult, type EvaluateParams, type EvaluateResult } from 'crete-language';
+import { flattenConsoleEntry, flattenInspect, type CompletionsResult, type ContextResult, type EvaluateParams, type EvaluateResult } from 'crete-language';
 
 /**
  * Wire format of the `crete/evaluate` and `crete/context` requests (kept local so the client bundle does
@@ -9,6 +9,7 @@ import { flattenConsoleEntry, flattenInspect, type ContextResult, type EvaluateP
  */
 const CRETE_EVALUATE_METHOD = 'crete/evaluate';
 const CRETE_CONTEXT_METHOD = 'crete/context';
+const CRETE_COMPLETIONS_METHOD = 'crete/completions';
 
 /** Message length cap for the transient result popup; the channel keeps everything. */
 const MESSAGE_LIMIT = 160;
@@ -119,10 +120,18 @@ export class CreteEvaluateManager implements vscode.Disposable {
     // ---- evaluation ---------------------------------------------------------------------------------
 
     private async onMessage(message: unknown): Promise<void> {
-        const msg = message as { type?: string; expression?: string } | undefined;
+        const msg = message as { type?: string; expression?: string; prefix?: string; id?: number } | undefined;
         if (msg?.type === 'ready') {
             // The webview script just loaded: hand it the context line for the (possibly fresh) transcript.
             await this.announceContext();
+            return;
+        }
+        if (msg?.type === 'complete' && typeof msg.prefix === 'string') {
+            // The console's input asks for completions of the dotted word being typed. The request
+            // carries the id the webview tagged it with, so a late reply to a superseded keystroke
+            // is ignored there instead of flashing stale suggestions.
+            const id = typeof msg.id === 'number' ? msg.id : 0;
+            await this.sendCompletions(id, msg.prefix);
             return;
         }
         if (msg?.type !== 'evaluate' || typeof msg.expression !== 'string') {
@@ -158,6 +167,29 @@ export class CreteEvaluateManager implements vscode.Disposable {
             this.output.appendLine(`  Error: ${text}`);
             this.panel?.webview.postMessage({ type: 'error', message: text });
             void vscode.window.showErrorMessage(`Crete evaluate failed: ${text}`);
+        }
+    }
+
+    /**
+     * Relay one completion request to the language server: the captured document + position give
+     * the `self` context, the webview's dotted word gives the prefix. Without a captured context
+     * (the command was never run against an artifact) — and on any server failure — the reply is
+     * an empty list: completion must stay silent rather than surface errors while typing.
+     */
+    private async sendCompletions(id: number, prefix: string): Promise<void> {
+        if (this.context === undefined) {
+            await this.panel?.webview.postMessage({ type: 'completions', id, items: [] });
+            return;
+        }
+        try {
+            const result = await this.client.sendRequest<CompletionsResult>(CRETE_COMPLETIONS_METHOD, {
+                textDocument: { uri: this.context.uri },
+                position: { line: this.context.position.line, character: this.context.position.character },
+                prefix
+            });
+            await this.panel?.webview.postMessage({ type: 'completions', id, items: result.items ?? [] });
+        } catch {
+            await this.panel?.webview.postMessage({ type: 'completions', id, items: [] });
         }
     }
 
@@ -230,9 +262,10 @@ export class CreteEvaluateManager implements vscode.Disposable {
         #bottom { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--vscode-panel-border, #444); }
         /* Highlighted input: a transparent-text textarea layered over a <pre> backdrop that renders
            the tokenized source. Both share one box model and typography, so the caret lands exactly
-           on the glyphs behind it. */
+           on the glyphs behind it. The hidden #mirror shares the very same box model — it measures
+           the caret position for the suggest popup. */
         #editor { position: relative; background: var(--vscode-input-background); }
-        #backdrop, #input {
+        #backdrop, #mirror, #input {
             margin: 0; padding: 4px 6px;
             border: 1px solid transparent;
             box-sizing: border-box;
@@ -240,6 +273,27 @@ export class CreteEvaluateManager implements vscode.Disposable {
             white-space: pre-wrap; overflow-wrap: break-word;
         }
         #backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--vscode-foreground); }
+        #mirror { position: absolute; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+        /* Suggest popup: anchored below (or above) the caret, keyboard-driven like the browser console. */
+        #suggest {
+            position: absolute; z-index: 10;
+            min-width: 200px; max-width: 420px; max-height: 196px; overflow-y: auto;
+            background: var(--vscode-editorHoverWidget-background, var(--vscode-editor-background, #252526));
+            border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-panel-border, #454545));
+            border-radius: 4px; padding: 2px 0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+            font-family: var(--vscode-editor-font-family, monospace); font-size: 12px;
+        }
+        .sug { display: flex; gap: 8px; align-items: baseline; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+        .sug.selected { background: var(--vscode-list-activeSelectionBackground, #04395e); color: var(--vscode-list-activeSelectionForeground, #ffffff); }
+        .sug-label { flex: none; }
+        .sug-detail { color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; }
+        .sug.selected .sug-detail { color: inherit; opacity: 0.75; }
+        .sug-property { color: var(--vscode-symbolIcon-propertyForeground, #c586c0); }
+        .sug-method { color: var(--vscode-debugTokenExpression-value, #dcdcaa); }
+        .sug-variable { color: var(--vscode-debugTokenExpression-name, #9cdcfe); }
+        .sug-keyword { color: var(--vscode-debugTokenExpression-boolean, #569cd6); }
+        .sug-module { color: var(--vscode-debugTokenExpression-type, #4ec9b0); }
         #input {
             position: relative; width: 100%; min-height: 52px; resize: vertical;
             background: transparent; color: transparent; caret-color: var(--vscode-editor-foreground, #cccccc);
@@ -264,11 +318,13 @@ export class CreteEvaluateManager implements vscode.Disposable {
     <div id="bottom">
         <div id="editor">
             <pre id="backdrop" aria-hidden="true"></pre>
+            <div id="mirror" aria-hidden="true"></div>
             <textarea id="input" spellcheck="false" placeholder="Multiple statements are fine — the value of the last expression is the result. console.log prints here and to the Crete output."></textarea>
+            <div id="suggest" role="listbox" aria-label="Completions" hidden></div>
         </div>
         <div id="actions">
             <button id="run">Evaluate</button>
-            <span id="hint">Ctrl+Enter — ↑/↓ recall history</span>
+            <span id="hint">Ctrl+Enter run — Tab accept — ↑/↓ history</span>
         </div>
     </div>
     <script nonce="${nonce}" src="${script}"></script>

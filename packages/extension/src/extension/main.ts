@@ -6,6 +6,7 @@ import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
 import { registerCrete2TCommand } from './generate-command.js';
 import { CreteDiagramManager } from './diagram.js';
 import { CreteEvaluateManager } from './evaluate.js';
+import { registerScriptCompletion } from './script-completion.js';
 
 let client: LanguageClient;
 
@@ -62,6 +63,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     new CreteDiagramManager(context.extensionUri, client).register(context);
     // Evaluate console: right-click → Evaluate runs a script against the artifact under the cursor.
     new CreteEvaluateManager(context.extensionUri, client, output).register(context);
+    // Completion inside `{{ … }}` script bodies: the same engine as the console's, through the
+    // server's `crete/completions` request (see script-completion.ts and crete-completion.ts).
+    registerScriptCompletion(context, client);
 }
 
 // This function is called when the extension is deactivated.

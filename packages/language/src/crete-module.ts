@@ -11,6 +11,7 @@ import { CreteValidator, registerValidationChecks } from './crete-validator.js';
 import { CRETE_REGISTER_BUILTINS_METHOD, CreteBuiltinRegistry, type CreteBuiltinContribution } from './crete-builtin-registry.js';
 import { CRETE_DIAGRAM_METHOD, CreteDiagramService } from './crete-diagram.js';
 import { CRETE_CONTEXT_METHOD, CRETE_EVALUATE_METHOD, evaluateExpression, resolveContext, type ContextParams, type EvaluateParams } from './crete-evaluate.js';
+import { CRETE_COMPLETIONS_METHOD, completeScript, type CompletionsParams } from './crete-completion.js';
 import { CreteDocumentSymbolProvider } from './crete-document-symbols.js';
 import { CreteDocumentUpdateHandler } from './crete-document-update-handler.js';
 import { isUnit } from './generated/ast.js';
@@ -155,6 +156,17 @@ export function createCreteServices(context: DefaultSharedModuleContext): {
                 return { error: 'The document is not open in the language server.' };
             }
             return resolveContext(doc, params);
+        });
+        // Script completion: the evaluate console (with the dotted word from its input) and the
+        // `{{ … }}` bodies in the editor (with the live position) share this request — see
+        // crete-completion.ts. A document the server does not know yields no items, never an error:
+        // completion must not surface failures while the user types.
+        context.connection.onRequest(CRETE_COMPLETIONS_METHOD, (params: CompletionsParams) => {
+            const doc = shared.workspace.LangiumDocuments.getDocument(URI.parse(params.textDocument.uri));
+            if (!doc) {
+                return { items: [] };
+            }
+            return completeScript(doc, params);
         });
     } else {
         // We don't run inside a language server

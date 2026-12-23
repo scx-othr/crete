@@ -146,7 +146,7 @@ function evaluationErrorMessage(e: unknown): string {
  * The artifact to bind as `self`: the innermost one whose declaration range contains the position;
  * failing that (the cursor sits between declarations), the nearest one.
  */
-function artifactAtPosition(document: LangiumDocument, position: { line: number; character: number }): Artifact | undefined {
+export function artifactAtPosition(document: LangiumDocument, position: { line: number; character: number }): Artifact | undefined {
     const offset = document.textDocument.offsetAt(position);
     let containing: { artifact: Artifact; span: number } | undefined;
     let nearest: { artifact: Artifact; distance: number } | undefined;
@@ -171,7 +171,7 @@ function artifactAtPosition(document: LangiumDocument, position: { line: number;
 }
 
 /** The context line for an artifact: `state NoQuarter`, `concept state`, … */
-function artifactLabel(artifact: Artifact): string {
+export function artifactLabel(artifact: Artifact): string {
     const concept = artifact.concept?.ref?.name ?? artifact.concept?.$refText;
     const name = artifact.name;
     if (concept !== undefined && name) return `${concept} ${name}`;
